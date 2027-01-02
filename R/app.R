@@ -8,19 +8,10 @@
 #
 # Every text is English here and translated by tr() (R/i18n.R).
 
-.all_rows <- "__all__"
 .default_rows <- "__default__"
-.study_tabs <- c("data", "outputs", "make", "results")
-
-.sheet_labels <- c(
-  tables = "tables: roles", variables = "variables",
-  codelists = "codelists: code list", cells = "cells",
-  digits = "digits: decimals",
-  layout = "layout: pages", columns = "columns", style = "style",
-  cell_styles = "cell_styles: cell looks",
-  col_header = "col_header: column header",
-  report = "report", page = "page", header = "header", footer = "footer",
-  titles = "titles", footnotes = "footnotes", tokens = "tokens: your own values to insert")
+# (nothing chosen: a study with no report, till one of the two above is)
+.no_rows <- ""
+.study_tabs <- c("study_data", "outputs", "make", "results")
 
 # The steps of making a report (the Make a report tab), by their tab values:
 # their names here only, so a name changes in one place.  A code SPEC report
@@ -33,17 +24,18 @@
 .step_no <- function(step) sub(" .*$", "", .step_labels[[step]])
 
 .type_labels <- c(table = "Table", listing = "Listing", figure = "Figure")
-# a new report's ID begins with its kind's prefix (the Add dialog)
-.id_prefix <- c(table = "T-", listing = "L-", figure = "F-")
 # the kinds in the Add dialog: tables, figures, listings (TFL)
 .tfl_order <- c("table", "figure", "listing")
-# the ID typed after the prefix (typed with it already: not twice)
-.id_with_prefix <- function(id, kind) {
-  id <- trimws(id %||% "")
-  pre <- .id_prefix[kind %||% ""]
-  if (!nzchar(id) || is.na(pre) || startsWith(toupper(id), toupper(pre))) return(id)
-  paste0(pre, id)
+# The example in the Add dialog's ID field (a placeholder, never a value):
+# one ID of the chosen kind from the study, else T-14-1-1 (L-, F- for the
+# others)
+.id_example <- function(x, kind) {
+  kind <- match.arg(kind, report_types())
+  ids <- tryCatch(.report_rows(x), error = function(e) NULL)
+  ids <- if (is.null(ids)) character() else ids$output_id[ids$type == kind]
+  if (length(ids)) ids[[1L]] else paste0(c(table = "T", listing = "L", figure = "F")[[kind]], "-14-1-1")
 }
+.id_examples <- function(x) stats::setNames(lapply(report_types(), function(k) .id_example(x, k)), report_types())
 # one line on each kind, where a report's kind is chosen
 .type_notes <- list(
   table = "Table: made from the ARD and the table definition.",
@@ -98,8 +90,12 @@
          esc(text))
 }
 
-# the sheets whose tab offers help of its own above the grid
-.assisted <- c("tables", "variables", "cells", "col_header")
+# A report's data in the list: its ARD's state on hover once that is known
+# (the message `ard-tips`, .report_picker_js)
+.ard_tip_cell <- function(output_id, text) {
+  esc <- htmltools::htmlEscape
+  sprintf('<span class="ard-tip" data-ard="%s">%s</span>', esc(output_id, attribute = TRUE), esc(text))
+}
 
 # a report's ARD, in the same four words everywhere (ard_status()'s states)
 .ard_state_labels <- c(built = "Made", outdated = "Outdated",
@@ -243,11 +239,12 @@ planner_app <- function(study = NULL, stop_on_close = FALSE) {
 
 # the study a session starts on, read from its folder now; NULL (the last
 # study, as with no study given) when it cannot be opened any more.  A save
-# of it that did not finish: that condition, for the app to say
+# of it that did not finish, several series in it: that condition, for the
+# app to say
 .session_study <- function(path) {
   if (is.null(path)) return(NULL)
   tryCatch(open_study(path), tflplanner_save_unfinished = function(e) e,
-           error = function(e) NULL)
+           tflplanner_several_series = function(e) e, error = function(e) NULL)
 }
 
 # Stop the app once no browser tab is left: a tab that closes starts a
@@ -293,11 +290,14 @@ app_server <- function(input, output, session, start) {
   .srv_part(.srv_col_header, environment())
   .srv_part(.srv_figure_page, environment())
   .srv_part(.srv_add_report, environment())
+  .srv_part(.srv_analysis_card, environment())
   .srv_part(.srv_header_arg, environment())
   .srv_part(.srv_first_table, environment())
   .srv_part(.srv_data_run, environment())
+  .srv_part(.srv_trial, environment())
   .srv_part(.srv_adam_levels, environment())
   .srv_part(.srv_study_codelists, environment())
+  .srv_part(.srv_child_guard, environment())
 }
 
 # While the app runs, R does not compile what it runs: the package is compiled

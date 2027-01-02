@@ -79,8 +79,12 @@ test_that("the list chooses the report; the tables search the same way", {
     session$setInputs(target = "T-14-3-11")
     # (marked in place, rp-now: the list is not drawn again, #1203)
     expect_identical(shiny::isolate(session$userData$current()), "T-14-3-11")
-    # the folded chooser does nothing while the list is shown
-    session$setInputs(`rp-compact` = "L-16-2-7")
+    # the folded chooser's choice is taken, also when the server doesn't know
+    # yet that the list is folded
+    asked <- character()
+    session$sendInputMessage <- function(inputId, message) if (identical(inputId, "target")) asked <<- c(asked, message$value)
+    session$setInputs(`rp-compact_pick` = list(value = "L-16-2-7", n = 1))
+    expect_identical(asked, "L-16-2-7")
     # the report list's and the runs' searches
     expect_no_error(session$setInputs(outputs_q = "T-14-3 adverse", status_q = "adverse"))
   })
@@ -88,28 +92,62 @@ test_that("the list chooses the report; the tables search the same way", {
   expect_identical(.report_dt_search(""), "")
 })
 
-test_that("the folded chooser takes back the report it set itself (the switch was lost)", {
+test_that("the folded chooser sends a choice of the person only; the server sets it silently (#1469)", {
   rows <- shiny::reactiveVal(data.frame(output_id = c("A", "B"), title = c("a", "b")))
   now <- shiny::reactiveVal("A")
-  folded <- shiny::reactiveVal(FALSE)
+  again <- shiny::reactiveVal(0L)
   picked <- character()
+  sent <- list()
+  host <- function(input, output, session) {
+    report_picker_server("rp", rows = rows, now = now, pick = function(v) picked <<- c(picked, v),
+                         fixed = list(), again = again)
+  }
   shiny::testServer(
-    report_picker_server,
-    args = list(rows = rows, now = now, pick = function(v) picked <<- c(picked, v),
-                fixed = list(), folded = folded),
+    host,
     {
-      # the chooser shows the report set for it; its echo arrives while the
-      # list is still shown
+      session$sendCustomMessage <- function(type, message) {
+        if (identical(type, "rp-compact-set")) sent[[length(sent) + 1L]] <<- message
+      }
+      choose <- function(v) { n <<- n + 1L; session$setInputs(`rp-compact_pick` = list(value = v, n = n)) }
+      n <- 0L
       session$flushReact()
-      session$setInputs(compact = "A")
+      # the server's value is shown with no choice sent back (the chooser's own
+      # value, input$compact, is not a choice)
+      session$setInputs(`rp-compact` = "A")
       expect_identical(picked, character())
-      folded(TRUE)
-      session$setInputs(compact = "B")
+      choose("B")
+      expect_identical(picked, "B")
+      # the app moves to B (set silently), then the person chooses A again: a choice
       now("B")
       session$flushReact()
-      # and back to the first: not swallowed by an old mark
-      session$setInputs(compact = "A")
+      expect_identical(sent[[length(sent)]]$value, "B")
+      choose("A")
       expect_identical(picked, c("B", "A"))
+      # the value shown is the server's, set again and again: nothing is picked
+      now("A"); session$flushReact(); now("B"); session$flushReact(); now("A"); session$flushReact()
+      expect_identical(picked, c("B", "A"))
+      expect_identical(sent[[length(sent)]]$value, "A")
+      # a choice the server refused (the unsaved-changes question answered
+      # Cancel): now() did not change, the chooser is given it again
+      choose("B")
+      session$flushReact()
+      k <- length(sent)
+      again(again() + 1L)
+      session$flushReact()
+      expect_length(sent, k + 1L)
+      expect_identical(sent[[k + 1L]]$value, "A")
+      # one choice after another before the first is open: the last one counts, also
+      # when it is the report still open
+      choose("B"); choose("A")
+      expect_identical(picked, c("B", "A", "B", "B", "A"))
+      picked <- picked[1:3]
+      # the chosen report is gone, and the list has another number of reports
+      rows(data.frame(output_id = c("B", "C"), title = c("b", "c")))
+      now("B")
+      session$flushReact()
+      expect_identical(picked, c("B", "A", "B"))
+      expect_identical(sent[[length(sent)]]$value, "B")
+      expect_true(any(vapply(sent, function(m) !is.null(m$options), NA)))
     })
 })
 
@@ -122,8 +160,6 @@ test_that("a section is the heading when there is one, else the ID's numbers", {
                    c("14.1", "14.2 Vitals", "14.10 Labs", "Other"))
   # an older study's report list (no section): from the IDs
   p <- add_output(new_planner(), "T-14-1-1")
-  p$outputs$section <- NULL
-  p <- .renamed_outputs(p)
   expect_true("section" %in% names(p$outputs))
   expect_identical(.report_rows(p)$section, "14.1")
 })
@@ -151,6 +187,130 @@ test_that("a change of marks alone is put in place; anything else draws the list
   expect_identical(.report_marks_only(d, e5), character())
   m <- .report_mark_msg(stats::setNames(e2$state, e2$output_id)["T-1"], errors = "T-1")
   expect_match(m[["T-1"]]$title, .preview_error_words, fixed = TRUE)
+})
+
+test_that("the check's counts are put in the rows in place; a list drawn for another reason has those of now", {
+  d <- data.frame(output_id = c("T-1", "T-2"), section = "14.1", title = c("a", "b"), state = "ok",
+                  preview_error = FALSE, stringsAsFactors = FALSE)
+  d$state <- names(.report_state_marks)[1L]
+  of <- function(n) data.frame(output_id = c("T-1", ".study"), error = c(n, 0L), check = c(0L, 9L), hand = 0L)
+  rows <- shiny::reactiveVal(d)
+  now <- shiny::reactiveVal("T-1")
+  counts <- shiny::reactiveVal(NULL)
+  drawn <- 0L
+  sent <- list()
+  filter <- .report_filter
+  testthat::local_mocked_bindings(.report_filter = function(...) {
+    drawn <<- drawn + 1L
+    filter(...)
+  })
+  shiny::testServer(function(input, output, session) {
+    report_picker_server("rp", rows = rows, now = now, pick = function(v) NULL,
+                         fixed = list(.all = "(all)", .study = "(the study)"), counts = counts, goto = "to")
+  }, {
+    session$sendCustomMessage <- function(type, message) {
+      if (identical(type, "rp-review")) sent[[length(sent) + 1L]] <<- message
+    }
+    html <- function() output$`rp-list`$html
+    session$setInputs(`rp-q` = "", `rp-state` = "all")
+    # not checked: a dash in every report's row and the study's, no way to it
+    expect_length(gregexpr("rp-review-n", html(), fixed = TRUE)[[1L]], 3L)
+    expect_length(gregexpr("\u2013", html(), fixed = TRUE)[[1L]], 3L)
+    expect_no_match(html(), "data-goto", fixed = TRUE)
+    expect_identical(drawn, 1L)
+    # checked, an edit changes a count: the rows stay
+    for (n in c(3L, 5L)) {
+      sent <<- list()
+      counts(of(n))
+      session$flushReact()
+      expect_length(sent, 1L)
+      expect_identical(sent[[1L]]$box, "rp-list")
+      expect_match(sent[[1L]]$none, "Not checked, or changed", fixed = TRUE)
+      expect_named(sent[[1L]]$n, c("T-1", ".study"))
+      expect_match(sent[[1L]]$n[["T-1"]], "data-goto=\"to\"", fixed = TRUE)
+      # (0 is said as 0)
+      expect_length(gregexpr(">0<", sent[[1L]]$n[["T-1"]], fixed = TRUE)[[1L]], 2L)
+      expect_match(sent[[1L]]$n[["T-1"]], sprintf("%d errors, 0 to check", n), fixed = TRUE)
+    }
+    # the same counts, another report chosen: nothing
+    sent <<- list()
+    counts(of(5L))
+    now("T-2")
+    session$flushReact()
+    expect_length(sent, 0L)
+    expect_identical(drawn, 1L)
+    # drawn for another reason: the counts of now, a dash for the one not known
+    d$title[2L] <- "c"
+    rows(d)
+    session$flushReact()
+    expect_identical(drawn, 2L)
+    expect_match(html(), "5 errors, 0 to check", fixed = TRUE)
+    expect_match(html(), "0 errors, 9 to check", fixed = TRUE)
+    expect_length(gregexpr("\u2013", html(), fixed = TRUE)[[1L]], 1L)
+    # ... and in the same flush as new counts
+    d$title[2L] <- "e"
+    rows(d)
+    counts(of(7L))
+    session$flushReact()
+    expect_match(html(), "7 errors, 0 to check", fixed = TRUE)
+    # none known any more (another study)
+    counts(NULL)
+    session$flushReact()
+    expect_length(sent[[length(sent)]]$n, 0L)
+    expect_identical(drawn, 3L)
+  })
+})
+
+test_that("the report list is drawn once from the opening to a check's end, and has the counts after an edit and a switch", {
+  skip_on_cran()
+  local_home()
+  # (two tables without analyses: a finding of each)
+  p <- add_output(new_planner(), "T1", type = "table", description = "one")
+  new_study("RV", planner = add_output(p, "T2", type = "table", description = "two"))
+  drawn <- 0L
+  filter <- .report_filter
+  testthat::local_mocked_bindings(.report_filter = function(...) {
+    drawn <<- drawn + 1L
+    filter(...)
+  })
+  last <- NULL
+  suppressMessages(shiny::testServer(server_for("RV"), {
+    session$sendCustomMessage <- function(type, message) {
+      if (identical(type, "rp-review") && identical(message$box, "rp-list")) last <<- message
+    }
+    rv <- session$userData$rv
+    # (the Check tab's own list is drawn by testServer() too: not counted)
+    session$.__enclos_env__$private$outs[["review-pick-list"]]$obs$suspend()
+    session$setInputs(nav = "study")
+    session$elapse(100)
+    drawn <<- 0L
+    session$setInputs(nav = "make", `rp-q` = "", `rp-state` = "all")
+    was <- drawn
+    session$setInputs(`review-light` = 1)
+    session$elapse(3000)
+    expect_identical(drawn, was)
+    right <- function(ids = c("T1", "T2")) {
+      n <- shiny::isolate(session$userData$review_counts())
+      expect_setequal(setdiff(names(last$n), ".study"), ids)
+      n <- n[n$output_id %in% ids, ]
+      expect_setequal(n$output_id, ids)
+      for (i in seq_len(nrow(n))) {
+        expect_match(last$n[[n$output_id[i]]],
+                     sprintf("%d errors, %d to check, %d to set by hand", n$error[i], n$check[i], n$hand[i]), fixed = TRUE)
+      }
+    }
+    right()
+    session$setInputs(target = "T2")
+    session$elapse(3000)
+    right()
+    p <- set_ard_rows(rv$p, "analyses", "T1", data.frame(
+      analysis_id = "AGE", method = "continuous", dataset = "ADSL", variables = "AGE"))
+    old <- last
+    rv$p <- p
+    session$elapse(5000)
+    expect_false(identical(last, old))
+    right("T2")
+  }))
 })
 
 test_that("a template report whose template has no argument of role population has a dash for its set; one with it, its set (canon 12-21)", {
@@ -200,7 +360,7 @@ test_that("the list follows an edit a moment later, a report added at once; the 
     p <- rv$p
     k <- p$sheets$tokens$output_id %in% "T-14-1-1" & p$sheets$tokens$name %in% "OUTPUT_TITLE"
     expect_true(any(k))
-    p$sheets$tokens$value[k] <- "Later words"
+    p <- .pgs_set_token(p, "T-14-1-1", "OUTPUT_TITLE", "Later words")
     session$elapse(600)
     n <<- 0L
     rv$p <- p

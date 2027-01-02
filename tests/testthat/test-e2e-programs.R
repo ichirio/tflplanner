@@ -3,13 +3,14 @@
 # that attaches only what programs/study_setup.R attaches and finds the
 # packages through R_LIBS -- every kind of report the app makes: the
 # sample's tables, figures and listing; tables from templates converted to
-# code and a listing started from the data; one report set's run; a report
+# code and a listing of l_records; one report set's run; a report
 # adopted from the AI's draft;
 # every template of the series.  A report that fails for a known reason of
 # tflspec's (its message below) is skipped, so the test runs it again once
 # tflspec is fixed; any other failure fails.
 #
-# Slow (several minutes): not on CRAN, not on CI.
+# Slow (several minutes): not on CRAN, and only with TFLPLANNER_HEAVY=true (the
+# whole suites before a merge, the night's run), as the other heavy tests.
 
 # tflspec's known failures, by their message (none now: the four found on
 # 10/29 were fixed in tflspec 45b466be and eb4d6e05; a new one goes here
@@ -18,7 +19,8 @@ e2e_known <- character()
 
 e2e_skip <- function() {
   skip_on_cran()
-  skip_on_ci()
+  skip_if_not(identical(tolower(Sys.getenv("TFLPLANNER_HEAVY")), "true"),
+              "heavy test: set TFLPLANNER_HEAVY=true")
   skip_if_not_installed("rtfreporter")
 }
 
@@ -150,7 +152,7 @@ e2e_tpl_code <- function(p, id, name, args, kind = "table", population = args$po
   .spec_add_output(p, b, label = name, population = population)
 }
 
-test_that("tables from templates converted to code and a listing started from the data run; a report set's run makes its own", {
+test_that("tables from templates converted to code and a listing of l_records run; a report set's run makes its own", {
   e2e_skip()
   home <- local_home()
   e2e_libs()
@@ -164,13 +166,16 @@ test_that("tables from templates converted to code and a listing started from th
   p <- e2e_tpl_code(p, "C-AEGR", "tflspec_v1/t_hierarchy", list(population = "SAF", by = "TRT01A",
                                                                  worst_var = "AESEV",
                                                                  worst_levels = c("MILD", "MODERATE", "SEVERE")))
-  p <- first_listing(p, "F-LAE", file.path(study_layout()[["adam"]], "adae.rds"), st$data$adae, columns = c("USUBJID", "AEDECOD", "AESEV"),
-                     group = "TRT01A")
-  p <- .set_report_batches(p, "C-DM", "Topline")
+  # the listing as the app adds one now: a report of l_records, converted to code
+  p <- e2e_tpl_code(p, "F-LAE", "tflspec_v1/l_records", list(
+    population = "SAF", from = "ADAE",
+    columns = list(list(vars = "USUBJID"), list(vars = "AEDECOD"), list(vars = "AESEV"))),
+    kind = "listing")
+  p <- .set_report_batches(p, list(`C-DM` = "Topline"))
   s$planner <- p
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   # (code reports: no template left in their files, only their style)
-  for (id in c("C-DM", "C-AE", "C-AEGR")) {
+  for (id in c("C-DM", "C-AE", "C-AEGR", "F-LAE")) {
     o <- tflspec::tfl_read_output(file.path(s$path, "spec", "outputs", paste0(id, ".yml")))
     expect_false(.names_template(o, s$path), info = id)
   }
@@ -187,18 +192,22 @@ test_that("tables from templates converted to code and a listing started from th
   e2e_expect_ok(e2e_results(s, c("C-DM", "C-AE", "C-AEGR", "F-LAE")))
 })
 
+# a converted template report as an AI's draft: without plan_empty()'s `records_none()`, which a draft may not call
+e2e_draft_content <- function(o) Filter(function(it) !identical(it$fn, "plan_empty"), o$content)
+
 test_that("a report adopted from the AI's draft is in the run and runs", {
   e2e_skip()
   home <- local_home()
   e2e_libs()
   st <- e2e_study("AI-2", c("adsl"), home)
   s <- suppressMessages(open_study("AI-2", home = home))
-  s$planner <- first_table(s$planner, "F-DM", file.path(study_layout()[["adam"]], "adsl.rds"), st$data$adsl, population = "SAFFL",
-                           group = "TRT01A", variables = c("AGE", "SEX"))
+  s$planner <- e2e_tpl_code(s$planner, "F-DM", "tflspec_v1/t_summary", list(
+    population = "SAF", by = "TRT01A", continuous = "AGE", categorical = "SEX"))
   s <- suppressMessages(save_study(s, home = home))
   # the AI's draft of another report: that report's file under a new id
   o <- tflspec::tfl_read_output(file.path(st$path, "spec", "outputs", "F-DM.yml"))
   o$id <- "A-DM"
+  o$content <- e2e_draft_content(o)
   dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   tflspec::tfl_write_output(o, file.path(st$path, "ai", "spec", "outputs", "A-DM.yml"))
   invisible(suppressMessages(tfl_ai_adopt(st$path, "A-DM")))
@@ -207,6 +216,46 @@ test_that("a report adopted from the AI's draft is in the run and runs", {
   s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
   e2e_run(s)
   e2e_expect_ok(e2e_results(s, c("F-DM", "A-DM")))
+})
+
+test_that("an adopted draft without a label: the list's title fills it, and a report with no title anywhere warns in the official run", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("AI-3", c("adsl"), home)
+  s <- suppressMessages(open_study("AI-3", home = home))
+  s$planner <- e2e_tpl_code(s$planner, "F-DM", "tflspec_v1/t_summary", list(
+    population = "SAF", by = "TRT01A", continuous = "AGE", categorical = "SEX"))
+  s <- suppressMessages(save_study(s, home = home))
+  # two drafts of that report with no `label:`; the list of reports has a title for one
+  o <- tflspec::tfl_read_output(file.path(st$path, "spec", "outputs", "F-DM.yml"))
+  o$label <- NA_character_
+  o$content <- e2e_draft_content(o)
+  dir.create(file.path(st$path, "ai", "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
+  for (id in c("A-TITLED", "A-NONE")) {
+    o$id <- id
+    tflspec::tfl_write_output(o, file.path(st$path, "ai", "spec", "outputs", paste0(id, ".yml")))
+  }
+  tf <- file.path(st$path, "spec", "toc.yml")
+  toc <- tflspec::.yaml_read(tf)
+  toc$outputs <- c(toc$outputs, list(list(id = "A-TITLED", kind = "table", label = "Title of the list")))
+  writeLines(yaml::as.yaml(toc), tf)
+  r <- suppressMessages(tfl_ai_adopt(st$path, c("A-TITLED", "A-NONE")))
+  expect_identical(stats::setNames(r$title, r$output_id), c(`A-TITLED` = "filled", `A-NONE` = "missing"))
+  s <- suppressMessages(reload_from_spec("AI-3", home = home))
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  run <- e2e_run(s)
+  # the page of the filled one has the list's title; the other has none, and the run says so
+  prog <- function(id) readLines(file.path(s$path, "programs", "tfl", paste0(id, ".R")), warn = FALSE)
+  expect_false(any(grepl("^# untitled:", prog("A-TITLED"))))
+  expect_true(any(grepl("Title of the list", prog("A-TITLED"), fixed = TRUE)))
+  expect_true(any(grepl("^# untitled:", prog("A-NONE"))))
+  bp <- if (dir.exists(run$batch)) run$batch else file.path(s$path, run$batch)
+  iss <- utils::read.csv(file.path(bp, "issues.csv"), colClasses = "character")
+  w <- iss[iss$level == "warning" & grepl("has no title", iss$text), , drop = FALSE]
+  expect_true("A-NONE" %in% w$output_id)
+  expect_false("A-TITLED" %in% w$output_id)
+  e2e_expect_ok(e2e_results(s, c("F-DM", "A-TITLED", "A-NONE")))
 })
 
 test_that("every template of the study's series makes its report in an official run", {
@@ -303,7 +352,7 @@ test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a gro
   p <- mk(p, "D-EV", "tflspec_v1/t_event", list(population = "SAF", by = "TRT01A", from = "ADAE", ref_group = "Control", compare = three,
             events = ev))
   p <- mk(p, "D-RP", "tflspec_v1/f_rate_plot", list(population = "SAF", by = "TRT01A", ref_group = "Control", compare = "Drug X",
-            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X"), kind = "figure")
+            row_var = "AEDECOD", min_pct = 20, min_pct_in = "Drug X", sort_by = "none"), kind = "figure")
   s$planner <- p
   s <- suppressWarnings(suppressMessages(save_study(s, home = home, fill_widths = TRUE)))
   e2e_run(s)
@@ -324,10 +373,49 @@ test_that("the difference columns, sort_by risk_diff, min_diff, min_pct_in a gro
   rtf <- function(id) list.files(s$path, paste0("^", id, "[.]rtf$"), recursive = TRUE, full.names = TRUE)[1L]
   official <- lapply(c("D-HD", "D-HP", "D-EV"), function(id) { f <- rtf(id); expect_true(file.exists(f), info = id); e2e_number_cells(f) })
   for (id in c("D-HD", "D-HP", "D-EV", "D-RP")) expect_true(file.exists(rtf(id)), info = id)
+  # (the rate plot's order, sort_by: written into its program)
+  expect_true(any(grepl("sort_by", readLines(file.path(s$path, "programs", "tfl", "D-RP.R"), warn = FALSE))))
   for (i in seq_along(official)) expect_true(length(official[[i]]) > 3L, info = as.character(i))
   for (i in seq_along(official)) {
     id <- c("D-HD", "D-HP", "D-EV")[i]
     tflspec::tfl_run_output(id, dir = s$path)
     expect_identical(e2e_number_cells(rtf(id)), official[[i]], info = id)
   }
+})
+
+# the printed page of a report of a run, as text
+e2e_page_text <- function(s, run, id) {
+  bp <- if (dir.exists(run$batch)) run$batch else file.path(s$path, run$batch)
+  paste(readLines(file.path(bp, "output", "tfl", paste0(id, ".rtf")), warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+}
+
+test_that("a study's lists (defaults.yml) reach the pages the app's saved programs print: an arm with no subject a column of N = 0, a category a row of 0; a report that names its own list is not touched (SR1546, SR1548)", {
+  e2e_skip()
+  home <- local_home()
+  e2e_libs()
+  st <- e2e_study("LISTS-1", "adsl", home)
+  writeLines(c("codelists:", "  TRT01A:", "    - {value: Control, label: Study Comparator}",
+               "    - {value: Placebo, label: Study Placebo}", "    - {value: Drug X, label: Study Active}",
+               "  RACE:", "    - {value: WHITE, label: Study White}", "    - {value: NATIVE, label: Study Native}"),
+             file.path(st$path, "spec", "defaults.yml"))
+  s <- suppressMessages(open_study("LISTS-1", home = home))
+  args <- list(population = "SAF", by = "TRT01A", categorical = "RACE")
+  p <- e2e_tpl_code(s$planner, "T-STUDY", "tflspec_v1/t_summary", args)
+  p <- e2e_tpl_code(p, "T-OWN", "tflspec_v1/t_summary", args)
+  o <- .spec_output(p, "T-OWN")
+  o$codelists <- list(RACE = list(list(value = "WHITE", label = "Own White"), list(value = "ASIAN", label = "Own Asian"),
+                                    list(value = "BLACK OR AFRICAN AMERICAN", label = "Own Black"), list(value = "OTHER", label = "Own Other")))
+  p <- .spec_set_output(p, "T-OWN", o)
+  s$planner <- p
+  s <- suppressMessages(save_study(s, home = home, fill_widths = TRUE))
+  run <- e2e_run(s)
+  e2e_expect_ok(e2e_results(s, c("T-STUDY", "T-OWN")))
+  pg <- e2e_page_text(s, run, "T-STUDY")
+  expect_match(pg, "Study Placebo", fixed = TRUE)
+  expect_match(pg, "(N=0)", fixed = TRUE)
+  expect_match(pg, "Study Native", fixed = TRUE)
+  own <- e2e_page_text(s, run, "T-OWN")
+  expect_match(own, "Own White", fixed = TRUE)
+  expect_no_match(own, "Study Native", fixed = TRUE)
+  expect_no_match(own, "Study White", fixed = TRUE)
 })

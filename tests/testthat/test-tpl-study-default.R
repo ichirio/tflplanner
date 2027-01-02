@@ -24,8 +24,8 @@ test_that("a new t_summary report: a study standard's value the card drew comes 
   shiny::testServer(server_for("TSTD"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SD-1",
-                      modal_desc = "", modal_tpl_table = nm)
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SD-1",
+                      modal_desc = "Own title", modal_tpl_table = nm)
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     id <- "T-SD-1"
     # (its arguments put in the builder after Add, spec 2-4-1)
@@ -65,8 +65,8 @@ test_that("a number field shows the value that applies, the series' too, and sho
   shiny::testServer(server_for("TNUM"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SD-1",
-                      modal_desc = "", modal_tpl_table = nm)
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SD-1",
+                      modal_desc = "Own title", modal_tpl_table = nm)
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     id <- "T-SD-1"
     tpl_fill(session, output, id, list(by = "TRT01A", population = "SAF", continuous = "AGE"))
@@ -83,15 +83,10 @@ test_that("a number field shows the value that applies, the series' too, and sho
     expect_identical(.tpl_of(rv$p, id)$args, args0)
     say(12)
     expect_equal(.tpl_of(rv$p, id)$args$max_rows, 12)
-    # (the series' own value typed again, the card drawn and on the page: no
-    # value of the report's)
+    # (the series' own value typed again, the card drawn: no value of the
+    # report's)
     tpl_reopen(session, id)
-    h <- tpl_cards_html(output)
-    for (part in c("data", "ard", "content", "page")) {
-      n <- regmatches(h, regexpr(sprintf('id="tpl_bound_%s"[^>]*value="[0-9]+"', part), h))
-      n <- sub('.*value="([0-9]+)"$', "\\1", n)
-      if (length(n)) do.call(session$setInputs, stats::setNames(list(n), paste0("tpl_bound_", part)))
-    }
+    invisible(tpl_cards_html(output))
     say(rows)
     expect_identical(.tpl_of(rv$p, id)$args, args0)
   })
@@ -158,8 +153,8 @@ test_that("a series default is shown as the field's value, and no edit writes it
   shiny::testServer(server_for("TSER"), {
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_event"
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "SE-1",
-                      modal_desc = "", modal_tpl_table = nm)
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-SE-1",
+                      modal_desc = "Own title", modal_tpl_table = nm)
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     id <- "T-SE-1"
     prm <- .tpl_params(nm)

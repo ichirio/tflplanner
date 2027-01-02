@@ -219,8 +219,7 @@
   lines
 }
 
-# `lines` of a YAML file without the line `{}` (an empty map, as tflspec's
-# bridge writes an empty defaults.yml), so that a block can follow
+# `lines` of a YAML file without the line `{}` (an empty map), so that a block can follow
 .drop_empty_map <- function(lines) {
   lines[!grepl("^[{][}][[:space:]]*$", lines)]
 }
@@ -254,23 +253,6 @@
 
 .adam_levels_keys <- c("adam_levels", "adam_levels_file", "adam_levels_applied")
 
-# The ARD definition's study sheet with the key adam_levels as tflspec's
-# tfl_sheets_from_spec() puts it there (the source; none: no row), so the
-# sheets do not give study.yml back the value before
-.adam_levels_ard_row <- function(p, value) {
-  st <- p$ard$study
-  if (!is.data.frame(st) || !"key" %in% names(st)) return(p)
-  st <- st[!st$key %in% "adam_levels", , drop = FALSE]
-  if (length(value) == 1L && !is.na(value) && value %in% .adam_levels_sources) {
-    st[nrow(st) + 1L, ] <- NA
-    st$key[nrow(st)] <- "adam_levels"
-    st$value[nrow(st)] <- value
-  }
-  rownames(st) <- NULL
-  p$ard$study <- st
-  p
-}
-
 # The planner with the file's levels applied: the file read (a problem, or
 # a file that maps no variable to a code list, stops: nothing changed),
 # spec/adam_meta/<source>.yml (with the file's md5) and defaults.yml
@@ -297,9 +279,6 @@
   }
   block <- .adam_meta_block_lines(rows, kind, rel)
   meta <- .adam_meta_parse(block)
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   sp <- .adam_meta_keep_previous(p, study_dir)
   sp$text[[.adam_meta_kept_rel(kind)]] <- c(paste0("# md5: ", .adam_levels_md5(f)), block)
   dflt <- tflspec::.study_path("defaults")
@@ -307,10 +286,10 @@
   sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   sp$study$adam_meta <- meta
   p$spec <- sp
-  p$study[["adam_levels"]] <- kind
-  p$study[["adam_levels_file"]] <- rel
-  p$study[["adam_levels_applied"]] <- format(now, "%Y-%m-%dT%H:%M:%S")
-  .adam_levels_ard_row(p, kind)
+  # (the three settings are study.yml's: the object, its lines; the rows -- the study row
+  # and the ARD's study sheet -- is made from it)
+  .spec_set_study_values(p, lapply(.adam_levels_keys, function(k) c("settings", k)),
+                         list(kind, rel, format(now, "%Y-%m-%dT%H:%M:%S")))
 }
 
 # The planner with the choice cleared: none -- the settings taken away,
@@ -318,16 +297,13 @@
 # did not write kept as spec/adam_meta/previous.yml); the files under
 # spec/adam_meta/ stay
 .adam_levels_clear <- function(p, study_dir = NULL) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   sp <- .adam_meta_keep_previous(p, study_dir)
   dflt <- tflspec::.study_path("defaults")
   if (!is.null(sp$text[[dflt]])) sp$text[[dflt]] <- .set_study_block(sp$text[[dflt]], "adam_meta")
   sp$study$adam_meta <- .adam_meta_parse(character())
   p$spec <- sp
-  for (k in .adam_levels_keys) p$study[[k]] <- NA_character_
-  .adam_levels_ard_row(p, NA_character_)
+  .spec_set_study_values(p, lapply(.adam_levels_keys, function(k) c("settings", k)),
+                         rep(list(NA_character_), length(.adam_levels_keys)))
 }
 
 #' The study's ADaM levels: apply a define.xml or a Define Spec, or clear them
@@ -394,8 +370,8 @@ clear_adam_levels <- function(study) {
   if (!is.na(v) && v %in% .adam_levels_sources) return(list(p = p, notice = FALSE))
   notice <- if (is.na(v) || identical(v, "none")) .adam_meta_has_rows(p) else TRUE
   if (!is.na(v)) {
-    for (k in .adam_levels_keys) if (k %in% names(p$study)) p$study[[k]] <- NA_character_
-    p <- .adam_levels_ard_row(p, NA_character_)
+    p <- .spec_set_study_values(p, lapply(.adam_levels_keys, function(k) c("settings", k)),
+                                rep(list(NA_character_), length(.adam_levels_keys)))
   }
   list(p = p, notice = notice)
 }

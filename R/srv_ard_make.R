@@ -2,28 +2,10 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_ard_make <- function() {
-  shiny::observeEvent(input$fetch, do_preview())
-  shiny::observeEvent(input$page_fetch, do_preview())
-  shiny::observeEvent(input$fetch2, do_preview())
   # the R a preview runs in, started as the study opens (and again after
   # each preview): its wait is not the person's (R/preview_worker.R)
-  # -- and what a first preview reads once, read once the page is drawn:
-  # the ARD definition read and checked, then the table cards' argument
-  # definitions, one a tick (each about 0.07 s: the page answers between)
-  warm_cards <- function(fns) {
-    if (!length(fns) || session$isClosed()) return(invisible(NULL))
-    try(.schema_of(fns[[1L]]), silent = TRUE)
-    later::later(function() warm_cards(fns[-1L]), 0.05)
-  }
-  shiny::observeEvent(rv$study$path, {
-    .pv_worker_start(rv$study$path)
-    later::later(function() {
-      if (session$isClosed()) return()
-      shiny::withReactiveDomain(session, shiny::isolate(try(ard_valid(), silent = TRUE)))
-      fns <- tryCatch(names(tflspec::tfl_schema()), error = function(e) character())
-      warm_cards(grep("^(table_plan|plan_)", fns, value = TRUE))
-    }, 1)
-  })
+  # -- what a first preview reads once is read behind_run(), too
+  shiny::observeEvent(rv$study$path, .pv_worker_start(rv$study$path))
   session$onSessionEnded(.pv_worker_stop)
   output$ard_summary <- shiny::renderUI({
     m <- meta_of(current())
@@ -67,7 +49,7 @@
   ard_cols <- new.env()
   data_columns <- function() {
     if (!has_study()) return(character())
-    ds <- rv$p$ard$datasets
+    ds <- .study_rows(rv$p, "datasets")
     unique(unlist(lapply(ds$path[!is.na(ds$path)], function(pth) {
       f <- .data_file(rv$study$path, pth)
       if (!file.exists(f)) return(NULL)
@@ -90,8 +72,8 @@
         output_id = output_ids(p),
         method = c(.std_ard_methods()$method, ard_functions()),
         data = p$ard$analysis_data$data_id,
-        dataset = p$ard$datasets$dataset,
-        population_id = p$ard$populations$population_id,
+        dataset = .study_rows(p, "datasets")$dataset,
+        population_id = .study_rows(p, "populations")$population_id,
         # (tflspec B-5: the object an item reads: an analysis data, a named
         # item or a dataset)
         from = .ard_from_choices(p$ard),
@@ -99,18 +81,18 @@
         # (tflspec >= 0.0.24.9186: yes, the variables the data lack skipped)
         optional = c("yes", "no"),
         denominator = c("population", "row", "column", "cell",
-                        p$ard$populations$population_id,
-                        p$ard$datasets$dataset,
+                        .study_rows(p, "populations")$population_id,
+                        .study_rows(p, "datasets")$dataset,
                         p$ard$analysis_data$data_id)),
       datasets = list(path = if (has_study()) {
         f <- study_files(rv$study, "data")
         file.path(f$folder, f$file)
       }),
-      populations = list(dataset = p$ard$datasets$dataset),
+      populations = list(dataset = .study_rows(p, "datasets")$dataset),
       analysis_data = list(
-        from = c(p$ard$datasets$dataset, p$ard$analysis_data$data_id),
-        population_id = p$ard$populations$population_id,
-        subjects_in = p$ard$analysis_data$data_id),
+        from = c(.study_rows(p, "datasets")$dataset, p$ard$analysis_data$data_id),
+        population_id = .study_rows(p, "populations")$population_id,
+        subjects_in = c(p$ard$analysis_data$data_id, "none")),
       study = list(key = c("id", "source")),
       list())
   }
@@ -134,22 +116,21 @@
       if (by_report && !identical(tg, "") && !is.na(tg)) d$output_id <- NULL
       grids_drawn()
       .grid(d, sh, key(), shiny::isolate(ard_choices(sh)),
-            closed = .ard_closed_columns, select = by_report)
+            closed = .ard_closed_columns, select = by_report,
+            locked_rows = if (by_report) which(d$output_id %in% .tpl_report_ids(shiny::isolate(rv$p))))
     })
     shiny::observeEvent(input[[out_id]], {
       h <- input[[out_id]]
       if (is.null(h$changes$changes) &&
           !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-      if (!identical(h$params$planner_key, key())) return()
+      if (.grid_old(h, key(), notify, t)) return()
       d <- read_grid(h)
       if (is.null(d)) return()
       tg <- tg_of()
       was <- if (by_report) ard_rows(rv$p, sh, tg)$method
-      guarded({
-        rv$p <- set_ard_rows(rv$p, sh, tg, d)
-        # a function chosen whose package is not installed: kept, and said
-        if (by_report) .need_ard_methods(setdiff(d$method, was))
-      })
+      if (is.null(grid_write(rv$p <- set_ard_rows(rv$p, sh, tg, d)))) return()
+      # a function chosen whose package is not installed: kept, and said
+      if (by_report) guarded(.need_ard_methods(setdiff(d$method, was)))
     })
   })
   # 1-1's sheet: the analysis data the report reads, edited in their place
@@ -175,11 +156,13 @@
     h <- input$hot_adata_report
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, adata_grid_key())) return()
+    if (.grid_old(h, adata_grid_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     p <- rv$p
-    guarded(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d))
+    before <- .adata_rows(p, ard_target())
+    if (is.null(grid_write(rv$p <- set_ard_rows(p, "analysis_data", ard_target(), d)))) return()
+    adata_follow(before)
   })
   output$ard_methods <- DT::renderDT({
     d <- .std_ard_methods()[c("method", "call", "kind", "defaults", "formats", "note")]
@@ -229,6 +212,14 @@
   st_say <- function(text, blocks = TRUE, fields = NULL) {
     st_msg(if (!is.null(text)) list(text = text, blocks = blocks, fields = fields))
     invisible()
+  }
+  # the planner with the report `id`'s rows as `f(p)` has them in its SPEC;
+  # NULL when they cannot be written, said in the form
+  st_put <- function(id, f) {
+    tryCatch(.ard_edit(rv$p, id, f), error = function(e) {
+      st_say(.error_text(e, t))
+      NULL
+    })
   }
   st_write <- function(p, new_id, redraw = FALSE) {
     if (.same_planner(p, rv$p)) return(FALSE)
@@ -352,7 +343,7 @@
   # the data an analysis reads, as one choice: a dataset and an analysis
   # set ("<dataset>|<population_id>"), named as the program names it
   data_choices <- function(r) {
-    ch <- .an_data_choices(rv$p$ard$datasets$dataset, rv$p$ard$populations,
+    ch <- .an_data_choices(.study_rows(rv$p, "datasets")$dataset, .study_rows(rv$p, "populations"),
                            now = .an_data_value_row(r),
                            words = data_words_list(), counts = shiny::isolate(data_counts()),
                            adata = .adata_rows(rv$p, ard_target()), first = .adata_of_report(rv$p, ard_target()),
@@ -360,7 +351,7 @@
     # a dataset x analysis set that a plain analysis data of the report is
     # too: the analysis data is its one line
     ch <- .an_data_drop_same(ch, .an_data_value_row(r), .adata_rows(rv$p, ard_target()),
-                             rv$p$ard$populations, data_words_list()$groups[[3L]])
+                             .study_rows(rv$p, "populations"), data_words_list()$groups[[3L]])
     # on an analysis data: the analysis data only (a dataset x analysis set
     # stays for an analysis that reads one)
     if (is.list(ch) && startsWith(.an_data_value_row(r), "@")) ch[[length(ch)]] <- NULL
@@ -383,9 +374,9 @@
     shiny::req(has_study())
     ad <- .adata_rows(rv$p, ard_target())
     if (!nrow(ad)) return(character())
-    ds <- rv$p$ard$datasets
+    ds <- .study_rows(rv$p, "datasets")
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
-    key <- paste(c(rv$study$path, unlist(ad), unlist(ds), unlist(rv$p$ard$populations),
+    key <- paste(c(rv$study$path, unlist(ad), unlist(ds), unlist(.study_rows(rv$p, "populations")),
                    format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
     if (!identical(ard_cols[["adata_key"]], key)) {
       w <- adata_count_words
@@ -395,13 +386,13 @@
     }
     ard_cols[["adata_counts"]]
   })
-  # the subjects each data choice reads: counted once when the study is
-  # opened (all its rows), and again only when the data catalog, the
-  # analysis sets or a data file changes
+  # the subjects each data choice reads (all the rows of every dataset):
+  # counted by the first form that lists them, and again only when the data
+  # catalog, the analysis sets or a data file changes
   data_counts <- shiny::reactive({
     shiny::req(has_study())
-    ds <- rv$p$ard$datasets
-    po <- rv$p$ard$populations
+    ds <- .study_rows(rv$p, "datasets")
+    po <- .study_rows(rv$p, "populations")
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
     key <- paste(c(rv$study$path, ds$dataset, ds$path, po$population_id, po$dataset, po$where,
                    format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
@@ -414,10 +405,6 @@
     }
     ard_cols[["counts"]]
   })
-  # counted when the study is opened, not when a form is first drawn
-  shiny::observe({
-    if (has_study()) tryCatch(data_counts(), error = function(e) NULL)
-  }, priority = -10)
   # the dataset and the analysis set the form's data choice stands for
   form_data <- function(r) {
     v <- input[[st_id("data")]]
@@ -538,7 +525,7 @@
   }
   # a dataset's data (for the choices), read once per file version
   an_data <- function(ds) {
-    d <- rv$p$ard$datasets
+    d <- .study_rows(rv$p, "datasets")
     pth <- d$path[match(ds, d$dataset)]
     if (!length(pth) || is.na(pth)) return(NULL)
     f <- .data_file(rv$study$path, pth)
@@ -553,7 +540,7 @@
   # the data an analysis reads: its own, else its analysis set's
   an_dataset <- function(ds, pop) {
     if (!is.null(ds) && !is.na(ds) && nzchar(ds)) return(ds)
-    po <- rv$p$ard$populations
+    po <- .study_rows(rv$p, "populations")
     po$dataset[match(pop %||% NA_character_, po$population_id)]
   }
   # what a percentage may be of: the method's own default, the analysis
@@ -587,7 +574,25 @@
       lab(v, t("analysis data"), an[v])))
     out
   }
+  # What the analysis form is made from, said again only when it is another
+  # thing: the report, its analyses, the data and the sets, the analysis data.
+  # The form hung on all of rv$p, so a change of the study that was none of
+  # these (another report's page, a token, a save) drew it again with new
+  # field ids, in the middle of an edit.
+  st_key <- .changed_only(function() {
+    tg <- ard_target()
+    p <- rv$p
+    list(tg, has_study(), st_rows(), .study_rows(p, "datasets"), .study_rows(p, "populations"),
+         if (!is.null(p)) tryCatch(.adata_rows(p, tg), error = function(e) NULL),
+         tg %in% output_ids(p))
+  })
   output$ard_stat_ui <- shiny::renderUI({
+    st_key()
+    an_pick()
+    rv$ver
+    shiny::isolate(st_form())
+  })
+  st_form <- function() {
     a <- st_rows()
     # none chosen: nothing (the list above says a click opens one here)
     if (is.null(a) || !nrow(a) || is.null(an_pick()) || !an_pick() %in% a$analysis_id) {
@@ -596,16 +601,18 @@
       return(NULL)
     }
     r <- st_row()
-    rv$ver
     # (the form's own edit, applied: the form stays as it is drawn)
     if (isTRUE(st_env$hold)) return(shiny::HTML("<!--rp-keep-->"))
     # another analysis opened: what Undo goes back to; the same one drawn
     # again: the values the page sends back first are not an edit
+    # (the same one: of the same report and study, whose steps Undo has)
     # (the row the form shows: an edit is written over it only)
     st_live$row <- as.list(r)
-    again <- identical(st_live$id, r$analysis_id)
+    home <- c(shiny::isolate(rv$study$path), r$output_id)
+    again <- identical(st_live$id, r$analysis_id) && identical(st_live$home, home)
     if (!again) {
       st_live$open(rv$p)
+      st_live$home <- home
       st_live$id <- st_live$orig <- r$analysis_id
       st_msg(NULL)
     } else {
@@ -634,7 +641,7 @@
     inside <- role == "inside"
     shiny::tagList(
       if (inside) stack_inside_note(r),
-      if (!tg %in% rv$p$outputs$output_id) shiny::div(
+      if (!tg %in% output_ids(rv$p)) shiny::div(
         class = "alert alert-info py-1 small",
         sprintf(t("%s is not a report yet: add it to the Report list to make its table."), tg)),
       shiny::h6(class = "mb-1", `data-an` = r$analysis_id, with_tip(
@@ -717,7 +724,7 @@
         if (role == "single" && !identical(r$method, "custom"))
           .btn("ard_an_as_code", t("Write this analysis as code..."),
                class = "btn-sm btn-outline-secondary")))
-  })
+  }
   # (the R of the analyses: the right's Code tab only, not under the form too)
   output$ard_fn_now <- shiny::renderUI({
     st_drawn()
@@ -731,6 +738,8 @@
   })
   output$ard_fn_list <- shiny::renderUI({
     n <- st_drawn()
+    # (no analysis open: no form to list them in)
+    if (is.null(st_live$id)) return(NULL)
     now <- shiny::isolate(st_method())
     # folded until "Change": made when it is opened, not with every form
     # (its hundred rows were most of the drawing of a form); a search or a
@@ -948,7 +957,7 @@
                                         width = "100%"),
         levels = shiny::selectizeInput(
           id, lab, c(stats::setNames("", dflt_lab),
-                     unique(c(v, .level_choices(vars, sheet_rows(rv$p, "codelists", current() %||% NA), d)))),
+                     unique(c(v, .level_choices(vars, .study_codelists(rv$p, current() %||% NA), d)))),
           selected = v %||% "", multiple = FALSE, width = "100%",
           options = list(create = TRUE)),
         formula = shiny::div(

@@ -195,7 +195,7 @@
         line <- if (d$kind %in% c("other", "none") || (d$kind == "shells" && is.na(d$sheet))) {
           shiny::span(class = "text-warning", if (d$kind == "shells") {
             t("No TOC sheet: shells only. Their links are made from the TOC's file.")
-          } else t("Not a table this app can read by rules: take it in from a TOC workbook, or draft one from this document with an AI chat (Assist)."))
+          } else t("Not a table this app can read by rules: take it in from a TOC workbook."))
         } else {
           shiny::tagList(
             sprintf(t("TOC: %s (header on row %d), %d rows"), dQuote(d$sheet, FALSE),
@@ -401,7 +401,7 @@
   toc_pops <- shiny::reactive({
     res <- toc_result()
     if (inherits(res, "error") || !.toc_has_item(res, "population") || !nrow(res$reports)) return(NULL)
-    po <- rv$p$ard$populations
+    po <- .study_rows(rv$p, "populations")
     adsl <- tryCatch(an_data(po$dataset[1L] %||% tflspec::.subject_data()), error = function(e) NULL)
     tryCatch(toc_populations(rv$p, res$reports, data = adsl), error = function(e) NULL)
   })
@@ -501,7 +501,8 @@
                  unset = t("left out of the report (a template line the TOC does not have)"))
     # (the report's title: t("Title") is the study's)
     info_lab <- c(OUTPUT_LABEL = t("Label"), OUTPUT_TITLE = t("Report title"),
-                  OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"))
+                  OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"),
+                  REPORT_LABEL = t("Report label"))
     # an item edited here: the TOC's taken only when ticked (or all)
     choose <- function(input_id) {
       if (use_all) shiny::span(class = "text-primary", t("(the TOC's: all chosen above)"))
@@ -668,7 +669,9 @@
     made <- attr(p, "made")
     # (the reports already there whose analysis set the TOC moved: a line each)
     set_lines <- .toc_set_lines(attr(p, "set_moved"), t)
-    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- NULL
+    of_tpl <- attr(p, "of_template")
+    left <- attr(p, "left")
+    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- attr(p, "of_template") <- attr(p, "left") <- NULL
     if (is.null(p)) return(toc_btn_ver(toc_btn_ver() + 1L))
     res <- toc_result()
     # the Topline batch into the report list's batches
@@ -696,6 +699,8 @@
     }
     toc_done(TRUE)
     bump()
+    if (length(left)) notify(sprintf(t("%s left as it is: change it in its analysis data or analysis if it should follow the population."),
+                                     paste(left, collapse = ", ")), "warning", duration = Inf)
     new_ids <- r$output_id[r$status == "new"]
     n_ask <- length(ask) - length(use)
     output[[toc_id("result")]] <- shiny::renderUI(shiny::div(
@@ -716,6 +721,9 @@
         paste(new_ids, collapse = ", "))),
       if (length(made)) shiny::tagList(shiny::br(), sprintf(
         t("Analysis data made for the reports' populations: %s."), paste(made, collapse = ", "))),
+      if (length(of_tpl)) shiny::tagList(shiny::br(), sprintf(
+        t("No analysis data made for the reports made from a template (theirs are the template's): %s."),
+        paste(of_tpl, collapse = ", "))),
       lapply(set_lines, function(s) shiny::tagList(shiny::br(), s))))
   })
   .srv_keep(environment())

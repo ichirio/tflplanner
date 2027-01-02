@@ -334,19 +334,21 @@ test_that("a figure left without its picture keeps the arms' ticks and legend", 
   a <- utils::head(getExportedValue("tflspec", "adsl"), 12L)
   ids <- .ai_ids_of(a)
   p <- ggplot2::ggplot(a, ggplot2::aes(TRT01P, AGE, colour = USUBJID)) + ggplot2::geom_point()
-  f <- .ai_fig_facts(p, ids)
+  # (what the study's own files say is `known`: the arms; the data's other labels are not shown)
+  f <- .ai_fig_facts(p, ids, known = paste(unique(a$TRT01P), collapse = "\n"))
   expect_true(.ai_no_picture %in% f)
   expect_true(any(grepl("^- x axis: .*ticks: .*Drug X", f)))
   expect_true(any(grepl("^- colour: 12 subjects' ids not shown$", f)))
   expect_identical(subj_found(list(ids$subject), f), character())
 })
 
-test_that("a check of the SPEC keeps what it quotes; a build's message loses it", {
+test_that("quoted words not proven shared are said as a value, in a check and in a build", {
   root <- withr::local_tempdir()
   d <- file.path(root, "study")
   dir.create(file.path(d, "ai"), recursive = TRUE)
   gate <- .ai_gate(d)
   said <- "method is \"continuous\" or \"categorical\", not \"nonsense\""
-  expect_identical(gate(said, quoted = FALSE), said)
-  expect_identical(gate(said), "method is \"<value>\" or \"<value>\", not \"<value>\"")
+  want <- "method is (a value) or (a value), not (a value)"
+  expect_identical(gate(said, quoted = FALSE), want)
+  expect_identical(gate(said), want)
 })

@@ -1,0 +1,356 @@
+# A report's analysis data and analyses changed in its own SPEC object
+# (tflplanner#1513).  The functions and forms of the data and the analysis step
+# work out the report's rows; .ard_edit() gives them those rows, a draft, and puts what
+# they changed into the report's SPEC: a changed cell its one key of its one
+# item, an untouched key never written again (a condition's own form, a note
+# stay).  The planner's rows are made from the SPEC, never read back.
+
+# The sheets whose rows are a report's data and analyses
+.ard_item_sheets <- function() c("analysis_data", .ard_report_sheets)
+
+# In an edit: the draft's rows of a sheet set to `rows`
+.draft_rows <- function(x, sheet, rows) {
+  attr(x, "ard_draft")$ard[[sheet]] <- rows
+  x
+}
+
+# The report `id` changed by `f`, a function of a planner that gives the planner
+# back: it works on a draft, the study with this report's data and analyses
+# alone, and what it changed in them goes into the report's SPEC in one write,
+# however many steps `f` takes (an edit within an edit is the same draft's).
+# The attributes `f` leaves on the draft are the result's.
+.ard_edit <- function(x, id, f) {
+  if (!is.null(attr(x, "ard_draft"))) return(f(x))
+  sheets <- .ard_item_sheets()
+  was <- lapply(stats::setNames(nm = names(.ard_sheets())), function(s) .planner_rows(x, "ard", s, id))
+  y <- f(structure(x, ard_draft = list(id = id, ard = was)))
+  now <- attr(y, "ard_draft")$ard
+  if (!all(vapply(sheets, function(s) .same_ard_rows(was[[s]], now[[s]]), NA))) {
+    o <- x$spec$outputs[[id]]
+    if (is.null(o)) stop("No report '", id, "' in the study.", call. = FALSE)
+    if (!is.null(.tpl_of(x, id))) {
+      stop(structure(class = c("tflplanner_template_rows", "error", "condition"), list(
+        message = sprintf(.tpl_rows_words, id), call = NULL, output_id = id)))
+    }
+    x <- .spec_set_report(x, id, .o_put_ard_rows(o, was[sheets], now[sheets]))
+  }
+  at <- attributes(y)
+  for (n in setdiff(union(names(at), names(attributes(x))), c("names", "class", "changed", "ard_draft"))) {
+    attr(x, n) <- at[[n]]
+  }
+  x
+}
+
+# A report's SPEC written, and its line of the TOC's file with it when its set
+# is another now (the list on the screen shows the report's; the rows and the
+# base agree after this write, so no later save would mend the line)
+.spec_set_report <- function(x, id, o) {
+  st <- x$spec$study
+  was <- x$spec$outputs[[id]]
+  set <- .o_population(o, st)
+  if (!is.null(was) && !identical(.o_population(was, st), set)) x <- .spec_set_toc_population(x, id, set)
+  .spec_set_output(x, id, o)
+}
+
+# The report `id` and its study but for the report's label (its description on
+# the report list): what a form that shows no label is made from
+.spec_but_label <- function(p, id) {
+  no <- function(x, k) x[names(x) != k]
+  own <- Find(function(e) identical(as.character(e$id), id), p$spec$study$toc$outputs)
+  list(no(p$spec$outputs[[id]], "label"), no(own, "label"), no(p$spec$study, "toc"))
+}
+
+# (the words of the refusal, and of the grid that shows such rows)
+.tpl_rows_words <- "%s: the analyses and their data are the template's. Change them in the report's template arguments."
+.tpl_rows_note <- "Rows in gray are a template's. Change them in the report's template arguments."
+
+# The reports made from a template
+.tpl_report_ids <- function(x) {
+  ids <- output_ids(x)
+  ids[vapply(ids, function(id) !is.null(.tpl_of(x, id)), NA)]
+}
+
+# the rows of `d` that are the report `id`'s
+.ard_rows_of <- function(d, id) {
+  if (is.null(d) || !"output_id" %in% names(d)) return(NULL)
+  d <- d[!is.na(d$output_id) & d$output_id == id, , drop = FALSE]
+  rownames(d) <- NULL
+  d
+}
+
+# the reports whose rows of a sheet are not the same
+.ard_changed_reports <- function(a, b) {
+  if (identical(a, b)) return(character())
+  ids <- unique(c(a$output_id, b$output_id))
+  ids <- ids[!is.na(ids)]
+  ids[!vapply(ids, function(id) .same_ard_rows(.ard_rows_of(a, id), .ard_rows_of(b, id)), NA)]
+}
+# (a column one of them has not is a column of blanks)
+.same_ard_rows <- function(a, b) {
+  if (NROW(a) != NROW(b)) return(FALSE)
+  if (!NROW(a)) return(TRUE)
+  cols <- union(names(a), names(b))
+  identical(as.list(.ard_with_cols(a, cols)), as.list(.ard_with_cols(b, cols)))
+}
+
+# Report `o` with its rows `was` changed to `now` (each a list: a sheet's
+# rows): the changed keys of its items alone
+.o_put_ard_rows <- function(o, was, now) {
+  id <- o$id
+  if (!.same_ard_rows(was$analysis_data, now$analysis_data)) {
+    o <- .o_put_data_items(o, .items_changed(
+      .o_data_items(o), was$analysis_data, now$analysis_data, "data_id",
+      tflspec::.data_items(now$analysis_data, id)))
+  }
+  if (!all(vapply(.ard_report_sheets, function(s) .same_ard_rows(was[[s]], now[[s]]), NA))) {
+    for (s in .ard_open_sheets) {
+      lost <- setdiff(now[[s]]$analysis_id, c(now$analyses$analysis_id, was[[s]]$analysis_id))
+      if (length(lost)) stop(id, ": `", s, "` has rows of no analysis: ", paste(lost, collapse = ", "), ".", call. = FALSE)
+    }
+    new <- tflspec::.analysis_items(now$analyses, now$conditions, now$ards, id)
+    # (an analysis's condition rows and calls are its item's own lists)
+    of <- function(d, a) if (NROW(d)) d[d$analysis_id %in% a, , drop = FALSE]
+    parts <- function(item, from, to, made) {
+      for (s in .ard_open_sheets) {
+        w <- of(was[[s]], from)
+        n <- of(now[[s]], to)
+        # (its rows named by the analysis's old name still are its rows)
+        if (!NROW(n) && !identical(from, to)) n <- of(now[[s]], from)
+        w$analysis_id <- NULL
+        n$analysis_id <- NULL
+        if (.same_ard_rows(w, n)) next
+        item <- .put_key(item, s, .rows_changed(item[[s]], w, n, made[[s]]), names(made))
+      }
+      item
+    }
+    o$ard$analyses <- .items_changed(o$ard$analyses, was$analyses, now$analyses, "analysis_id", new, parts)
+  }
+  if (!length(o$ard$analyses)) o$ard$analyses <- NULL
+  o
+}
+
+# A report's data rows where its model keeps them (.dcard_own()), and put
+# back there: its data: a map (a figure's data map, steps after the ARD) has
+# them in its ARD's analysis_data, as has a report with analyses
+.o_data_rows_in_data <- function(o) {
+  d <- o[["data"]]
+  is.list(d) && !is.object(d) && is.null(names(d)) && length(d) > 0L
+}
+.o_data_items <- function(o) if (.o_data_rows_in_data(o)) o$data else o$ard$analysis_data
+.o_put_data_items <- function(o, items) {
+  was <- vapply(.o_data_items(o), .item_id, "")
+  if (!length(items)) items <- NULL
+  if (.o_data_rows_in_data(o) ||
+        (identical(o$kind, "figure") && is.null(o[["data"]]) && !length(o$ard$analyses))) {
+    o$data <- items
+  } else {
+    o$ard$analysis_data <- items
+    # (a listing prints its last data row, as tflspec reads its file: a row renamed,
+    # added below it or taken away is another name there; one that names a row
+    # above the last keeps it)
+    printed <- as.character(unlist(o$data$data))
+    above <- length(printed) == 1L && !printed %in% utils::tail(was, 1L) && printed %in% vapply(items, .item_id, "")
+    if (identical(o$kind, "listing") && !above && (is.null(o[["data"]]) || .o_prints_row(o[["data"]]))) {
+      o$data <- if (length(items)) list(source = "dataset", data = as.character(items[[length(items)]]$id))
+    }
+  }
+  o
+}
+# a listing's data as the map of the one data row it prints
+.o_prints_row <- function(d) {
+  is.list(d) && !is.object(d) && setequal(names(d), c("source", "data")) && identical(as.character(d$source), "dataset")
+}
+
+# The items with their rows `was` changed to `now` (`idc` the column of
+# their names, `new` the items the rows `now` make): an item of a row that
+# stays keeps all but its changed cells' keys; a row added is its new item, a
+# row gone its item gone, and the order is the rows'.  `parts(item, from, to,
+# made)`: what an item holds besides its row's cells.
+.items_changed <- function(items, was, now, idc, new, parts = function(item, from, to, made) item) {
+  items <- items %||% list()
+  iid <- vapply(items, .item_id, "")
+  # (items that are no row one to one -- an analysis's analysis_ids is a row a
+  # variable, a name twice: the rows' own items)
+  if (NROW(was) && !(all(was[[idc]] %in% iid) && !anyDuplicated(was[[idc]]) && !anyDuplicated(iid))) return(new)
+  from <- .rows_from(was, now, idc)
+  out <- lapply(seq_len(NROW(now)), function(r) {
+    if (is.na(from[r])) return(.where_item_rule(new[[r]], NULL, identical(idc, "data_id")))
+    item <- items[[match(was[[idc]][from[r]], iid)]]
+    item <- .cells_onto(item, was[from[r], ], now[r, ], new[[r]], data_row = identical(idc, "data_id"))
+    parts(item, was[[idc]][from[r]], now[[idc]][r], new[[r]])
+  })
+  # (an item with no row stays: a listing's data, shown by its
+  # own screen)
+  c(items[!iid %in% was[[idc]]], out)
+}
+.item_id <- function(e) {
+  v <- if (is.list(e)) as.character(unlist(e[["id"]]))
+  if (length(v)) v[1L] else NA_character_
+}
+
+# The row of `was` each row of `now` was: its name's; a renamed one the row
+# in its place, when the most of its other cells are the same
+.rows_from <- function(was, now, idc) {
+  if (!NROW(was)) return(rep(NA_integer_, NROW(now)))
+  from <- match(now[[idc]], was[[idc]])
+  from[duplicated(from)] <- NA_integer_
+  if (NROW(was) == NROW(now)) {
+    free <- which(is.na(from) & !seq_len(NROW(was)) %in% from)
+    cols <- setdiff(intersect(names(was), names(now)), c(idc, "output_id"))
+    alike <- vapply(free, function(i) {
+      a <- as.character(was[i, cols])
+      b <- as.character(now[i, cols])
+      has <- !is.na(a) | !is.na(b)
+      !any(has) || mean(mapply(identical, a, b)[has]) >= 0.5
+    }, NA)
+    from[free[alike]] <- free[alike]
+  }
+  from
+}
+
+# A list of small rows (an analysis's conditions, its calls) with its rows
+# `was` changed to `now`; `made`: the rows as they make them
+.rows_changed <- function(items, was, now, made) {
+  # (its first row, or its last one gone)
+  if (!NROW(now)) return(NULL)
+  if (!NROW(was)) return(made)
+  if (is.data.frame(items) || length(items) != NROW(was) || length(made) != NROW(now)) return(made)
+  by_row <- function(d) {
+    d <- d[order(suppressWarnings(as.integer(d$row))), , drop = FALSE]
+    d$row <- NULL
+    d
+  }
+  was <- by_row(was)
+  now <- by_row(now)
+  cols <- union(names(was), names(now))
+  was <- .ard_with_cols(was, cols)
+  now <- .ard_with_cols(now, cols)
+  key <- function(d) if (NROW(d)) do.call(paste, c(unname(as.list(d)), sep = "\r")) else character()
+  from <- match(key(now), key(was))
+  from[duplicated(from)] <- NA_integer_
+  if (NROW(was) == NROW(now)) {
+    free <- which(is.na(from) & !seq_len(NROW(was)) %in% from)
+    from[free] <- free
+  }
+  lapply(seq_len(NROW(now)), function(r) {
+    if (is.na(from[r])) .where_item_rule(made[[r]], NULL) else .cells_onto(items[[from[r]]], was[from[r], ], now[r, ], made[[r]])
+  })
+}
+
+# One item with the cells of its row that changed (`was`, `now`: one row
+# each) as its keys; `made`: the item the row makes
+.cells_onto <- function(item, was, now, made, data_row = FALSE) {
+  cols <- setdiff(union(names(was), names(now)), "output_id")
+  cell <- function(d, k) if (k %in% names(d)) as.character(d[[k]]) else NA_character_
+  for (k in cols) {
+    if (identical(cell(was, k), cell(now, k))) next
+    key <- switch(k, data_id = , analysis_id = "id", population_id = "population",
+                  row_analysis_id = "analysis_id", k)
+    # (the function's arguments: the cell has those the item gives as keys of
+    # its own too)
+    if (identical(k, "args")) item <- item[names(item) %in% .analysis_own_keys(cols)]
+    v <- if (key %in% .where_args) .cell_where(item[[key]], made[[key]], data_row) else .same_form(item[[key]], made[[key]])
+    item <- .put_key(item, key, v, names(made))
+  }
+  item
+}
+
+# A changed condition cell as the item holds it: the form it had when the R
+# still fits it (a map), a new condition that fits one as a map, else R
+# (.where_value_write()); a data row's map with its R beside it, as tflspec
+# reads the file (.where_in()).  A list of conditions is the row's as it is.
+.cell_where <- function(old, made, data_row = FALSE) {
+  if (is.null(made) || inherits(made, "tfl_unset") || !is.null(attr(made, "tfl_where_items"))) return(made)
+  txt <- tryCatch(.where_value_r(made), error = function(e) NULL)
+  if (is.null(txt)) return(made)
+  w <- .where_keep_form(if (inherits(made, "tfl_r")) made else tflspec::tfl_r(txt), old)
+  if (is.null(w)) return(made)
+  if (data_row && .is_where_map(w)) w <- tflspec::.where_in(w)
+  w
+}
+.analysis_own_keys <- function(cols) {
+  c("id", "population", cols, .ard_open_sheets, "analysis_ids", "ref", "note", "name", "from")
+}
+
+# key `k` of an item set to `v` (NULL: out), in its place; a new key goes
+# after those that come before it in `order`
+.put_key <- function(item, k, v, order) {
+  if (is.null(v)) {
+    item[k] <- NULL
+    return(item)
+  }
+  if (k %in% names(item)) {
+    item[k] <- list(v)
+    return(item)
+  }
+  up <- which(names(item) %in% order[seq_len(match(k, order, nomatch = 1L) - 1L)])
+  append(item, stats::setNames(list(v), k), after = if (length(up)) max(up) else 0L)
+}
+
+# A changed value in the form the item had it: a map of single values
+# (`formats: {mean: 2}`, `derive: {X: <R>}`) stays one when the new pieces
+# are all `name = value`, its unchanged values as they were
+.same_form <- function(old, v) {
+  if (!is.list(old) || is.object(old) || is.null(names(old)) || is.null(v) || inherits(v, "tfl_unset")) return(v)
+  if (!is.null(names(v))) return(v)
+  one <- vapply(old, function(e) length(e) == 1L && (is.atomic(e) || inherits(e, "tfl_r")), NA)
+  if (!all(one)) return(v)
+  p <- unlist(lapply(v, function(e) .split_bar(as.character(unclass(e)))))
+  m <- regmatches(p, regexec("^\\s*([A-Za-z.][A-Za-z0-9._:]*)\\s*=(?!=)\\s*(.*?)\\s*$", p, perl = TRUE))
+  if (!length(m) || !all(lengths(m) == 3L)) return(v)
+  nm <- vapply(m, `[[`, "", 2L)
+  if (anyDuplicated(nm)) return(v)
+  r <- any(vapply(old, inherits, NA, "tfl_r"))
+  stats::setNames(lapply(m, function(e) {
+    was <- old[[e[2L]]]
+    if (!is.null(was) && identical(as.character(unclass(was)), e[3L])) return(was)
+    if (r) return(tflspec::tfl_r(e[3L]))
+    utils::type.convert(e[3L], as.is = TRUE)
+  }), nm)
+}
+
+# An item whose condition cells are typed R (a new item, or a row a grid gave
+# back): each by the rule of one condition against the value `old` (the item
+# the cell was in, NULL for a new one) had; other values as they are
+.where_item_rule <- function(item, old = NULL, data_row = FALSE) {
+  if (!is.list(item)) return(item)
+  for (a in intersect(names(item), .where_args)) {
+    v <- item[[a]]
+    if (!inherits(v, "tfl_r") || !is.null(attr(v, "tfl_where_form"))) next
+    item[a] <- list(.cell_where(old[[a]], v, data_row))
+  }
+  item
+}
+
+# A copy copies (SR1535): items made from the rows of a copy -- an analysis
+# or a data row copied within a report, imported into another -- hold the
+# condition of the item they are a copy of, form and all, where it says the
+# same records.  `x` the study with the copy's rows put, `from` / `to` the
+# reports (a copy within a report: the same), `from_ids` / `to_ids` the
+# items' names, one for one; `data`: data rows (else analyses).
+.copy_where_forms <- function(x, from, to, from_ids, to_ids, data = TRUE) {
+  src <- x$spec$outputs[[from]]
+  dst <- x$spec$outputs[[to]]
+  if (is.null(src) || is.null(dst)) return(x)
+  items <- function(o) if (data) .o_data_items(o) else o$ard$analyses
+  si <- items(src)
+  di <- items(dst)
+  sid <- vapply(si %||% list(), .item_id, "")
+  did <- vapply(di %||% list(), .item_id, "")
+  changed <- FALSE
+  for (k in seq_along(to_ids)) {
+    a <- match(from_ids[[k]], sid)
+    b <- match(to_ids[[k]], did)
+    if (is.na(a) || is.na(b)) next
+    for (key in intersect(.where_args, names(si[[a]]))) {
+      was <- si[[a]][[key]]
+      now <- di[[b]][[key]]
+      if (is.null(now) || identical(was, now) || !.cond_same(now, was)) next
+      di[[b]][key] <- list(was)
+      changed <- TRUE
+    }
+  }
+  if (!changed) return(x)
+  dst <- if (data) .o_put_data_items(dst, di) else { dst$ard$analyses <- di; dst }
+  .spec_set_output(x, to, dst)
+}

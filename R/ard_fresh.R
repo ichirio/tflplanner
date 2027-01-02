@@ -84,10 +84,14 @@
 # The packages an ARD made by `code` in this study is computed with, as they
 # are now: those the code, the study's setup and its series' functions name,
 # and the core's; with what these use (cardx fits a model by the package it
-# suggests for it).  Those installed
+# suggests for it).  Those installed.  `setup`: the code of study_setup.R as
+# the report uses it (.ard_made_now()), in the place of the file's
 .setup_packages_cache <- new.env(parent = emptyenv())
-.ard_packages <- function(study, code = character()) {
-  f <- c(unname(.study_setup_present(study$path)), .setup_series_r_files(study$path))
+.ard_packages <- function(study, code = character(), setup = NULL) {
+  f <- .study_setup_present(study$path)
+  if (!is.null(setup)) f <- f[names(f) != "setup"]
+  code <- c(code, setup)
+  f <- c(unname(f), .setup_series_r_files(study$path))
   key <- paste(f, .md5_kept(f), collapse = "\r")
   if (!identical(.setup_packages_cache$key, key)) {
     .setup_packages_cache$named <- .code_packages(unlist(lapply(f, readLines, warn = FALSE, encoding = "UTF-8")))
@@ -99,8 +103,8 @@
 }
 
 # ... as one text for .ard_print(), another when one is updated or installed again
-.ard_packages_print <- function(study, code) {
-  d <- .ard_packages(study, code)
+.ard_packages_print <- function(study, code, setup = NULL) {
+  d <- .ard_packages(study, code, setup)
   c(R.version.string, paste(d$package, d$version, d$built))
 }
 
@@ -119,11 +123,16 @@
     i <- grep(re, x)[1L]
     if (is.na(i)) character() else x[seq(i + 1L, min(end[end > i], length(x) + 1L) - 1L)]
   }
-  w <- strsplit(trimws(c(part("^package +version$"), part("^package +study[.]yml +installed$"))), " +")
+  w <- strsplit(trimws(part("^package +version$")), " +")
   w <- w[lengths(w) >= 2L]
-  if (!length(w)) return(NULL)
-  d <- unique(data.frame(package = vapply(w, `[[`, "", 1L),
-                         version = vapply(w, function(v) v[[length(v)]], ""), stringsAsFactors = FALSE))
+  # (study.yml's packages against those installed: package, study.yml's, installed, DIFFERS or
+  # nothing -- the version the run had is the installed one, whatever study.yml says)
+  w2 <- strsplit(trimws(part("^package +study[.]yml +installed$")), " +")
+  w2 <- w2[lengths(w2) >= 3L & !vapply(w2, function(v) identical(v[[3L]], "(not"), NA)]
+  d <- unique(data.frame(package = c(vapply(w, `[[`, "", 1L), vapply(w2, `[[`, "", 1L)),
+                         version = c(vapply(w, function(v) v[[length(v)]], ""), vapply(w2, `[[`, "", 3L)),
+                         stringsAsFactors = FALSE))
+  if (!nrow(d)) return(NULL)
   libs <- part("^The library paths")
   structure(d, libs = normalizePath(trimws(libs[nzchar(trimws(libs))]), "/", FALSE))
 }
@@ -201,6 +210,19 @@
     .md5_kept_cache[[files[[k]]]] <- list(key = key, md5 = md5)
     md5
   }, "")
+}
+
+# The study's own templates and its copies of series (spec/templates/,
+# spec/series/: the templates, page standards, styles and R functions every
+# report is made with), each file with its md5: what a preview and the AI's
+# drafts' build are made from beside their own definitions
+.study_series_md5 <- function(root) {
+  dirs <- file.path(root, tflspec::tfl_study_layout()[["spec"]], c("templates", "series"))
+  f <- unlist(lapply(dirs, function(d) {
+    f <- sort(list.files(d, recursive = TRUE), method = "radix")
+    if (length(f)) stats::setNames(file.path(d, f), file.path(basename(d), f))
+  }))
+  if (length(f)) paste(names(f), .md5_kept(f), collapse = ";") else ""
 }
 
 .read_run_csv <- function(root, name, need) {

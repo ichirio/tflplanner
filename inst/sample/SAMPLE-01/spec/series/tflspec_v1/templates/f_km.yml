@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_km.yml
 # KM curves as a figure of template cards (canon: KM is a template of
 # cards; plan 17.1).  Its data are two data rows (spec 2-7): adsl_sub, the
@@ -358,8 +359,8 @@ params:
     step: analysis
     tier: usual
     label: {en: "Control group", ja: "対照群"}
-    description: "The control group of the summary's hazard ratios (hr, hr_ci) and p-values (pvalue): each compared group against it, from the records of that group and this one. Required for hr and hr_ci, no default; a group no record has stops the report, naming the groups the data have. With pvalue alone: written - one log-rank test of each group against it; not written - the one test of all the groups. The order of the groups in the legend does not change."
-    help: {ja: "要約のハザード比（hr・hr_ci）と p 値（pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。pvalue だけの時は、書けば各群と対照群の log-rank 検定を 1 つずつ、書かなければ全部の群の検定を 1 つ。凡例の群の順は変えない。"}
+    description: "The control group of the summary's hazard ratios (hr, hr_ci) and p-values (pvalue): each compared group against it, from the records of that group and this one. Required for hr and hr_ci, no default; a group no record has stops the report, naming the groups the data have. With pvalue alone: written - one log-rank test of each group against it; not written - the one test of all the groups. The order of the groups in the legend does not change. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report."
+    help: {ja: "要約のハザード比（hr・hr_ci）と p 値（pvalue）の対照群。比べる群ごとに、その群と対照群のレコードだけで求める。hr か hr_ci がある時は必須で、デフォルトはない。データにない群を指定すると、データにある群を示して止まる。pvalue だけの時は、書けば各群と対照群の log-rank 検定を 1 つずつ、書かなければ全部の群の検定を 1 つ。凡例の群の順は変えない。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
   compare:
     type: list<level>
     input: pick
@@ -539,10 +540,11 @@ derive:
   legend_just: {if: "{inside}", then: ["{legend_jx}", "{legend_jy}"]}
 check:
   - fail: {value: "{cox_no_ref}"}
+    marks: [summary_stats, ref_group]
     args: [ref_group]
     message: "needs ref_group for hr and hr_ci: give the control group, one of the values of {by}."
   - fail: {value: "{compare_no_ref}"}
-    args: [compare]
+    marks: [compare, ref_group]
     message: "compare needs ref_group: give the control group, one of the values of {by}."
 data:
   - id: adsl_sub
@@ -626,7 +628,7 @@ content:
       inherit.aes: false
     id: censor_shapes
     when: "{shapes_censor}"
-  - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
+  - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: shapes, rest: !r 'tfl_setting("censor_shape", "km")'}}, labels: !r "{legend_labels}"}
     id: shape
     when: "{use_shapes}"
   - add_quantile: {y_value: 0.5, linetype: !r 'tfl_setting("median_linetype", "km")', colour: !r 'tfl_setting("median_colour", "km")', linewidth: !r 'tfl_num("median_line_width", "km")'}
@@ -641,7 +643,7 @@ content:
   - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
     id: colour
     when: "{use_colours}"
-  - scale_fill_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
+  - scale_fill_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: colours, fill: true}}, labels: !r "{legend_labels}"}
     id: fill
     when: "{use_colours}"
   - scale_linetype_manual: {values: {fn: tfl_group_keys, args: {x: "{linetypes}", groups: !r 'adtte_sub[["{by}"]]', var: "{by}", arg: linetypes}}, labels: !r "{legend_labels}"}

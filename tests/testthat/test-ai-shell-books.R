@@ -46,12 +46,41 @@ test_that("shells in a workbook of their own: the TOC workbook's other sheets ar
   expect_identical(roles[["General conventions"]], "other")
   expect_identical(x$toc$output_id, c("Table 14.1.1", "Table 14.3.1"))
   expect_identical(x$toc$shell, c("T-DM", "T-AE"))
-  # the same sheets in one workbook: the notes are shells by the rule (as before)
+  # the same sheets in one workbook: the notes mention reports, none names the sheet
   f_one <- books_book(list(TOC = toc, Notes = notes,
                            `T-DM` = books_shell("Table 14.1.1", "Demographic and Baseline Characteristics")))
   y <- tfl_ai_read_shell(f_one)
-  expect_identical(stats::setNames(y$sheets$role, y$sheets$sheet)[["Notes"]], "shell")
+  expect_identical(stats::setNames(y$sheets$role, y$sheets$sheet)[["Notes"]], "other")
   # a person's sheet_roles still wins
   z <- tfl_ai_read_shell(f_toc, shells = f_sh, sheet_roles = c(Notes = "shell"))
   expect_identical(stats::setNames(z$sheets$role, z$sheets$sheet)[["Notes"]], "shell")
+})
+
+test_that("6-2-3-1-10: a sheet of notes is a shell when a report number names it, none when its text only mentions one", {
+  say <- function(...) Map(function(i, x) list(paste0("A", i), x), seq_along(c(...)), c(...))
+  shell_of <- function(id) say(id, "Medical history by system organ class", "Drug X (N=xx)", "n (%)", "xx (xx.x)")
+  f <- books_book(list(
+    TOC = list(list("A1", "Output No"), list("B1", "Title"), list("A2", "Table 14.1.1"), list("B2", "Demographics"),
+               list("A3", "Table 14.1.4"), list("B3", "Medical history")),
+    `T-DM` = books_shell("Table 14.1.1", "Demographics"),
+    # named by a number at the head, in the name
+    `Medical history` = shell_of("Table 14.1.4"), Legend = shell_of("Table 14.1.5: labels"), `Notes 14.1.6` = shell_of("Notes"),
+    # only mentioned: an example of a title line, a list of changes, a number far down
+    `General conventions` = say("General conventions", "Every title has three lines", "- Line 1: the output number (for example, \"Table 14.3.1.1\")",
+                                "- Line 2: the title", "- Line 3: the population"),
+    `Revision history` = say("Revision history", "v1: Table 14.1.1 added", "v2: Table 14.1.4 added", "v3: titles", "v4: footnotes"),
+    Notes = say("Notes", "one", "two", "three", "four", "five", "Table 14.1.1 has its own footnote")))
+  x <- tfl_ai_read_shell(f)
+  roles <- stats::setNames(x$sheets$role, x$sheets$sheet)
+  expect_identical(unname(roles[c("T-DM", "Medical history", "Legend", "Notes 14.1.6")]), rep("shell", 4L))
+  expect_identical(unname(roles[c("General conventions", "Revision history", "Notes")]), rep("other", 3L))
+})
+
+test_that("6-2-3-1-10: the sample study's shells give six requests: the general conventions are none of their own", {
+  local_home()
+  d <- withr::local_tempdir()
+  kit <- .ai_sample_kit(d)
+  x <- tfl_ai_read_shell(kit$toc, shells = kit$shells)
+  expect_identical(x$sheets$sheet[x$sheets$role == "shell"], c("T-DM", "T-AE", "T-LB-SUM", "T-LB-SHIFT", "F-KM", "L-SAE"))
+  expect_identical(x$sheets$role[x$sheets$sheet == "General conventions"], "other")
 })

@@ -29,7 +29,7 @@ test_that("ai/CLAUDE.md imports AGENTS.md; ai/.claude/settings.json allows run.R
     expect_true(all(paste0(c("Edit(", "Write("), k, ")") %in% p$allow), info = k)
   }
   expect_setequal(p$deny, c("Bash(pip *)", "Bash(curl *)", "Bash(wget *)", "Bash(Rscript -e *)",
-                            "Bash(R *)", "WebFetch", "WebSearch", "Read(../**)", "Edit(../**)"))
+                            "Bash(R *)", "WebFetch", "WebSearch", "Read(../**)", "Edit(../**)", "Read(.backup/**)"))
   expect_true(p$blockReadsOutsideWorkingDirectories)
   expect_true(p$blockWritesOutsideWorkingDirectories)
   # nothing is allowed that is also denied
@@ -98,7 +98,12 @@ test_that("a CLAUDE.md or settings.json of the person's is not written over; the
   expect_length(.ai_claude_files(d, overwrite = TRUE), 2L)
   expect_false("# edited" %in% readLines(cm))
   # tfl_ai_refresh_agents() writes them again as well
+  # (a study made before ai/.backup/ was refused gets that too)
   unlink(cm)
+  old <- .ai_claude_settings()
+  old$permissions$deny <- setdiff(old$permissions$deny, "Read(.backup/**)")
+  writeLines(.ai_json(old), st)
   tfl_ai_refresh_agents(d)
   expect_true(file.exists(cm))
+  expect_true("Read(.backup/**)" %in% jsonlite::fromJSON(st)$permissions$deny)
 })

@@ -126,7 +126,8 @@ test_that("6-6-6-3: while a job runs the answers are saved; only 'send again' is
     expect_length(sent, 0L)
     session$setInputs(q_send = 2L)
     session$setInputs(q_send_go = 3L)
-    expect_identical(sent, list(list(answered = TRUE)))
+    # (every dataset could be read: nothing to send without)
+    expect_identical(sent, list(list(answered = TRUE, unread_ok = character())))
   })
 })
 
@@ -186,6 +187,16 @@ test_that("6-6-6-4-2: the answers whose question is no longer asked are listed, 
     expect_match(h, "Answered before: 1", fixed = TRUE)
     expect_match(h, "which events are treatment-emergent?", fixed = TRUE)
     expect_match(h, "AESTDTC &gt;= TRTSDT", fixed = TRUE)
+  })
+  # no question left, one answered before: "not yet" would be wrong; none ever: not yet
+  qc_ask(d, "ae-1", character())
+  shiny::testServer(qc_server(d), {
+    session$flushReact()
+    expect_match(as.character(output$q_count$html), "No question without an answer.", fixed = TRUE)
+  })
+  shiny::testServer(qc_server(qc_study()), {
+    session$flushReact()
+    expect_match(as.character(output$q_count$html), "No question from the AI yet.", fixed = TRUE)
   })
 })
 

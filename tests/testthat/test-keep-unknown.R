@@ -20,11 +20,10 @@ test_that("1-2: a data the study has no choice for is a choice, as it is", {
 test_that("1-1: an analysis data the form cannot show is saved back unchanged", {
   local_home()
   p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = c("ADSL", "ADAE"),
-                               path = c("data/adam/adsl.rds", "data/adam/adae.rds"))
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = c("ADSL", "ADAE"),
+                                                  path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
   p <- set_analysis_data(p, "DM", "adsl_saf", from = "ADSL", where = "SAFFL == \"Y\"")
   # written by hand in the sheet: a condition rows cannot hold, columns not
   # in the data, a derive
@@ -33,9 +32,8 @@ test_that("1-1: an analysis data the form cannot show is saved back unchanged", 
                          where = odd, add = "TRT01A | NOT_A_COLUMN",
                          derive = "Q = 1 | R = Q + 1", keep = "AEDECOD | ODD",
                          distinct = "USUBJID | AEDECOD")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = "DM", analysis_id = "A1", method = "cards::ard_tabulate",
-    data = "adae_odd", variables = "AEDECOD"), "analyses")
+  p <- set_ard_rows(p, "analyses", "DM", data.frame(
+    analysis_id = "A1", method = "cards::ard_tabulate", data = "adae_odd", variables = "AEDECOD"))
   before <- .adata_rows(p, "DM")
   s <- new_study("KU", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
@@ -65,9 +63,8 @@ test_that("1-1: an analysis data the form cannot show is saved back unchanged", 
 test_that("1-1: the preview's dummy analysis adds no column to select() when keep is set", {
   local_home()
   p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = c("ADSL", "ADAE"),
-                               path = c("data/adam/adsl.rds", "data/adam/adae.rds"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = c("ADSL", "ADAE"),
+                                                  path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
   p <- set_analysis_data(p, "DM", "adae_s", from = "ADAE",
                          keep = "USUBJID | AEDECOD | AESEV")
   code <- .adata_code_start(p, "DM", "adae_s")

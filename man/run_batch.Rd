@@ -47,7 +47,9 @@ reads R's output through a pipe waits for the run.}
 }
 \value{
 \code{run_batch()}: with \code{wait = TRUE}, a list: \code{ok}, \code{batch} (the
-batch folder), \code{result} (its run.csv), \code{output} (what the run
+batch folder), \code{result} (its run.csv), \code{left_out} (the
+reports asked for and not run: their program cannot be written from the
+SPEC, say; \code{output} tells why), \code{output} (what the run
 printed); otherwise the process.  \code{list_batches()}: a data frame, one
 row a batch folder, the newest first, with its \code{state} -- \code{"done"}
 (every program without error), \code{"failed"} (\code{errors} of \code{programs}),
@@ -76,7 +78,9 @@ in the study folder (\code{data/data/adam/adsl.rds}; a file outside it under
 and time.  With the code and the logs, that is everything the run read:
 a run that can be made again.
 
-The programs are the saved ones: save the study first.
+The programs are the saved ones: save the study first.  A program that is
+not made from the SPEC as it is on file is written again before the run, as
+\code{\link[=run_study]{run_study()}} says.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

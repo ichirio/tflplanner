@@ -40,14 +40,13 @@ bc_planner <- function() {
   p <- add_output(new_planner(), "DM")
   p <- add_output(p, "VS")
   p <- add_output(p, "L1", type = "listing", at = "end")
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", path = "data/adam/adsl.rds"), "datasets")
-  p$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""),
-    "populations")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = c("DM", "VS"), analysis_id = "AGE", method = "continuous",
-    population_id = "SAF", by = "TRT01A", variables = "AGE"), "analyses")
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(
+    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
+  for (id in c("DM", "VS")) {
+    p <- set_ard_rows(p, "analyses", id, data.frame(
+      analysis_id = "AGE", method = "continuous", population_id = "SAF", by = "TRT01A", variables = "AGE"))
+  }
   p
 }
 
@@ -554,8 +553,10 @@ test_that("a save writes the runner, the setups and the autoexec files, then non
 
 # a study whose autoexec is a stub: it prints its arguments, then does what
 # `body` says; batch.R is a comment that names the flags the runner knows
-# (or not, as an earlier tflplanner's did not)
-bc_stub <- function(id, body = "", flags = "--exclude= --batch --data") {
+# (or not, as an earlier tflplanner's did not).  The stubs are run as they
+# are: not the programs the SPEC gives, which a run looks at first
+bc_stub <- function(id, body = "", flags = "--exclude= --batch --data", env = parent.frame()) {
+  local_mocked_bindings(.programs_in_step = function(...) list(said = character()), .env = env)
   s <- bc_make(id)
   prog <- file.path(s$path, "programs", "ard", .ard_autoexec_file)
   dir.create(dirname(prog), recursive = TRUE, showWarnings = FALSE)

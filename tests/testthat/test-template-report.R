@@ -122,7 +122,7 @@ test_that("a template report: one card a line after its call -- the study standa
 test_that("a study standard's card edited in a template report: the report's own, in its YAML", {
   skip_on_cran()
   # (t_summary: its plan_style is the study standard's card; its stub and the rest are the template's arguments)
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  p <- .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
@@ -156,7 +156,7 @@ test_that("plan_digits in a template report: a variable's decimals the report's 
   skip_on_cran()
   # (t_summary: no plan_digits of the study standard's -- the study's rounding
   # is its options.yml rounding:, not a card)
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  p <- .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   o <- tflspec::tfl_set_report_set(tflspec::tfl_output("T-99", "table",
                            template = list(name = "tflspec_v1/t_summary",
                                          args = list(by = "TRT01A", continuous = "AGE", categorical = "SEX"))), "SAF")
@@ -415,7 +415,7 @@ test_that("4-1-2-4 the SPEC, as written and expanded, read only, each with a cop
   expect_true(grepl("[data-copy-pre]", .result_tabs_js, fixed = TRUE))
 })
 
-test_that("4-1-2-5 a step's objects: their names, a glance kept at Update preview, one shown at a time", {
+test_that("4-1-2-5 a step's objects: their names, a glance kept at Trial run, one shown at a time", {
   code <- c("# ---- the functions the program calls ----",
             "helper <- function(x) x",
             "report_id <- \"T-1\"",
@@ -439,7 +439,7 @@ test_that("4-1-2-5 a step's objects: their names, a glance kept at Update previe
   # one object: its rows and first rows, or the printed text
   expect_match(as.character(.tpl_obj_body("d", g$d, tr)), "80 rows (data.frame)", fixed = TRUE)
   expect_match(as.character(.tpl_obj_body("m", g$m, tr)), "a b c", fixed = TRUE)
-  expect_match(as.character(.tpl_obj_body("gone", NULL, tr)), "Update preview", fixed = TRUE)
+  expect_match(as.character(.tpl_obj_body("gone", NULL, tr)), "Trial run", fixed = TRUE)
   # (a data part's dataset: its subjects)
   expect_match(as.character(.tpl_obj_body("adsl", list(rows = 5L, subjects = 3L, head = data.frame(a = 1)), tr)),
                "5 rows, 3 subjects", fixed = TRUE)
@@ -459,6 +459,22 @@ test_that("4-1-2-5 a step's objects: their names, a glance kept at Update previe
   # the tip in Japanese
   expect_false(identical(tr("What this step's program made the last time it ran. Choosing one only changes what is shown: nothing runs again.", "ja"),
                          "What this step's program made the last time it ran. Choosing one only changes what is shown: nothing runs again."))
+})
+
+test_that("a dataset's first rows on a step's result are one text, not a tag a cell", {
+  body <- function(d) .tpl_obj_body("d", list(rows = nrow(d), subjects = 1L, kind = "data", head = d), tr)
+  # (tags made: the same for 2 columns as for 60)
+  tags <- function(x) if (inherits(x, "shiny.tag")) 1L + tags(x$children) else if (is.list(x)) sum(vapply(x, tags, 1L)) else 0L
+  wide <- as.data.frame(matrix(seq_len(1200), 20))
+  expect_identical(tags(body(wide)), tags(body(wide[1:2])))
+  d <- data.frame(A = c(1.5, NA), B = factor(c("a<b", "c&d")), C = c(NA, "xx"))
+  h <- gsub("[[:space:]]*\n[[:space:]]*", "", as.character(body(d)))
+  expect_match(h, "<thead><tr><th>A</th><th>B</th><th>C</th></tr>", fixed = TRUE)
+  expect_match(h, "<td>1.5</td><td>a&lt;b</td><td></td></tr>", fixed = TRUE)
+  expect_match(h, "<tr><td></td><td>c&amp;d</td><td>xx</td></tr>", fixed = TRUE)
+  none <- as.character(body(d[0, ]))
+  expect_match(none, "<th>B</th>", fixed = TRUE)
+  expect_no_match(none, "<td>", fixed = TRUE)
 })
 
 test_that("a sample's Fit to width: one script for the table's preview and the first page", {
@@ -583,7 +599,7 @@ test_that("a converted template listing follows an edit of its columns: program,
   d$output_id <- NULL
   d$width[d$vars == "AEDECOD"] <- "41"
   d$label[d$vars == "AEDECOD"] <- "Event term"
-  s$planner <- .lf_follow_content(set_lf_rows(p, "listing_cols", "L-TPL", d), "L-TPL")
+  s$planner <- set_lf_rows(p, "listing_cols", "L-TPL", d)
   expect_true(.is_template_listing(s$planner, "L-TPL"))
   code <- paste(program_code(s$planner, "L-TPL"), collapse = "
 ")
@@ -615,7 +631,7 @@ test_that("the listing preview's guard is for a listing of rows: a template list
   s <- .listing_tpl_study()
   shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     session$setInputs(target = "L-TPL")
-    session$setInputs(lf_preview = 1)
+    press_preview(session)
     html <- as.character(output$lf_preview_out$html)
     expect_false(grepl("has no columns yet", html, fixed = TRUE))
     expect_match(html, "pages")
@@ -624,13 +640,12 @@ test_that("the listing preview's guard is for a listing of rows: a template list
   expect_false(grepl("Start the listing from the data", t("The listing has no columns yet: add them to the table of columns (below the form)."), fixed = TRUE))
 })
 
-test_that("a template figure and listing have Update preview above their tabs, one label; a listing in rows keeps its button (#514)", {
+test_that("the report builder has one button, above the steps; no preview button in the panes (4-1-7)", {
   html <- as.character(app_ui())
-  for (o in c("tpl_fig_bar", "tpl_lf_bar")) expect_true(grepl(sprintf('id="%s"', o), html, fixed = TRUE), info = o)
-  # the bar is above the tabs, in the pane that stays in view
-  expect_true(grepl('rp-tpl-right[^<]*">\\s*<div id="tpl_fig_bar"', html, perl = TRUE))
-  # the listing's own button is for a listing in rows only
-  expect_true(grepl('rp-code-only">\\s*<button[^>]*id="lf_preview"', html, perl = TRUE))
+  expect_true(grepl('id="trial_btn"', html, fixed = TRUE))
+  for (id in c("page_fetch", "lf_preview", "tpl_fig_bar", "tpl_lf_bar", "fetch")) {
+    expect_false(grepl(sprintf('id="%s"', id), html, fixed = TRUE), info = id)
+  }
   expect_true(grepl("tpl_ard_of", paste(deparse(.srv_add_report), collapse = " "), fixed = TRUE))
 })
 

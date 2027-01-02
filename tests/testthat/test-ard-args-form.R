@@ -69,6 +69,11 @@ test_that("a level field offers the code lists (as the ARD has them), else the d
   # the labels, which the ARD holds
   cl$label <- c("Male", "Female")
   expect_identical(.level_choices(c("SEX", "RACE"), cl, d), c("Female", "Male", "A", "B"))
+  # a study's list taken by name: its codes in its order, then the data's others
+  cl$open <- TRUE
+  expect_identical(.level_choices("SEX", cl, d), c("F", "M", "U"))
+  cl$order <- c("1", "2")
+  expect_identical(.level_choices("SEX", cl, d), c("M", "F", "U"))
 })
 
 test_that("the form picks a function, fills its arguments and writes args", {
@@ -77,7 +82,7 @@ test_that("the form picks a function, fills its arguments and writes args", {
   s <- new_study("AG")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", c("AGE", "SEX"))
   a <- ard_rows(s$planner, "analyses", "T1")
   a$method[a$analysis_id == "CAT"] <- "cardx::ard_categorical_ci"
@@ -179,10 +184,10 @@ test_that("the form shows the variables, groups and strata in the definition's o
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", cards::ADSL,
                            "SAFFL", "TRT01A", "AGE")
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
   a <- ard_rows(s$planner, "analyses", "T1")
   a <- a[a$analysis_id == "STACK", ]
   a$analysis_id <- "AE"

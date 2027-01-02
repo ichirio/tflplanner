@@ -26,6 +26,6 @@ key and the study's own ARD functions' R files are the study ARD rows:
 \code{ard_rows(x, "study")} and \code{\link[=set_ard_rows]{set_ard_rows()}}.
 }
 \examples{
-x <- set_study_setup_text(new_planner(), "library(dplyr)")
+x <- set_study_setup_text(new_planner(series = "tflspec_v1"), "library(dplyr)")
 study_setup_text(x)
 }

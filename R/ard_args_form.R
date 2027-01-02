@@ -175,7 +175,9 @@
 # The levels a level field offers for the analysis's variables: the
 # report's code lists first (in their order, as the ARD has them: the
 # labels), then, for a variable without one, the data's factor levels or
-# the values the data has
+# the values the data has.  A study's list taken by the variable's name (rows
+# flagged `open`) puts no label on the ARD and stops on no value: its codes
+# in its order, then the data's other values
 .level_choices <- function(vars, codelists, data) {
   out <- character()
   listed <- character()
@@ -183,8 +185,9 @@
     cl <- codelists[codelists$variable %in% vars & !is.na(codelists$value), , drop = FALSE]
     ord <- suppressWarnings(as.numeric(cl$order))
     cl <- cl[order(cl$variable, is.na(ord), ord), , drop = FALSE]
-    out <- c(out, ifelse(is.na(cl$label), cl$value, cl$label))
-    listed <- unique(cl$variable)
+    open <- if (is.null(cl$open)) logical(nrow(cl)) else cl$open %in% TRUE
+    out <- c(out, ifelse(is.na(cl$label) | open, cl$value, cl$label))
+    listed <- unique(cl$variable[!open])
   }
   for (v in setdiff(intersect(vars, names(data %||% list())), listed)) {
     x <- data[[v]]

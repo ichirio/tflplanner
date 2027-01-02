@@ -151,14 +151,13 @@
     ard_methods = tflspec::tfl_ard_methods(),
     ard_statistics = tflspec::tfl_ard_statistics(),
     figure_settings = .tflspec_fig_style()$settings,
-    figure_colors = .tflspec_fig_style()$colors,
+    figure_colours = .tflspec_fig_style()$colours,
     figure_markers = .tflspec_fig_style()$markers,
     # (the core series' code_templates.yml: the report programs tflspec
     # makes write them where a report says none)
     code_templates = tflspec::tfl_builtin_standards()$code_templates,
-    # a new study's programs/company_setup.R (copied when the study is made;
-    # every program runs it first): one line of R a row (the core series'
-    # setup_code.yml)
+    # (read only to say that it is not used, .home_setup_left(): a new
+    # study's programs/company_setup.R is its series' setup_code.yml)
     setup_code = tflspec::tfl_builtin_standards()$setup_code,
     listing_types = .df(type = "multiline", label = "multiline",
                         note = "rtfreporter's listing type: / separator, gutters, a blank row per record"),
@@ -312,7 +311,7 @@
   .df(sheet = c("about", "settings", "choices", "cell_presets",
                 "header_presets", "statistics", "categorical_formats",
                 "ard_methods", "ard_statistics", "figure_settings",
-                "figure_colors", "figure_markers", "code_templates",
+                "figure_colours", "figure_markers", "code_templates",
                 "setup_code", "listing_types", "toc_map", "toc_rules",
                 "ard_fn_keywords",
                 "populations", "datasets", "codelists",
@@ -331,7 +330,7 @@
         "the figure palettes: a named palette colours the values it names (response: CR, PR ...); one with value blank is used in order (treatment): the order of its rows is the arms' colour order (the first row colours the first arm), so reorder the rows to reorder the colours",
         "the figure markers: event markers by label (Death, Discontinued ...) and the figures' symbols (censor, assessment)",
         "the code written where a report says none: table_data (its rows of the study ARD), table_process (normalize, rework), figure_plot, setup; {OUTPUT_ID} {ARD} {ARD_PROGRAM} {PROGRAM} {STUDY_ID} are filled in",
-        "the code every program of a new study runs first, copied to its programs/company_setup.R when the study is made: one line of R a row (column code; note optional), indentation kept; {STUDY_ID} is filled in. The programs need cards, rtfreporter and tflspec attached",
+        "not used: the code every program of a new study runs first is setup_code.yml of the study's series. Lines changed here belong there (a new study says so once)",
         "the listing types a listing may use (rtfreporter's)",
         "a TOC in the company's layout: for each rule set (blank: standard) and item (output_id, type, title, population, footnote, program, file, note, section, datasets, label; phase, topline, sap_no, std_shell, reference, shell, number), the column names it may have, | between them; an item with no column in a TOC is skipped",
         "the TOC rule sets, a row a set (blank: the default): sheet_names and topline_sheet_names (the TOC's and the Topline sheet's names, * a wildcard), header_rows (rows scanned for the header), phase_values (both=1,2 | ph1=1 | ph2=2), phase_blank (none / all / a value), number_suffix and title_suffix (a phase's, | between), title_line (1, 2, last), topline_values, topline_batch, shell_phase_suffix (-1 | -2), id_rule (column / normalised / type_number / title; blank: the one that gives unique IDs), id_pattern ({type}.{number}, {TYPE}-{number-}), type_from (column / id / title)",
@@ -354,7 +353,7 @@
         "\u56f3\u306e\u30d1\u30ec\u30c3\u30c8\uff1a\u5024\u306e\u540d\u524d\u4ed8\u304d\uff08response\uff1aCR\u3001PR \u306a\u3069\uff09\u306f\u305d\u306e\u5024\u306e\u8272\u3001value \u7a7a\u6b04\uff08treatment\uff09\u306f\u9806\u756a\u306b\u4f7f\u3046\u3002treatment \u306e\u884c\u306e\u9806\u756a\u304c\u7fa4\u306e\u8272\u306e\u9806\u756a\uff081 \u884c\u76ee\u304c 1 \u756a\u76ee\u306e\u7fa4\uff09\u3002\u8272\u306e\u9806\u3092\u5909\u3048\u308b\u306b\u306f\u884c\u3092\u4e26\u3079\u66ff\u3048\u308b",
         "\u56f3\u306e\u8a18\u53f7\uff1a\u30e9\u30d9\u30eb\u3054\u3068\u306e\u30a4\u30d9\u30f3\u30c8\u8a18\u53f7\uff08Death\u3001Discontinued \u306a\u3069\uff09\u3068\u56f3\u306e\u8a18\u53f7\uff08censor\u3001assessment\uff09",
         "\u5e33\u7968\u304c\u4f55\u3082\u66f8\u304b\u306a\u3044\u3068\u304d\u306e\u30b3\u30fc\u30c9\uff1atable_data\uff08ARD \u304b\u3089\u306e\u53d6\u5f97\uff09\u3001table_process\uff08normalize\u30fb\u52a0\u5de5\uff09\u3001figure_plot\u3001setup",
-        "\u65b0\u3057\u3044\u8a66\u9a13\u306e\u3069\u306e\u30d7\u30ed\u30b0\u30e9\u30e0\u3082\u6700\u521d\u306b\u52d5\u304b\u3059\u30b3\u30fc\u30c9\uff08\u8a66\u9a13\u4f5c\u6210\u6642\u306b programs/company_setup.R \u3078\u30b3\u30d4\u30fc\uff09\u30021 \u884c = R \u306e 1 \u884c\uff08code \u5217\u3001note \u306f\u4efb\u610f\uff09\u3002\u30a4\u30f3\u30c7\u30f3\u30c8\u306f\u4fdd\u305f\u308c\u3001{STUDY_ID} \u306f\u8a66\u9a13 ID \u306b\u7f6e\u304d\u63db\u308f\u308b\u3002cards\u3001rtfreporter\u3001tflspec \u306e library() \u304c\u5fc5\u8981",
+        "\u4f7f\u3044\u307e\u305b\u3093: \u65b0\u3057\u3044\u8a66\u9a13\u306e\u3069\u306e\u30d7\u30ed\u30b0\u30e9\u30e0\u3082\u6700\u521d\u306b\u52d5\u304b\u3059\u30b3\u30fc\u30c9\u306f\u3001\u8a66\u9a13\u306e\u30b7\u30ea\u30fc\u30ba\u306e setup_code.yml \u3067\u3059\u3002\u3053\u3053\u3067\u5909\u3048\u305f\u884c\u306f\u3001\u305d\u3053\u306b\u66f8\u3044\u3066\u304f\u3060\u3055\u3044\uff08\u65b0\u3057\u3044\u8a66\u9a13\u3092\u4f5c\u308b\u6642\u306b\u4e00\u5ea6\u3060\u3051\u77e5\u3089\u305b\u307e\u3059\uff09",
         "Listing \u306e\u7a2e\u985e\uff08rtfreporter \u306e\u3082\u306e\uff09",
         "\u81ea\u793e\u69d8\u5f0f\u306e TOC\uff1a\u30eb\u30fc\u30eb\u30bb\u30c3\u30c8\uff08\u7a7a\u6b04\u306f standard\uff09\u3068\u9805\u76ee\uff08output_id\u3001type\u3001title\u3001population\u3001footnote\u3001program\u3001file\u3001note\u3001section\u3001datasets\u3001label\u3001phase\u3001topline\u3001sap_no\u3001std_shell\u3001reference\u3001shell\u3001number\uff09\u3054\u3068\u306e\u5217\u540d\u306e\u5019\u88dc\uff08| \u533a\u5207\u308a\uff09\u3002TOC \u306b\u5217\u306e\u306a\u3044\u9805\u76ee\u306f\u4f7f\u308f\u306a\u3044",
         "TOC \u306e\u30eb\u30fc\u30eb\u30bb\u30c3\u30c8\uff081 \u884c 1 \u30bb\u30c3\u30c8\u3001\u7a7a\u6b04\u306f\u65e2\u5b9a\u5024\uff09\uff1asheet_names \u3068 topline_sheet_names\uff08TOC \u3068 Topline \u30b7\u30fc\u30c8\u306e\u540d\u524d\u3001* \u306f\u30ef\u30a4\u30eb\u30c9\u30ab\u30fc\u30c9\uff09\u3001header_rows\uff08\u898b\u51fa\u3057\u884c\u3092\u63a2\u3059\u884c\u6570\uff09\u3001phase_values\uff08both=1,2 | ph1=1 | ph2=2\uff09\u3001phase_blank\uff08none / all / \u5024\uff09\u3001number_suffix \u3068 title_suffix\uff08\u76f8\u3054\u3068\u3001| \u533a\u5207\u308a\uff09\u3001title_line\uff081\u30012\u3001last\uff09\u3001topline_values\u3001topline_batch\u3001shell_phase_suffix\uff08-1 | -2\uff09\u3001id_rule\uff08column / normalised / type_number / title\u3001\u7a7a\u6b04\u306f ID \u304c\u4e00\u610f\u306b\u306a\u308b\u3082\u306e\uff09\u3001id_pattern\uff08{type}.{number}\u3001{TYPE}-{number-}\uff09\u3001type_from\uff08column / id / title\uff09",
@@ -408,6 +407,10 @@ read_standards <- function(path) .std_notes_once(.read_standards(path))
 .read_standards <- function(path) {
   b <- .builtin_standards()
   have <- readxl::excel_sheets(path)
+  if ("figure_colors" %in% have && !"figure_colours" %in% have) {
+    stop("The standards sheet `figure_colors` is the old name of the colour table: name it `figure_colours` ",
+         "(its rows have `colour`).", call. = FALSE)
+  }
   # a sheet name that is not a standard (a misspelling) is said, not ignored
   unknown <- setdiff(have[!startsWith(have, "_")], names(b))
   if (length(unknown)) {
@@ -472,10 +475,11 @@ read_standards <- function(path) .std_notes_once(.read_standards(path))
 # workbook of an earlier version reads (spec 7-2-2-2; test-standards.R
 # keeps each sheet's first columns).  ard_methods' later ones are the
 # catalog's (tflspec::tfl_ard_methods()): formats, label (tflspec 09-30),
-# form and blank_as_missing (tflspec#1215), min_n (tflspec#1248), and
+# form and blank_as_missing (tflspec#1215), min_n (tflspec#1248), makes
+# (the variables a method's call makes), and
 # ard_statistics' min_n (tflspec#1248).
 .std_optional <- list(ard_methods = c("formats", "label", "form",
-                                      "blank_as_missing", "min_n"),
+                                      "blank_as_missing", "min_n", "makes"),
                       ard_statistics = "min_n",
                       ard_fn_keywords = "args",
                       toc_map = "rule_set",
@@ -783,53 +787,57 @@ company_standards <- function(home = tflplanner_home()) {
 # the company standards' figure style, as tflspec takes it
 .std_fig_style <- function() {
   s <- company_standards()
-  list(settings = s$figure_settings, colors = s$figure_colors,
+  list(settings = s$figure_settings, colours = s$figure_colours,
        markers = s$figure_markers)
 }
 
 #' Add the company's study defaults a study lacks
 #'
 #' For a study made without them (before a new empty study started from the
-#' company standards): each sheet that keeps study rows (the tokens, the
-#' statistics' decimals, the report sheet's file and program) with none
-#' gets the company's (`default_<sheet>`), and the analysis sets and data
-#' catalog get the company's they do not have (by id).  Nothing already
-#' there is changed.  The sheets hold reports only: the company's look
-#' (header, footer, cells, layout ...) and font are no study rows -- a
-#' study's look is its copy of its series.
+#' company standards): its tokens, and the names of its reports' files and
+#' programs, are the company's when it has none, and its analysis sets and
+#' data catalog get the company's they do not have (by id).  Nothing already
+#' there is changed.  The company's look (header, footer, cells, layout ...)
+#' is not added: a study's look is its copy of its series.
 #'
 #' @param x A `tflplanner`.
 #' @param study_id The study's id (`{STUDY_ID}` in the defaults).
-#' @return The `tflplanner`, with attribute `added` (the sheets added to).
+#' @return The `tflplanner`, with attribute `added` (the parts added to).
 #' @examples
 #' # a home in the temporary folder: used in this R session only, nothing
 #' # is written to your settings
 #' old <- options(tflplanner.home = NULL)
 #' setup_tflplanner(home = tempfile("tflplanner-home"))
-#' x <- add_standard_defaults(new_planner(), "STUDY-1")
-#' # the sheets that got the company's defaults
+#' x <- add_standard_defaults(new_planner(series = "tflspec_v1"), "STUDY-1")
+#' # the parts that got the company's defaults
 #' attr(x, "added")
 #' options(old)
 #' @export
 add_standard_defaults <- function(x, study_id) {
-  std <- .standard_planner(study_id)
+  std <- .standard_planner(study_id, series = .planner_series(x)$series)$spec$study
   added <- character()
-  for (sh in c(table_sheets(), report_sheets())) {
-    mine <- x$sheets[[sh]]
-    def <- std$sheets[[sh]]
-    if (is.null(def) || !nrow(def) || any(is.na(mine$output_id))) next
-    x$sheets[[sh]] <- rbind(def[names(mine)], mine)
-    added <- c(added, sh)
-  }
-  for (sh in c("populations", "datasets")) {
-    key <- if (sh == "populations") "population_id" else "dataset"
-    new <- std$ard[[sh]]
-    new <- new[!new[[key]] %in% x$ard[[sh]][[key]], , drop = FALSE]
-    if (nrow(new)) {
-      x$ard[[sh]] <- rbind(x$ard[[sh]], new[names(x$ard[[sh]])])
-      added <- c(added, sh)
+  x <- .spec_study_edit(x, function(st) {
+    if (!length(st$options$tokens) && length(std$options$tokens)) {
+      st$options$tokens <- std$options$tokens
+      added <<- c(added, "tokens")
     }
-  }
+    own <- st$study$settings[c("file", "program")]
+    names <- std$study$settings[c("file", "program")]
+    if (!length(unlist(own)) && length(unlist(names))) {
+      for (k in c("file", "program")) st$study <- .list_set_in(st$study, c("settings", k), names[[k]])
+      added <<- c(added, "report")
+    }
+    for (sh in c("populations", "datasets")) {
+      id <- function(e) as.character(e$id %||% e$dataset)
+      have <- vapply(st$data[[sh]], id, "")
+      new <- Filter(function(e) !id(e) %in% have, std$data[[sh]])
+      if (length(new)) {
+        st$data[[sh]] <- c(st$data[[sh]], new)
+        added <<- c(added, sh)
+      }
+    }
+    st
+  })
   attr(x, "added") <- added
   x
 }
@@ -843,16 +851,6 @@ add_standard_defaults <- function(x, study_id) {
 .study_row_sheets <- c("report", "digits", "tokens")
 .study_report_cols <- c("file", "program", "type", "template", "pattern", "extends")
 
-# The columns of a sheet's grid that the Study defaults target (`target`
-# NA) shows but does not take: every one of a look sheet's, the report
-# sheet's but its settings (.study_report_cols).  None for a report or ALL.
-.study_rows_read_only <- function(sheet, cols, target) {
-  if (!(length(target) == 1L && is.na(target))) return(character())
-  if (!sheet %in% .study_row_sheets) return(cols)
-  if (identical(sheet, "report")) return(setdiff(cols, .study_report_cols))
-  character()
-}
-
 # A company default_<sheet>'s rows as a study's rows of that sheet: none
 # for a look sheet; of the report sheet, its settings only
 .std_study_rows <- function(d, sh) {
@@ -863,60 +861,64 @@ add_standard_defaults <- function(x, study_id) {
   d
 }
 
-# A new study's planner with its rounding said: its own, else the company
-# standard's, else tflspec's default (the new study's options.yml always
-# says one, spec 1-1-5)
+# A new study's rounding: the company standard's, else tflspec's default (the new
+# study's options.yml always says one, spec 1-1-5); .new_study_rounding(): the
+# planner with it in its object, unless it says its own.
+.new_rounding <- function(std = company_standards()) {
+  .std_setting("rounding", default = tflspec::.rounding_default(), std = std)
+}
 .new_study_rounding <- function(p, std = company_standards()) {
-  r <- unname(p$study[["rounding"]] %||% NA_character_)
-  if (length(r) == 1L && !is.na(r) && nzchar(r)) return(p)
-  p$study[["rounding"]] <- .std_setting("rounding", default = tflspec::.rounding_default(), std = std)
-  p
+  if (length(p$spec$study$options$rounding)) p else .spec_set_rounding(p, .new_rounding(std))
 }
 
 # the rows a new study starts with: its study defaults, its ARD definition's
 # analysis sets and data catalog, from the company standards `std`
-# (company_standards() of one home: create_study() gives its home's)
-.standard_planner <- function(study_id, std = company_standards()) {
+# (company_standards() of one home: create_study() gives its home's).  The
+# study's own facts -- rounding, setup code, subject key, analysis sets, data
+# catalog, the company's tokens -- are put into its object at once (`meta`: the
+# study's fields; the object is made from them; `series`: its name, `series_tokens`:
+# the tokens of its series), the report sheets' rows are
+# the planner's.
+.standard_planner <- function(study_id, std = company_standards(), meta = list(study_id = study_id),
+                              series = getOption("tflplanner.series"), series_tokens = list()) {
   s <- std
-  p <- new_planner()
-  p <- .new_study_rounding(p, s)
-  su <- s$code_templates$code[match("setup", s$code_templates$name)]
-  if (length(su) && !is.na(su)) {
-    p$setup <- gsub("{STUDY_ID}", study_id, su, fixed = TRUE)
-  }
-  # ({STUDY_ID} in the sheets stays the token: tflspec gives it the
-  # study's id, canon 12-01)
-  for (sh in c(table_sheets(), report_sheets())) {
-    d <- s[[paste0("default_", sh)]]
-    if (is.null(d) || !nrow(d)) next
-    d <- .std_study_rows(d, sh)
-    if (!nrow(d)) next
-    d$output_id <- NA_character_
-    p$sheets[[sh]] <- .normalize_sheet(d, sh)
-    if (sh == "report") p <- .old_program_default(p)
-  }
-  p$ard$study$value[p$ard$study$key == "id"] <- .std_setting("subject_id",
-                                                             tflspec::.subject_key(), std = s)
+  p <- new_planner(series = series)
+  # (the company's words every report may say, and the series' that it gives
+  # a token the standards do not: .std_tokens())
+  tok <- .std_tokens(s, series_tokens)
+  # the names of the reports' files and programs (the only study-wide settings of the
+  # report sheet: a look is the series')
+  rp <- .normalize_sheet(.std_study_rows(s$default_report %||% data.frame(), "report"), "report")
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note
-  p$ard$populations <- .normalize_ard_sheet(po, "populations")
-  p$ard$datasets <- .normalize_ard_sheet(s$datasets, "datasets")
-  p
+  su <- s$code_templates$code[match("setup", s$code_templates$name)]
+  rounding <- .std_setting("rounding", default = tflspec::.rounding_default(), std = s)
+  id <- .std_setting("subject_id", tflspec::.subject_key(), std = s)
+  p$spec$meta <- .spec_meta(meta)
+  .spec_study_edit(p, function(st) {
+    # (study.yml begins with the study's fields)
+    y <- list()
+    for (k in names(meta)) y <- .list_set_in(y, k, meta[[k]])
+    st$study <- c(y, st$study[setdiff(names(st$study), names(meta))])
+    for (k in c("file", "program")) st$study <- .list_set_in(st$study, c("settings", k), rp[[k]][1L])
+    st <- tflspec::tfl_study_rounding(st, rounding)
+    if (length(su) && !is.na(su)) st$study <- .list_set_in(st$study, "setup", gsub("{STUDY_ID}", study_id, su, fixed = TRUE))
+    st$study <- .list_set_in(st$study, c("keys", "id"), id)
+    st <- .study_put_sheet(st, "populations", .normalize_ard_sheet(po, "populations"))
+    st <- .study_put_sheet(st, "datasets", .normalize_ard_sheet(s$datasets, "datasets"))
+    if (length(tok)) st$options$tokens <- tok
+    st
+  })
 }
 
-# A new study's planner with the company standards' default tokens
-# (COMPANY, ANALYSIS_TYPE ...: the standards' tokens sheet) in its spec:
-# spec/options.yml `tokens:`, the company's words every report may say
-# (canon 12-01).  The tokens sheet keeps them as the study tab's values; a
-# row that says the same is not written to study.yml (.planner_sheets()),
-# so a study's own word is only one the study changed.  `meta`: the
-# study's fields and `created`.  `series`: the tokens of the study's series
-# (its options.yml `tokens:`): they take a token the company standards do
-# not give, or give only as the package's built-in default (COMPANY:
-# Company), so a company series' words reach its new study.  Only
-# create_study() calls it.
-.std_tokens_into_spec <- function(p, meta, std = company_standards(), series = list()) {
+# The company standards' default tokens (COMPANY, ANALYSIS_TYPE ...: the
+# standards' tokens sheet), spec/options.yml `tokens:`: the company's words
+# every report may say (canon 12-01).  `series`: the tokens of the study's
+# series (its options.yml `tokens:`): they take a token the company standards
+# do not give, or give only as the package's built-in default (COMPANY:
+# Company), so a company series' words reach its new study.
+.std_tokens <- function(std = company_standards(), series = list()) {
   d <- std$default_tokens
   tok <- list()
   if (!is.null(d) && nrow(d)) {
@@ -929,20 +931,5 @@ add_standard_defaults <- function(x, study_id) {
       tok[[k]] <- as.character(series[[k]])
     }
   }
-  if (!length(tok)) return(p)
-  # (the tokens sheet's study rows say the same: a row that differs from
-  # options.yml would be written to study.yml as the study's own word)
-  for (k in names(tok)) p <- set_study_token(p, k, tok[[k]])
-  p <- .spec_ensure(p, meta)
-  sp <- p$spec
-  sp$study$options$tokens <- tok
-  sp$text[[tflspec::.study_path("options")]] <- .study_part_lines(sp$study, "options")
-  sp$text <- sp$text[sort(names(sp$text), method = "radix")]
-  # (bridged again with them: study.yml's `tokens:` without the rows that
-  # say the company's words)
-  sp$base <- NULL
-  p$spec <- sp
-  p <- .spec_sync(p, meta)
-  attr(p, "changed") <- NULL
-  p
+  tok
 }

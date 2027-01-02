@@ -28,7 +28,7 @@ test_that("a draft taken back keeps what the study has from its series; no progr
   for (k in setdiff(names(was), "toc")) expect_identical(now[[k]], was[[k]], info = k)
   # taken back in a new session (as the app does) and saved
   s2 <- suppressMessages(open_study("SAMPLE-01", home = home))
-  s2$planner <- .study_spec_keys(d$planner)
+  s2$planner <- d$planner
   suppressMessages(save_study(s2, home = home))
   after <- md5()
   expect_true("tfl/T-NEW.R" %in% names(after))
@@ -74,9 +74,11 @@ test_that("a draft over files changed by hand since: its reports' templates and 
     s$planner <- .spec_add_output(s$planner, tflspec::tfl_output("T-NEW", s$planner$spec$outputs[[id]]$kind,
                                                                  template = list(name = tp$name, args = args)))
     .write_draft(s, home)
-    for (i in if (identical(by_hand, "same")) id else by_hand) {
+    for (i in if (by_hand %in% c("same", "other place")) id else by_hand) {
       f <- file.path(s$path, "spec", "outputs", paste0(i, ".yml"))
       y <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      # (the very argument the draft changed, too)
+      if (identical(by_hand, "same")) y <- sub("x_label: .*", "x_label: By hand", y)
       writeLines(c(y[!startsWith(y, "note:")], "note: by hand"), f, useBytes = TRUE)
     }
     shiny::testServer(server_for("SAMPLE-01"), {
@@ -102,13 +104,17 @@ test_that("a draft over files changed by hand since: its reports' templates and 
   expect_identical(r$new$name, r$name)
   expect_identical(r$new$args$x_label, r$said)
   expect_match(paste(unlist(r$note("T-14-1-2")), collapse = " "), "by hand")
-  # the same report's file: asked, and the draft's kept when so answered
+  # the same report's file, another place in it: both, nothing asked
+  r <- drafted("other place", function(session, rv) session$setInputs(draft_restore = 1))
+  expect_identical(r$label, r$said)
+  expect_match(paste(unlist(r$note(r$id)), collapse = " "), "by hand")
+  # the same argument of it: asked, and the draft's kept when so answered
   r <- drafted("same", function(session, rv) session$setInputs(merge_mine = 1))
   expect_identical(r$label, r$said)
   expect_identical(r$new$name, r$name)
   # ... or the file's
   r <- drafted("same", function(session, rv) session$setInputs(merge_files = 1))
-  expect_false(identical(r$label, r$said))
+  expect_identical(r$label, "By hand")
   expect_match(paste(unlist(r$note(r$id)), collapse = " "), "by hand")
 })
 
@@ -119,15 +125,13 @@ test_that("a study with template reports left without saving, its report list ed
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
   suppressMessages(save_study(s, home = home))
   new_study("S2", planner = add_output(new_planner(), "B", process_code = "b <- 2", description = "second"))
-  # (the draft holds no spec of its own: the edit is the view's alone)
+  # (the draft has the edit in the files' text)
   s <- suppressMessages(open_study("SAMPLE-01", home = home))
-  s$planner$outputs$description[1] <- "left unsaved"
-  expect_null(.draft_spec_of(s))
-  expect_gt(length(.state_template_text(s$planner)), 0L)
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "left unsaved")
   .write_draft(s, home)
   d <- .read_draft("SAMPLE-01", home)
   expect_null(attr(d, "unread"))
-  expect_null(d$planner$spec)
+  expect_match(paste(d$planner$spec$text[["spec/toc.yml"]], collapse = " "), "left unsaved", fixed = TRUE)
   shiny::testServer(server_for("SAMPLE-01"), {
     session$flushReact()
     rv <- session$userData$rv

@@ -244,7 +244,9 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     sc <- trimws(as.character(x$scope[i]))
     if (!nzchar(sc) || is.na(sc)) sc <- "all"
     # (a decision of the file: its line replaced, where it is)
-    at <- if (!is.na(x$id[i])) have$line[which(have$id == x$id[i])[1L]] else NA_integer_
+    # (`line`: the row as it was read, for a file that has an id twice)
+    at <- if (is.na(x$id[i])) NA_integer_ else if (length(x$line) && !is.na(x$line[i])) x$line[i] else
+      have$line[which(have$id == x$id[i])[1L]]
     id <- if (!is.na(at)) x$id[i] else sprintf("D%d", next_id)
     line <- sprintf("- %s [%s] %s: %s (%s)", id, sc, trimws(x$topic[i]),
                     trimws(x$decision[i]), trimws(x$source[i]))
@@ -341,6 +343,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 
 # The lines a request carries: the decisions that apply to its reports and
 # those to ask about (a request's "Decisions that may apply")
+# (not the answers and defaults of the API's questions: they change with every
+# answer, and ai/decisions.md, which is read first, has them)
 .ai_decisions_block <- function(study_dir, ids, datasets = character(), section = NA_character_) {
   s <- tflspec::.ai_spec_settings(study_dir)
   rows <- do.call(rbind, lapply(ids, function(id) {
@@ -348,8 +352,8 @@ tfl_ai_decisions_write <- function(study_dir, x) {
     if (nrow(d)) d$report <- id
     d
   }))
+  if (!is.null(rows)) rows <- rows[is.na(.ai_api_sources(rows$source)$kind), , drop = FALSE]
   if (is.null(rows) || !nrow(rows)) return(character())
-  line_of <- function(r) sprintf("- %s [%s] %s: %s", r$id %||% "", r$scope, r$topic %||% "", r$decision)
   apply_ <- rows[rows$how == "apply", , drop = FALSE]
   ask <- rows[rows$how == "ask", , drop = FALSE]
   apply_ <- apply_[!duplicated(apply_$line), , drop = FALSE]
@@ -357,10 +361,17 @@ tfl_ai_decisions_write <- function(study_dir, x) {
   c("## Decisions that may apply", "",
     if (nrow(apply_)) c(paste0("Judge each one for these reports: apply it (`from: D<n>`) only when it clearly ",
                                "holds for this report; else ask, as AGENTS.md *Decisions* says:"), "",
-                        vapply(seq_len(nrow(apply_)), function(i) line_of(apply_[i, ]), "")),
+                        .ai_decision_lines(apply_)),
     if (nrow(ask)) c("", "These were decided for other reports; ask whether they hold here too:", "",
-                     vapply(seq_len(nrow(ask)), function(i) line_of(ask[i, ]), "")),
+                     .ai_decision_lines(ask)),
     "")
+}
+
+# Decisions as a request's part shows them, without their sources (a line of the
+# person's own, with no id: as it was written)
+.ai_decision_lines <- function(d) {
+  ifelse(is.na(d$id), paste("-", d$decision),
+         sprintf("- %s [%s] %s%s", d$id, d$scope, ifelse(is.na(d$topic), "", paste0(d$topic, ": ")), d$decision))
 }
 
 # ---- the drafts as answers: the person's check --------------------------------
@@ -445,8 +456,7 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 # template report's parts (`template`, `data`, `content`, as the file
 # writes them) -- so tfl_ai_collect_answers() checks,
 # repairs, numbers the assumptions and writes the status as it does for an
-# answer.  A list: `blocks` (the drafts' `ai:` blocks, to be put back
-# after), `bad` (the files refused, with why) and `stray` (the drafts no
+# answer.  A list: `blocks` (the drafts read, with their `ai:` blocks), `bad` (the files refused, with why) and `stray` (the drafts no
 # request asks for).
 .ai_drafts_to_answers <- function(study_dir, ctxs, answers) {
   .ai_drafts_footer_below(study_dir)
@@ -498,38 +508,6 @@ tfl_ai_decisions_write <- function(study_dir, x) {
 .ai_drafts_footer_below <- function(study_dir) {
   # (the study's footer lines are its configuration's `last` block: a draft's
   # footer lines are body lines, printed above them, so they cannot collide)
-  invisible(NULL)
-}
-
-# The drafts' `ai:` blocks put back on the files the check wrote (the check
-# writes a draft from the answer, without it); a draft the check did not
-# write (an answer refused) keeps the agent's file as it was.  What the
-# check assumed on its own -- the column widths it filled (item `widths`,
-# spec/_assumptions.yml) -- joins the draft's assumptions, so that the next
-# check, finding the widths there, still says they were the default ones.
-.ai_draft_blocks_restore <- function(study_dir, blocks) {
-  area <- file.path(study_dir, "ai", "spec", "outputs")
-  af <- tflspec::.study_path("assumptions", study_dir)
-  asm <- if (file.exists(af)) tryCatch(tflspec::.yaml_read(af), error = function(e) NULL)
-  if (!is.list(asm)) asm <- list()
-  for (id in names(blocks)) {
-    f <- file.path(area, paste0(id, ".yml"))
-    if (!file.exists(f)) next
-    o <- tryCatch(tflspec::tfl_read_output(f), error = function(e) NULL)
-    if (is.null(o)) next
-    ai <- blocks[[id]]$ai
-    own <- Filter(function(e) is.list(e) && identical(.ai_file_id(e$output_id %||% ""), id) &&
-                    identical(e$item, "widths"), asm)
-    had <- any(vapply(ai$assumptions %||% list(), function(e) identical(e$item, "widths"), NA))
-    if (length(own) && !had) {
-      ai$assumptions <- c(ai$assumptions %||% list(), lapply(own, function(e) {
-        e[intersect(names(e), c("where", "item", "assumption", "value", "question"))]
-      }))
-    }
-    if (is.null(ai)) next
-    o$ai <- ai
-    tflspec::tfl_write_output(o, f)
-  }
   invisible(NULL)
 }
 
@@ -626,6 +604,8 @@ tfl_ai_confirm <- function(study_dir, where = c("both", "drafts", "adopted")) {
   if (!is.list(y$ai)) y$ai <- list()
   if (identical(y$ai[[key]], value)) return(invisible(f))
   y$ai[[key]] <- value
+  # (a key taken out, `value` NULL: no empty `ai:` is left)
+  if (!length(y$ai)) y$ai <- NULL
   tflspec::.ai_write_text(sub("
 $", "", yaml::as.yaml(y, indent.mapping.sequence = TRUE, handlers = tflspec::.yaml_out_handlers())), f)
   invisible(f)

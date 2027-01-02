@@ -12,7 +12,8 @@
 #
 # The rows: a data frame, one row a condition: `group` (1, 2, ... the
 # "or" groups), `var`, `op` (one of .cond_ops), `values` (a list column of
-# character vectors), `type` ("chr", "num", "date").
+# character vectors), `type` ("chr", "num", "date"), `read` (a list column:
+# the form a row was read from, NULL for a row made here; .cond_read()).
 
 .cond_ops <- c("==", "!=", "<", "<=", ">", ">=", "is.na", "!is.na")
 .cond_op_labels <- c("==" = "= (any of)", "!=" = "\u2260 (none of)", "<" = "<", "<=" = "\u2264",
@@ -23,14 +24,19 @@
   d <- data.frame(group = integer(), var = character(), op = character(),
                   type = character(), stringsAsFactors = FALSE)
   d$values <- list()
+  d$read <- list()
   d$id <- integer()
   d
 }
 
-.cond_row <- function(group, var, op, values = character(), type = "chr") {
+# `form`: how the R said it ("==", "%in%", "!=", "!%in%"); `blank`: the blanks
+# it named (`NA`, `""`: one of them keeps other records than both)
+.cond_row <- function(group, var, op, values = character(), type = "chr", form = NULL, blank = character()) {
   d <- data.frame(group = as.integer(group), var = var, op = op, type = type,
                   stringsAsFactors = FALSE)
   d$values <- list(as.character(values))
+  d$read <- list(if (!is.null(form)) list(var = var, op = op, values = as.character(values),
+                                           form = form, blank = blank))
   d$id <- NA_integer_
   d
 }
@@ -112,40 +118,83 @@
          .r_string(v))
 }
 
-# The R of the rows: NA for none.  Not equal is written !(x %in% ...), so a
-# blank value counts as "not Y" (x != "Y" would drop it)
+# Is a row as it was read?  (Its values as its field gives them back: in
+# any order, and a list typed with commas split at each)
+.cond_untouched <- function(row) {
+  was <- row$read[[1L]]
+  if (is.null(was) || !identical(row$var, was$var) || !identical(row$op, was$op)) return(FALSE)
+  if (row$op %in% c("is.na", "!is.na")) return(TRUE)
+  now <- unique(row$values[[1L]])
+  setequal(now, was$values) ||
+    setequal(now, trimws(strsplit(paste(was$values, collapse = ","), ",", fixed = TRUE)[[1L]]))
+}
+
+# The R of a row, NA for one with no value yet.  A row as it was read is its
+# own text, whatever its neighbours are.  With another value it keeps its
+# form: what it does with a missing value and with "" stays as it was.  A row
+# made here, or with another operator or variable, has the standard form: not
+# equal is !(x %in% ...), so a blank counts as "not Y" (x != "Y" drops it),
+# and a blank among the values is NA and "" (the form tflspec writes a blank in)
+.cond_write_row <- function(row) {
+  if (.cond_untouched(row)) return(row$read[[1L]]$text)
+  nm <- .cond_name(row$var)
+  op <- row$op
+  if (op == "is.na") return(sprintf("is.na(%s)", nm))
+  if (op == "!is.na") return(sprintf("!is.na(%s)", nm))
+  vals <- unique(row$values[[1L]])
+  vals <- vals[!is.na(vals) & nzchar(vals)]
+  if (!length(vals)) return(NA_character_)
+  was <- row$read[[1L]]
+  if (!is.null(was) && !(identical(row$var, was$var) && identical(op, was$op))) was <- NULL
+  has_blank <- .cond_blank %in% vals
+  q <- vapply(setdiff(vals, .cond_blank), .cond_value, "", type = row$type, USE.NAMES = FALSE)
+  # (the blanks the condition named; it named none: both)
+  blank <- if (!has_blank) character() else if (length(was$blank)) intersect(c("NA", '""'), was$blank) else c("NA", '""')
+  is_in <- function(x) sprintf("%s %%in%% %s", nm, if (length(x) == 1L) x else sprintf("c(%s)", paste(x, collapse = ", ")))
+  if (op == "==") {
+    one <- length(q) == 1L && !has_blank && !identical(was$form, "%in%")
+    return(if (one) sprintf("%s == %s", nm, q) else is_in(c(q, blank)))
+  }
+  if (op == "!=") {
+    if (identical(was$form, "!=") && !has_blank) {
+      # (`!=` drops a missing value: so does a list of several with NA in it)
+      return(if (length(q) == 1L) sprintf("%s != %s", nm, q) else sprintf("!(%s)", is_in(c(q, "NA"))))
+    }
+    if (identical(was$form, "!=")) blank <- c("NA", '""')
+    return(sprintf("!(%s)", is_in(c(q, blank))))
+  }
+  if (!length(q)) return(NA_character_)
+  sprintf("%s %s %s", nm, op, q[[1L]])
+}
+
+# The R of the rows: NA for none.  Rows that are all as they were read, none
+# taken out and none added: the condition's own text
 .cond_write <- function(rows) {
   if (is.null(rows) || !nrow(rows)) return(NA_character_)
-  one <- function(i) {
-    v <- rows$var[i]
-    nm <- .cond_name(v)
-    op <- rows$op[i]
-    vals <- rows$values[[i]]
-    vals <- unique(vals[!is.na(vals) & nzchar(vals)])
-    if (op == "is.na") return(sprintf("is.na(%s)", nm))
-    if (op == "!is.na") return(sprintf("!is.na(%s)", nm))
-    if (!length(vals)) return(NA_character_)
-    blank <- .cond_blank %in% vals
-    vals <- setdiff(vals, .cond_blank)
-    q <- c(vapply(vals, .cond_value, "", type = rows$type[i], USE.NAMES = FALSE),
-           if (blank) c("NA", '""'))
-    set <- if (length(q) == 1L) q else sprintf("c(%s)", paste(q, collapse = ", "))
-    switch(op,
-           "==" = if (length(q) == 1L) sprintf("%s == %s", nm, q) else
-             sprintf("%s %%in%% %s", nm, set),
-           "!=" = sprintf("!(%s %%in%% %s)", nm, set),
-           sprintf("%s %s %s", nm, op, q[[1L]]))
-  }
-  parts <- vapply(seq_len(nrow(rows)), one, "")
+  each <- lapply(seq_len(nrow(rows)), function(i) rows[i, , drop = FALSE])
+  parts <- vapply(each, .cond_write_row, "")
+  # (a row with no value yet says nothing)
   ok <- !is.na(parts)
   if (!any(ok)) return(NA_character_)
+  own <- vapply(each[ok], .cond_untouched, NA)
+  read <- rows$read[ok]
+  if (all(own) && identical(vapply(read, `[[`, 0L, "at"), seq_len(read[[1L]]$of)) &&
+        all(vapply(read, function(r) identical(r$whole, read[[1L]]$whole), NA))) {
+    return(read[[1L]]$whole)
+  }
   g <- rows$group[ok]
+  or <- own & vapply(read, function(r) identical(r$form, "or"), NA)
   parts <- parts[ok]
-  groups <- lapply(unique(g), function(k) parts[g == k])
-  if (length(groups) == 1L) return(paste(groups[[1L]], collapse = " & "))
-  paste(vapply(groups, function(p)
-    if (length(p) > 1L) paste0("(", paste(p, collapse = " & "), ")") else p, ""),
-    collapse = " | ")
+  # (a part that is an "or" of its own is bracketed beside others of its group)
+  group <- function(k) {
+    p <- parts[g == k]
+    if (length(p) == 1L) return(p)
+    paste(ifelse(or[g == k], paste0("(", p, ")"), p), collapse = " & ")
+  }
+  ks <- unique(g)
+  if (length(ks) == 1L) return(group(ks))
+  paste(vapply(ks, function(k) if (sum(g == k) > 1L) paste0("(", group(k), ")") else group(k), ""),
+        collapse = " | ")
 }
 
 # The rows of an R condition, or NULL when it is not one they can hold
@@ -154,9 +203,11 @@
   if (is.null(expr) || length(expr) != 1L || is.na(expr) || !nzchar(trimws(expr))) {
     return(.cond_empty())
   }
+  # (what does not read as R is no rows: the field shows it as R)
   e <- tryCatch(parse(text = expr, keep.source = FALSE), error = function(e) NULL)
   if (length(e) != 1L) return(NULL)
   e <- e[[1L]]
+  text_of <- .cond_text_of(expr)
   unparen <- function(x) {
     while (is.call(x) && identical(x[[1L]], as.name("("))) x <- x[[2L]]
     x
@@ -173,7 +224,7 @@
     x <- unparen(x)
     # a blank: NA, or "" (a flag's third value)
     if (identical(x, NA) || identical(x, NA_character_) || identical(x, "")) {
-      return(list(v = .cond_blank, type = NA_character_))
+      return(list(v = .cond_blank, type = NA_character_, blank = if (is.character(x) && !is.na(x)) '""' else "NA"))
     }
     if (is.character(x) && length(x) == 1L) return(list(v = x, type = "chr"))
     if (is.numeric(x) && length(x) == 1L) return(list(v = format(x, digits = 15), type = "num"))
@@ -193,39 +244,60 @@
     if (length(types) > 1L) return(NULL)
     if (!length(types)) types <- "chr"
     if (types != "chr" && any(is.na(vapply(vs, `[[`, "", "type")))) return(NULL)
-    list(v = unique(vapply(vs, `[[`, "", "v")), type = types)
+    list(v = unique(vapply(vs, `[[`, "", "v")), type = types, blank = unique(unlist(lapply(vs, `[[`, "blank"))))
   }
   var_of <- function(x) {
     x <- unparen(x)
     if (is.name(x)) as.character(x) else NULL
   }
+  # one condition as a row, with its own text
   atom <- function(x, group) {
     x <- unparen(x)
-    if (!is.call(x)) return(NULL)
+    r <- if (is.call(x)) read_atom(x, group)
+    if (!is.null(r)) r$read[[1L]]$text <- text_of(x)
+    r
+  }
+  blanks_of <- function(r) unique(unlist(lapply(r$read, function(a) if (a$op == "is.na") "NA" else a$blank)))
+  read_atom <- function(x, group) {
     f <- as.character(x[[1L]])[1L]
+    # a blank among the values of "is": is.na(v) | v == "" with the others
+    # (v == "Y" | is.na(v) | v == ""), one row of "is" with the blank
+    if (f %in% c("|", "||")) {
+      rs <- lapply(flatten(x, "|"), atom, group = group)
+      if (any(vapply(rs, is.null, NA))) return(NULL)
+      r <- do.call(rbind, rs)
+      is_eq <- r$op == "=="
+      if (length(unique(r$var)) != 1L || !all(r$op %in% c("==", "is.na")) ||
+            !any(r$op == "is.na") || !any(vapply(r$values[is_eq], function(v) .cond_blank %in% v, NA))) {
+        return(NULL)
+      }
+      ty <- unique(r$type[is_eq & !is.na(r$type)])
+      if (length(ty) > 1L) return(NULL)
+      vals <- unique(c(unlist(r$values[is_eq]), .cond_blank))
+      return(.cond_row(group, r$var[1L], "==", vals, if (length(ty)) ty else "chr", "or", blanks_of(r)))
+    }
     if (f == "!" && length(x) == 2L) {
       y <- unparen(x[[2L]])
       if (is.call(y) && identical(y[[1L]], as.name("%in%"))) {
         r <- atom(y, group)
         if (is.null(r)) return(NULL)
-        r$op <- "!="
-        return(r)
+        return(.cond_row(group, r$var, "!=", r$values[[1L]], r$type, "!%in%", r$read[[1L]]$blank))
       }
       if (is.call(y) && identical(y[[1L]], as.name("is.na")) && length(y) == 2L) {
         v <- var_of(y[[2L]])
-        return(if (is.null(v)) NULL else .cond_row(group, v, "!is.na"))
+        return(if (is.null(v)) NULL else .cond_row(group, v, "!is.na", form = "is.na"))
       }
       return(NULL)
     }
     if (f == "is.na" && length(x) == 2L) {
       v <- var_of(x[[2L]])
-      return(if (is.null(v)) NULL else .cond_row(group, v, "is.na"))
+      return(if (is.null(v)) NULL else .cond_row(group, v, "is.na", form = "is.na"))
     }
     if (f == "%in%" && length(x) == 3L) {
       v <- var_of(x[[2L]])
       k <- consts(x[[3L]])
       if (is.null(v) || is.null(k)) return(NULL)
-      return(.cond_row(group, v, "==", k$v, k$type))
+      return(.cond_row(group, v, "==", k$v, k$type, "%in%", k$blank))
     }
     if (f %in% c("==", "!=", "<", "<=", ">", ">=") && length(x) == 3L) {
       v <- var_of(x[[2L]])
@@ -235,9 +307,19 @@
         if (!f %in% c("==", "!=")) return(NULL)
         k$type <- "chr"
       }
-      return(.cond_row(group, v, f, k$v, k$type))
+      return(.cond_row(group, v, f, k$v, k$type, f, k$blank))
     }
     NULL
+  }
+  # (the rows know their place in the condition: whole again, it is its own text)
+  as_read <- function(r) {
+    for (i in seq_len(nrow(r))) r$read[[i]][c("whole", "at", "of")] <- list(expr, i, nrow(r))
+    r
+  }
+  # (one variable's "is one of" with a blank: one row, not groups of "or")
+  if (is.call(unparen(e)) && as.character(unparen(e)[[1L]])[1L] %in% c("|", "||")) {
+    r <- atom(e, 1L)
+    if (!is.null(r)) return(as_read(r))
   }
   groups <- flatten(e, "|")
   rows <- list()
@@ -248,14 +330,75 @@
       rows[[length(rows) + 1L]] <- r
     }
   }
-  do.call(rbind, rows)
+  out <- do.call(rbind, rows)
+  # (a blank written beside "is one of" in a group of its own -- the or of
+  # `(is.na(v) | v == "")` split into groups -- is that row's blank)
+  n <- table(out$group)
+  single <- out$group %in% as.integer(names(n)[n == 1L])
+  drop <- logical(nrow(out))
+  for (i in which(single & out$op == "==" & vapply(out$values, function(v) .cond_blank %in% v, NA))) {
+    j <- which(single & out$op == "is.na" & out$var == out$var[i] & !drop)
+    if (length(j)) {
+      drop[j[1L]] <- TRUE
+      both <- out[c(i, j[1L]), , drop = FALSE]
+      out$read[[i]][c("text", "form", "blank")] <-
+        list(paste(both$read[[1L]]$text, both$read[[2L]]$text, sep = " | "), "or", blanks_of(both))
+    }
+  }
+  out <- out[!drop, , drop = FALSE]
+  out$group <- match(out$group, unique(out$group))
+  rownames(out) <- NULL
+  as_read(out)
 }
 
-# a condition's R, tidied: the same condition written the same way
-.cond_tidy <- function(expr) {
-  r <- .cond_parse(expr)
-  if (is.null(r)) return(expr)
-  .cond_write(r)
+# A function that gives a part of the condition `expr` as it is written there
+# (quotes and spaces of its own); one on several lines: as R writes it
+.cond_text_of <- function(expr) {
+  texts <- NULL
+  function(x) {
+    std <- paste(deparse(x, width.cutoff = 500L), collapse = " ")
+    if (grepl(std, expr, fixed = TRUE)) return(std)
+    if (is.null(texts)) {
+      pd <- utils::getParseData(parse(text = expr, keep.source = TRUE))
+      texts <<- utils::getParseText(pd, pd$id[pd$token == "expr"])
+      texts <<- texts[!grepl("\n", texts, fixed = TRUE)]
+    }
+    for (one in texts) if (identical(parse(text = one, keep.source = FALSE)[[1L]], x)) return(one)
+    std
+  }
+}
+
+# The rows as a condition written as a map (`{AESER: Y, AESEV: [A, B]}`), or
+# NULL when they do not fit one: every row "is / is one of / is blank" (an
+# operator, "is not", a range or a date is R), all of ONE group (no "or"),
+# one row to a variable.  The map as the YAML reader gives it (tflspec's
+# .where_to_map() reads R into the same): a text or a number as the row's type
+# says, a vector for several, a blank NULL (`~`) after the values, a blank
+# alone NULL
+.cond_map <- function(rows) {
+  if (is.null(rows) || !nrow(rows)) return(NULL)
+  if (length(unique(rows$group)) != 1L || anyDuplicated(rows$var) ||
+        !all(rows$op %in% c("==", "is.na")) || !all(rows$type %in% c("chr", "num"))) {
+    return(NULL)
+  }
+  out <- list()
+  for (i in seq_len(nrow(rows))) {
+    if (rows$op[i] == "is.na") {
+      out[rows$var[i]] <- list(NULL)
+      next
+    }
+    v <- unique(rows$values[[i]])
+    v <- v[!is.na(v) & nzchar(v)]
+    blank <- .cond_blank %in% v
+    v <- setdiff(v, .cond_blank)
+    if (!length(v) && !blank) return(NULL)
+    v <- if (identical(rows$type[i], "num")) {
+      n <- as.numeric(v)
+      if (all(n == round(n) & abs(n) < 2^31)) as.integer(n) else n
+    } else as.character(v)
+    out[rows$var[i]] <- list(if (blank && !length(v)) NULL else if (blank) c(as.list(v), list(NULL)) else v)
+  }
+  out
 }
 
 # A column's values to choose from: the most frequent first, at most `max`;
@@ -339,15 +482,21 @@ condition_builder_ui <- function(id, lang = "en") {
     shiny::uiOutput(ns("body")))
 }
 
+# Is an output not on the page, or not in view (a reactive read)
+.out_hidden <- function(session, id) isTRUE(session$clientData[[paste0("output_", id, "_hidden")]])
+
 # `data` a reactive of the data the values come from (NULL: no data, the
 # variables and values typed in); `value` a reactive of the condition now
-# (R, NA for none); `labels` a reactive of the variables' labels (named),
-# else the data's label attributes; `key` a reactive whose change reads
-# `value` again (the row chosen).  Returns a reactive:
+# (R, NA for none; the variables' labels are the data's own); `key` a
+# reactive whose change reads `value` again (the row chosen); `keep()`, asked
+# at each such change: TRUE where the form on the page is only drawn again,
+# not opened.  Returns a reactive:
 # list(expr = the R (NA for none), ok = it reads as R, n_rows = the rows),
-# changed only when the condition changes.
-condition_builder_server <- function(id, data, value, labels = NULL, lang = "en",
-                                     key = NULL) {
+# changed only when the condition changes; its attribute `loads` is a reactive
+# that changes each time a condition is read into the fields (not when they
+# are only drawn again).
+condition_builder_server <- function(id, data, value, lang = "en",
+                                     key = NULL, keep = function() FALSE) {
   shiny::moduleServer(id, function(input, output, session) {
     ns <- session$ns
     t <- function(x) tr(x, lang)
@@ -361,6 +510,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       seen$v <- v$expr
       if (!identical(shiny::isolate(out()), v)) out(v)
     }
+    loads <- shiny::reactiveVal(0L)
     redraw <- function() st$ver <- shiny::isolate(st$ver) + 1L
     # each row's fields are named by an id never used again (a field of a
     # row taken out keeps its value in the browser for a while)
@@ -374,6 +524,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     # read the condition again: from the definition, for another row
     load <- function(expr) {
       seen$v <- expr
+      loads(shiny::isolate(loads()) + 1L)
       r <- .cond_parse(expr)
       if (is.null(r)) {
         st$raw <- expr
@@ -395,17 +546,59 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       if (same(v, seen$v)) return()
       load(v)
     }, ignoreNULL = FALSE)
-    if (!is.null(key)) shiny::observeEvent(key(), load(value()), ignoreInit = TRUE)
-
-    d <- shiny::reactive(tryCatch(data(), error = function(e) NULL))
-    labs <- shiny::reactive({
-      l <- if (!is.null(labels)) tryCatch(labels(), error = function(e) NULL)
-      dd <- d()
-      if (is.null(l) && !is.null(dd)) {
-        l <- vapply(dd, function(x) attr(x, "label") %||% NA_character_, "")
+    # (the form drawn again after its own change was written: the rows are
+    # those on the screen, their fields with the same ids, so what is typed
+    # in one meanwhile stays.  Opened: fields of new ids, always)
+    # (the first time: the form as value() above has read it, and keep() told of it)
+    if (!is.null(key)) shiny::observeEvent(key(), {
+      if (is.null(seen$key)) {
+        seen$key <- TRUE
+        keep()
+        return()
       }
-      l
+      v <- value()
+      if (!keep()) return(load(v))
+      # (written as R: the text as it is on the page)
+      if (!is.null(st$raw) && !is.null(input$raw) && same(v, seen$v) && same(trimws(input$raw), v)) {
+        st$raw <- input$raw
+        return(redraw())
+      }
+      r <- if (is.null(st$raw)) rows_now()
+      own <- !is.null(r) && nrow(r) > 0L && same(v, seen$v) && all(vapply(seq_len(nrow(r)), function(i)
+        !is.na(.cond_write(r[i, , drop = FALSE])), NA)) && same(.cond_write(r), v)
+      if (!own) return(load(v))
+      st$rows <- r
+      redraw()
     })
+
+    # The fields taken off the page (the form closed, another way to make the
+    # column): the next drawing has fields of new ids, with the rows as they
+    # are now.  Shown again, the page first puts back what it last drew here
+    # and says those values: they are no edit, and with the ids in use they
+    # would be taken for one (>= 65 became == and nothing)
+    shiny::observeEvent(.out_hidden(session, ns("body")), {
+      if (!.out_hidden(session, ns("body"))) return()
+      if (is.null(st$raw)) st$rows <- with_ids(rows_now()) else st$raw <- input$raw %||% st$raw
+      redraw()
+    }, ignoreInit = TRUE, priority = 100)
+
+    # the data, changed only when it is another: read again and the same (each
+    # edit of the study asks for it again), it draws nothing -- the fields
+    # would come back with the values they were drawn with
+    d <- shiny::reactiveVal(NULL)
+    shiny::observe({
+      dd <- tryCatch(data(), error = function(e) NULL)
+      shiny::isolate({
+        if (identical(dd, d())) return()
+        d(dd)
+        rm(list = ls(cache), envir = cache)
+        # (another: the choices are others, the rows as typed)
+        if (is.null(st$raw)) st$rows <- rows_now()
+        redraw()
+      })
+    }, priority = 100)
+    # (the columns' labels are the data's own)
+    labs <- function() if (!is.null(d())) vapply(d(), function(x) attr(x, "label") %||% NA_character_, "")
     var_choices <- function() {
       dd <- d()
       if (is.null(dd)) return(NULL)
@@ -418,7 +611,6 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     }
     # the values of a column, kept per data and column
     cache <- new.env()
-    shiny::observeEvent(d(), rm(list = ls(cache), envir = cache), ignoreNULL = FALSE)
     choices_of <- function(v) {
       dd <- d()
       if (is.null(dd) || !v %in% names(dd)) return(NULL)
@@ -429,10 +621,14 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
     js <- function(name, value) sprintf("Shiny.setInputValue(%s, %s, {priority: 'event'});",
                                        .r_string(ns(name)), value)
 
+    # (drawn when st$ver says so, and at nothing else it reads)
     output$body <- shiny::renderUI({
       st$ver
-      raw <- shiny::isolate(st$raw)
-      rows <- shiny::isolate(st$rows)
+      shiny::isolate(draw_body())
+    })
+    draw_body <- function() {
+      raw <- st$raw
+      rows <- st$rows
       if (!is.null(raw)) {
         return(shiny::tagList(
           shiny::p(class = "small text-muted mb-1",
@@ -507,7 +703,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
                              onclick = js("add_or", "Math.random()"), t("+ or (another group)")),
           shiny::tags$button(type = "button", class = "btn btn-sm btn-link py-0 text-muted",
                              onclick = js("to_raw", "Math.random()"), t("Write the condition as R (inside filter())"))))
-    })
+    }
 
     # the rows as the fields have them now
     rows_now <- function() {
@@ -529,8 +725,9 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       }
       r
     }
-    # a field changed: the condition again; a variable or an operator
-    # changed: the row's fields again too
+    # a field changed: the condition again; a variable changed, or an
+    # operator that takes a value or takes none: the row's fields again too
+    # (any other operator leaves them: a value typed right after it stays)
     shiny::observe({
       rows <- st$rows
       n <- nrow(rows)
@@ -548,7 +745,9 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
         r$op[fl] <- "=="
         r$values[fl] <- list("Y")
         st$rows <- r
-        redraw()
+        fields <- function(x) paste(x$var, x$type, x$op %in% c("is.na", "!is.na"),
+                                    x$type == "chr" & x$op %in% c("==", "!="))
+        if (!identical(fields(r), fields(rows))) redraw()
       }
       expr <- .cond_write(r)
       set_out(list(expr = expr, ok = TRUE, n_rows = nrow(r)))
@@ -592,6 +791,7 @@ condition_builder_server <- function(id, data, value, labels = NULL, lang = "en"
       st$rows <- with_ids(r)
       redraw()
     })
+    attr(out, "loads") <- loads
     out
   })
 }

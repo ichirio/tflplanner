@@ -87,7 +87,9 @@
       "\n- the documents the person gave, for what a request leaves unclear: ",
       paste(sprintf("`%s`%s", docs, ifelse(
         is.na(docs_from %||% NA) | !nzchar(docs_from %||% ""), "",
-        sprintf(" (the text of %s)", docs_from %||% ""))), collapse = ", "),
+        # (an original in the study's docs/ is outside ai/, where the agent works)
+        sprintf(" (the text of %s%s)", ifelse(startsWith(docs_from %||% "", "ai/"), "", "../"), docs_from %||% ""))),
+        collapse = ", "),
       "."))
   tools <- if (any(c("workbook", "adam") %in% reads)) paste0(
     "\n\nRead the workbook or the data with a tool this PC has -- PowerShell, ",
@@ -307,6 +309,14 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   })
 }
 
+# The step a run is in, said at once on stderr where the option asks for it
+# (the API's check, .ai_api_check(): when its R process breaks off, its last
+# lines tell where)
+.ai_step_mark <- "[tflplanner step] "
+.ai_step_said <- function(...) {
+  if (isTRUE(getOption("tflplanner.ai_steps"))) cat(.ai_step_mark, ..., "\n", sep = "", file = stderr())
+}
+
 .ai_run <- function(study_dir, rtf, requests, rebuild) {
   fn <- "tfl_ai_run()"
   # (the study's reports read once for the run -- the drafts' checks, the
@@ -323,7 +333,9 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # (the study's own path: the run builds from inside it)
   here <- normalizePath(study_dir, winslash = "/", mustWork = FALSE)
   # the agent's study facts again when spec/ changed since they were written
-  .ai_study_facts_write(study_dir, if_older = TRUE)
+  .ai_written_guard(study_dir, .ai_study_facts_write(study_dir, if_older = TRUE), "tfl_ai_run()")
+  # (not in the check of a send under way: the send made it, or the person is asked first)
+  if (!isTRUE(getOption("tflplanner.ai_kit_keep"))) .ai_summary_renew(study_dir, "tfl_ai_run()")
   # the run's messages (the template notes, the ARD's unused rows) go to
   # ai/build.log, appended per run; warnings and errors stay on the console
   log_lines <- character()
@@ -346,6 +358,22 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     if (is.null(subjects)) subjects <<- .ai_subject_ids(here)
     subjects
   }
+  # (what one subject alone has, and the words the AI has: R/ai_facts_rule.R)
+  alone <- NULL
+  alone_words <- function() {
+    if (is.null(alone)) alone <<- .ai_alone_words(here)
+    alone
+  }
+  # (what an analysis of a draft's own code holds is seen in its ARD)
+  own_by_subject <- function(o, id, ard = NULL) {
+    if (!.ai_has_custom(o)) return(FALSE)
+    if (is.list(ard) && !is.data.frame(ard)) ard <- ard$ard
+    tryCatch({
+      if (is.null(ard)) ard <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = id, save = FALSE))
+      .ai_ard_by_subject(ard, subject_ids(), .ai_study_facts_of(here)$subjects)
+    }, error = function(e) TRUE)
+  }
+  .ai_step_said("read the drafts")
   res <- withCallingHandlers(tfl_ai_collect_answers(study_dir), message = log_message,
                              warning = log_warning)
   r <- res$reports
@@ -372,6 +400,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   ask <- which(r$status %in% c("ok", "warning") & !is.na(r$file) &
                  (is.null(requests) | r$request %in% requests))
   if (length(ask)) {
+    .ai_step_said("check the drafts: ", paste(unique(r$output_id[ask]), collapse = ", "))
     checks <- withCallingHandlers(
       .ai_check_drafts(study_dir, output_id = unique(r$output_id[ask]), area = .ai_area(study_dir)),
       message = log_message, warning = log_warning)
@@ -381,6 +410,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     if (is.data.frame(p)) p <- p[p$level == "error" | .ai_repair_check(p$message), , drop = FALSE]
     r$repair_warn[ask] <- r$repair_warn[ask] |
       r$output_id[ask] %in% p$output_id[p$level %in% "warning"]
+    # (what the agent reads has the check's values as the AI may have them)
+    if (is.data.frame(p) && nrow(p)) p$message <- .ai_values_said(p$message, study_dir)
     res$check_repairs <- .ai_check_repairs(study_dir, r[ask, , drop = FALSE], p)
   }
   todo <- which(r$status %in% c("ok", "warning") & !is.na(r$file))
@@ -405,6 +436,14 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     for (i in setdiff(todo, which(r$request %in% requests))) keep_as(i)
     todo <- intersect(todo, which(r$request %in% requests))
   }
+  # (6-6-1-2-3: the check of one draft being mended, .ai_api_check(only = ):
+  # the request's others are not built -- no time lost on them, and none of
+  # their problems in the mending)
+  only <- getOption("tflplanner.ai_only")
+  if (!is.null(only)) {
+    for (i in todo[!r$output_id[todo] %in% only]) keep_as(i)
+    todo <- todo[r$output_id[todo] %in% only]
+  }
   built_any <- length(todo) > 0L
   withCallingHandlers(if (length(todo)) {
     old <- setwd(study_dir)
@@ -415,6 +454,23 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     st <- tryCatch(tflspec::tfl_read_study_spec("."), error = function(e) e)
     outs <- if (!inherits(st, "error")) {
       tryCatch(suppressWarnings(tflspec::tfl_read_outputs(".", skip_bad = TRUE)), error = function(e) e)
+    }
+    # (what the check adds to a draft, .ai_answer_overall(): for the build too)
+    # (the ARD is built from the report files: from a copy that has them)
+    from <- NULL
+    if (is.list(outs) && !inherits(outs, "error")) {
+      a <- .ai_answer_overall(list(outputs = outs))
+      if (!is.null(a$assumption_rows)) {
+        from <- tempfile("ai-run-outputs-")
+        dir.create(from)
+        on.exit(unlink(from, recursive = TRUE), add = TRUE)
+        file.copy(list.files(tflspec::.outputs_dir("."), full.names = TRUE), from)
+        for (id in unique(a$assumption_rows$output_id)) {
+          tflspec::tfl_write_output(a$outputs[[id]], file.path(from, paste0(id, ".yml")))
+        }
+        from <- normalizePath(from, winslash = "/")
+        outs <- a$outputs
+      }
     }
     if (inherits(st, "error") || inherits(outs, "error")) {
       e <- if (inherits(st, "error")) st else outs
@@ -440,7 +496,11 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
           r$built[i] <- "kept"
           next
         }
+        .ai_step_said("build ", id)
         made <- tryCatch({
+          # (a listing whose columns have no widths: fitted to its data, for
+          # this build alone, as a table's below)
+          outs[[id]] <- tflspec::.ai_listing_widths_set(outs[id], ".")$outs[[id]]
           o <- tflspec::tfl_resolve_output(outs[[id]], st)
           dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
           f <- file.path(out_dir, paste0(id, ".rtf"))
@@ -449,7 +509,8 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             fig <- .ai_fig_draw(st, o, out_dir)
             # what it drew, in words, beside the PNG (the agent's check)
             tryCatch(.ai_fig_facts_write(fig$plot, fig$png, subject_ids(),
-                                         .ai_fig_summary_only(o, .ai_study_datasets(st))),
+                                         .ai_fig_summary_only(o, .ai_study_datasets(st), by_subject = own_by_subject(o, id)),
+                                         known = .ai_known_words(here), alone = alone_words()),
                      error = function(e) NULL)
             .ai_review_write(o, st, id, f)
             if (isTRUE(rtf)) {
@@ -467,33 +528,30 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
               doc
             }
             # its program and what it came out as, for the agent's review
-            .ai_review_write(o, st, id, f, doc, subject_ids())
+            .ai_review_write(o, st, id, f, doc, subject_ids(), alone = alone_words())
             list(rtf = if (isTRUE(rtf)) f)
           } else {
             # (a table with parts -- a listing with its summary, pk_conc --
             # reads each object by name: the ARD, the records)
             # (a table of its own content code: what it reads, as its program
             # reads it, .own_content_data())
-            ard <- if (inherits(o$content, "tfl_r")) tflspec::.own_content_data(o, st, ".") else
-              if (any(vapply(o$content, tflspec::.is_part, NA))) tflspec::.parts_objects(o, st, ".") else {
-              a <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = id, save = FALSE))
-              if (!is.null(a$output_id)) a[a$output_id %in% id, , drop = FALSE] else a
-            }
+            files <- options(tflspec.outputs_dir = from %||% getOption("tflspec.outputs_dir"))
+            ard <- tryCatch(
+              if (inherits(o$content, "tfl_r")) tflspec::.own_content_data(o, st, ".") else
+                if (any(vapply(o$content, tflspec::.is_part, NA))) tflspec::.parts_objects(o, st, ".") else {
+                  a <- suppressMessages(tflspec::tfl_build_ard(st, dir = ".", output_id = id, save = FALSE))
+                  if (!is.null(a$output_id)) a[a$output_id %in% id, , drop = FALSE] else a
+                }, finally = options(files))
             # a table whose columns have no widths: the usual layout's
-            # (the stub wider), written into its report file -- what a
-            # person then changes is a value, not an argument to add
-            widened <- FALSE
-            if (isTRUE(rtf) || !tflspec::.ai_has_widths(o)) {
+            # (the stub wider), for this build alone -- the draft is read, not
+            # written; step 4 writes them when it copies it (.ai_adopt_widths())
+            .ai_step_said("build ", id, ": lay out")
+            if (isTRUE(rtf)) {
               plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
               w <- tflspec::.ai_table_widths(outs[[id]], o, plan)
               if (!is.null(w)) {
-                outs[[id]] <- w
-                tflspec::tfl_write_output(w, file.path(tflspec::.outputs_dir("."), paste0(id, ".yml")))
-                pc <- Filter(function(it) identical(it$fn, "plan_columns"), w$content)
-                tflspec::.ai_widths_remember(".", id, pc[[1L]]$args$widths, tflspec::.ai_widths_print(outs[[id]], st))
                 o <- tflspec::tfl_resolve_output(w, st)
-                if (isTRUE(rtf)) plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
-                widened <- TRUE
+                plan <- suppressMessages(tflspec::tfl_content_run(o, ard, study = st))
               }
             }
             doc <- if (isTRUE(rtf)) {
@@ -504,8 +562,9 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
             # (more than the ARD read -- records: a table's own content
             # code, its parts)
             .ai_review_write(o, st, id, f, doc, subject_ids(),
-                             records = !is.data.frame(ard) && length(setdiff(names(ard), "ard")) > 0L)
-            list(rtf = if (isTRUE(rtf)) f, widened = widened)
+                             records = !is.data.frame(ard) && length(setdiff(names(ard), "ard")) > 0L,
+                             alone = alone_words(), by_subject = own_by_subject(o, id, ard))
+            list(rtf = if (isTRUE(rtf)) f)
           }
         }, error = function(e) structure(tflspec::.ai_one_line(conditionMessage(e)), class = "failed"))
         if (inherits(made, "failed")) {
@@ -520,8 +579,6 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
                                    png = NA_character_, problem = r$rtf_problem[i],
                                    stringsAsFactors = FALSE))
         } else {
-          # (its report file given widths: the key of the file as it is now)
-          if (isTRUE(made$widened)) key <- .ai_built_key(id, common)
           if (!is.null(made$rtf)) r$rtf[i] <- gsub("\\\\", "/", made$rtf)
           if (!is.null(made$png)) r$png[i] <- gsub("\\\\", "/", made$png)
           r$built[i] <- "built"
@@ -534,6 +591,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
       .ai_built_write(".", done)
     }
   }, message = log_message, warning = log_warning)
+  .ai_step_said("write what was found")
   if (built_any || length(log_lines)) .ai_build_log_write(study_dir, gate(log_lines))
   # a report that passed its checks but could not be built: a repair, as
   # for an answer with errors
@@ -593,13 +651,13 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   !is.na(b$rtf) && ok(b$rtf) && ok(b$png)
 }
 
-# what every report reads: the study's files, the ADaM, the packages
+# what every report reads: the study's files (its rounding too), its templates
+# and copies of series, the ADaM, the packages
 .ai_built_common <- function(st) {
   md5 <- function(f) {
     f <- f[file.exists(f)]
     if (length(f)) paste(basename(f), unname(tools::md5sum(f)), collapse = ";") else ""
   }
-  tpl <- sort(list.files(file.path("spec", "templates"), "[.][Rr]$", full.names = TRUE))
   # (the datasets' paths: from the study folder, or whole)
   data <- unlist(lapply(st$data$datasets %||% list(), function(d) d$path), use.names = FALSE)
   data <- data %||% character()
@@ -610,7 +668,12 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
   # builds every report again)
   # ("facts 2": what the facts beside an RTF or a PNG hold changed,
   # 6-6-4-3-2 -- those of a run before are made again)
-  paste("facts 3", md5(tflspec::.study_path(c("study", "data", "defaults"))), md5(tpl), adam,
+  # (the programs the report's own build runs through: the study's own ARD functions and the
+  # setup files, by what they hold, so an RTF made before they changed is not current)
+  prog <- c(list.files(.study_fun_dir, "[.][Rr]$", full.names = TRUE),
+            unname(.tflspec_fn(".setup_paths")(tflspec::tfl_study_layout())))
+  paste("facts 4", md5(tflspec::.study_path(c("study", "data", "defaults", "options"))), .study_series_md5("."),
+        md5(prog), adam,
         "tflspec", pk("tflspec"), "rtfreporter", pk("rtfreporter"), "cards", pk("cards"),
         "cardx", pk("cardx"), "ggplot2", pk("ggplot2"), sep = "|")
 }
@@ -825,7 +888,7 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
     "| request | report | answer | RTF | the first problem |",
     "|---|---|---|---|---|",
     sprintf("| %s | %s | %s | %s | %s |", r$request, r$output_id, r$status,
-            rtf, cell(ifelse(is.na(r$rtf_problem), r$first,
+            rtf, cell(ifelse(is.na(r$rtf_problem), .ai_values_said(r$first, study_dir),
                                                               r$rtf_problem))),
     "",
     "## Next, each request",
@@ -1030,14 +1093,15 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 # The inputs tfl_ai_prepare() gave .ai_agent_files(), kept in
 # ai/agent_inputs.yml for tfl_ai_refresh_agents().  With `add`, merged into
 # the file there: docs (with their docs_from) the union, in order; the
-# other values from this call.
+# other values from this call.  From the screen, whose list is the whole one
+# (.ai_whole_lists()), the docs are this call's too: one taken off is not sent.
 .ai_agent_inputs_write <- function(dir, templates, adam, book, reads, docs, docs_from,
                                    max_reads, add = FALSE) {
   f <- file.path(dir, "ai", "agent_inputs.yml")
   docs <- as.character(docs %||% character())
   from <- as.character(docs_from %||% character())
   if (length(from) != length(docs)) from <- c(from, rep("", length(docs)))[seq_along(docs)]
-  old <- if (isTRUE(add) && file.exists(f)) .ai_agent_inputs_read(dir)
+  old <- if (isTRUE(add) && !.ai_whole_lists() && file.exists(f)) .ai_agent_inputs_read(dir)
   if (!is.null(old) && length(old$docs)) {
     fresh <- !old$docs %in% docs
     docs <- c(old$docs[fresh], docs)
@@ -1109,6 +1173,12 @@ tfl_ai_run <- function(study_dir = ".", rtf = TRUE, requests = NULL, rebuild = F
 tfl_ai_refresh_agents <- function(study_dir = ".") {
   fn <- "tfl_ai_refresh_agents()"
   snap <- .ai_kit_snapshot(study_dir)
+  # (an earlier version's ADaM summary goes with them; one that cannot be
+  # made again now is said at the send, .ai_summary_renew())
+  summary <- if (.ai_summary_old(study_dir)) tryCatch(.ai_summary_again(study_dir), error = function(e) NULL)
+  summary_edited <- !is.null(summary) && .ai_summary_edited(study_dir)
+  before <- .ai_written_snapshot(study_dir)
+  if (!is.null(summary)) snap[[.ai_summary_rel]] <- before[[.ai_summary_rel]]
   x <- .ai_agent_inputs_read(study_dir)
   if (is.null(x)) {
     message(fn, ": no ai/agent_inputs.yml (prepared before it was recorded): ",
@@ -1130,9 +1200,14 @@ tfl_ai_refresh_agents <- function(study_dir = ".") {
     # the shared instructions of each task, from the study's settings
     out <- c(out, .ai_instructions_remake(study_dir))
   }
+  if (!is.null(summary)) tflspec::.ai_write_text(summary, file.path(study_dir, .ai_summary_rel))
   rep <- .ai_kit_backup(study_dir, snap, fn)
   edited <- intersect(rep, .ai_kit_edited(study_dir, snap))
   .ai_kit_record(study_dir)
+  if (!is.null(summary)) {
+    .ai_written_record(study_dir, before)
+    if (.ai_summary_rel %in% rep) .ai_summary_note(study_dir, list(edited = summary_edited, backup = attr(rep, "backup")))
+  }
   invisible(structure(unique(out), replaced = as.character(rep), edited = edited, backup = attr(rep, "backup")))
 }
 

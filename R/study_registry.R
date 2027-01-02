@@ -78,6 +78,7 @@ register_study <- function(path, home = tflplanner_home()) {
   # (a save that did not finish, before study.yml is read, #1125)
   if (dir.exists(path)) .check_unfinished_save(path)
   meta <- .read_meta(path)
+  .check_one_series(path)
   id <- .check_study_id(meta$study_id)
   st <- .read_state(id, home)
   if (!is.null(st) &&
@@ -98,7 +99,7 @@ register_study <- function(path, home = tflplanner_home()) {
     st <- .read_state(id, home)
     if (!is.null(st)) {
       st$path <- normalizePath(path, "/")
-      s <- .adopt_spec(st, home, full = is.null(st$files))
+      s <- .adopt_spec(st, home, full = .reads_whole(st))
       if (!identical(s$spec$status, "invalid")) .write_state(s, home)
       .spec_note(s)
       .set_config("last_study", id, home)
@@ -106,7 +107,7 @@ register_study <- function(path, home = tflplanner_home()) {
     }
   }
   # a folder new to tflplanner: its definition files are the study
-  s <- .new_study(path, meta[.study_fields()], new_planner())
+  s <- .new_study(path, meta[.study_fields()], .planner_with(.empty_spec()))
   r <- .read_spec(s, path)
   problems <- attr(r, "problems")
   attr(r, "problems") <- NULL
@@ -114,13 +115,7 @@ register_study <- function(path, home = tflplanner_home()) {
     if (isTRUE(attr(r, "old_form"))) .old_names_check(path)
     stop(.spec_invalid_condition(problems))
   }
-  # a figure's list for no report of the study is not taken in
-  fd <- names(r$planner$fig_designs %||% list())
-  for (f in setdiff(fd, r$planner$outputs$output_id)) {
-    r$planner <- .set_fig_list(r$planner, f, NULL)
-  }
   .write_state(r, home)
-  r$planner <- .spec_rebase(r$planner, r$meta)
   r$spec <- list(status = "same", files = .spec_diff(NULL, list()))
   .set_config("last_study", id, home)
   r

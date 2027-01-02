@@ -12,8 +12,9 @@
 # ============================================================================
 
 # Variables whose values are listed even when there are many of them: the
-# names a table's spec picks rows by.
-.ai_adam_key_vars <- "^(PARAMCD|PARCAT[0-9]*|AVISIT|ATPT|DTYPE|ANRIND|BNRIND|ATOXGR|BTOXGR|AVALC|CRIT[0-9]*|AEBODSYS|AESOC)$"
+# names a table's spec picks rows by.  (AVALC is a result: held to the limit
+# of any other variable.)
+.ai_adam_key_vars <- "^(PARAMCD|PARCAT[0-9]*|AVISIT|ATPT|DTYPE|ANRIND|BNRIND|ATOXGR|BTOXGR|CRIT[0-9]*|AEBODSYS|AESOC)$"
 
 # Reads a folder of ADaM files (or one file) into a named list of data
 # frames, the dataset names in upper case.
@@ -95,7 +96,25 @@
 #' that has few of them (SEX, AGEGR1, the arms, PARAMCD ...).  No record is
 #' written: what identifies a subject, a site or an investigator, dates and
 #' times never have their values or codes listed.
+#'
+#' A value is listed when the variable has a code list (value labels, or its
+#' code beside it, `AVISIT` and `AVISITN`) or when two subjects or more have it; the others are
+#' counted ("and 3 values, each of one subject").  A variable whose label says it
+#' is free text (specify, verbatim, reported term, comment) has none listed.
+#'
 #' Paste the text into the chat; never attach the datasets themselves.
+#'
+#' The section "Digits by parameter" gives each parameter's decimals (of
+#' `AVAL`), counts and digits only, and names where each comes from, in
+#' this order: the define's value-level digits (`define`; a display format
+#' such as `4.` without digits is 0); a character result column (`AVALC`)
+#' that holds numbers, the digits as collected (`collected`); the values of
+#' `AVAL` (`estimated`: the least number of digits that covers 95 percent
+#' of the values, with the share it covers; a guess to confirm).  Long
+#' decimals (a unit conversion, a mean), fewer than five values or none are
+#' `not settled`: never a number.  The noise of floating point (`0.1 +
+#' 0.2`) is no decimal.  A parameter in two units (a unit variable such as
+#' `AVALU`, else `PARAM`, with two values for it) has a row for each.
 #'
 #' The summary's `variables` frame is what [tfl_ai_context()] takes as
 #' `datasets`: [tfl_ai_check()] then checks every dataset and variable an
@@ -130,8 +149,12 @@
 #'   or the variable it pairs with -- `AGEGR1N` and `AGEGR1`, `ARMCD` and
 #'   `ARM`, `PARAMCD` and `PARAM` -- when each code has one text) and `datasets` (`dataset`, `label`,
 #'   `records`, `subjects` -- the distinct `USUBJID`s, `NA` without one --
-#'   `variables`), and `value_level` (the define's, one row an
-#'   entry; none without a define).  `format()` gives the text.
+#'   `variables`), `value_level` (the define's, one row an
+#'   entry; none without a define) and `digits` (the decimals of each
+#'   parameter: one row a PARAMCD, and unit when it has two, of each dataset
+#'   with PARAMCD and a numeric `AVAL`; `parameter`, `unit`, `digits` --
+#'   `NA` when not settled --, `source`, `share`, `n`, `note`; see Details).
+#'   `format()` gives the text.
 #' @seealso [tfl_ai_read_shell()], [tfl_ai_context()].
 #' @examples
 #' s <- tfl_ai_adam_summary(list(adsl = tflspec::adsl, adae = tflspec::adae))
@@ -157,7 +180,8 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
   key <- grepl(.ai_adam_key_vars, meta$variable)
   for (i in which(key & is.na(meta$levels))) {
     v <- x[[meta$dataset[i]]][[meta$variable[i]]]
-    meta$levels[i] <- .ai_md_levels(v, 4L * max_levels)
+    meta$levels[i] <- .ai_md_levels(v, 4L * max_levels, key = x[[meta$dataset[i]]][[tflspec::.subject_key()]],
+                                    coded = .ai_has_twin(x[[meta$dataset[i]]], meta$variable[i]))
   }
   vars <- meta[c("dataset", "dataset_label", "variable", "label", "kind", "levels")]
   vars$missing <- vapply(seq_len(nrow(vars)), function(i) {
@@ -194,8 +218,9 @@ tfl_ai_adam_summary <- function(path, datasets = NULL, max_levels = 15L, file = 
     vl <- .ai_adam_value_level(def, names(x))
   }
   vars <- .ai_adam_hide(vars, x, def)
-  text <- .ai_adam_text(ds, vars, vl, src)
-  out <- structure(list(text = text, variables = vars, datasets = ds, value_level = vl),
+  dg <- .ai_adam_digits(x, vl)
+  text <- .ai_adam_text(ds, vars, vl, src, dg)
+  out <- structure(list(text = text, variables = vars, datasets = ds, value_level = vl, digits = dg),
                    class = "tfl_ai_adam")
   if (!is.null(file)) tflspec::.ai_write_text(text, file)
   out
@@ -262,6 +287,8 @@ print.tfl_ai_adam <- function(x, ...) {
   if (is.factor(y)) y <- as.character(y)
   if (!is.character(y)) return(NA_character_)
   ok <- !is.na(x) & !is.na(y) & nzchar(y)
+  # (a free text with a running number beside it is no code list)
+  if (!.ai_has_twin(d, pair)) return(NA_character_)
   m <- unique(data.frame(code = as.vector(x[ok]), text = y[ok], stringsAsFactors = FALSE))
   if (!nrow(m) || nrow(m) > max || anyDuplicated(m$code) || anyDuplicated(m$text)) {
     return(NA_character_)
@@ -279,7 +306,7 @@ print.tfl_ai_adam <- function(x, ...) {
     role <- def$variables$role[match(paste(toupper(vars$dataset), toupper(vars$variable)),
                                      paste(toupper(def$variables$dataset), toupper(def$variables$variable)))]
   }
-  hide <- .ai_identifies(vars$variable, vars$label, role)
+  hide <- .ai_identifies(vars$variable, vars$label, role) | .ai_free_label(vars$label)
   shown <- which(!hide & (!is.na(vars$levels) | !is.na(vars$codes)))
   for (i in shown) {
     d <- x[[vars$dataset[i]]]
@@ -351,7 +378,7 @@ print.tfl_ai_adam <- function(x, ...) {
   vl
 }
 
-.ai_adam_text <- function(ds, vars, vl = NULL, define = NULL) {
+.ai_adam_text <- function(ds, vars, vl = NULL, define = NULL, dg = NULL) {
   head <- c(
     "# ADaM datasets: variables only",
     "",
@@ -407,7 +434,7 @@ print.tfl_ai_adam <- function(x, ...) {
               ds$variables[i]),
       lines, "")
   }), use.names = FALSE)
-  paste(c(head, body, vl_text), collapse = "\n")
+  paste(c(head, body, vl_text, .ai_digits_text(dg, define)), collapse = "\n")
 }
 
 # ---- the study folder ---------------------------------------------------------
@@ -488,6 +515,7 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
                                 program_dir = "programs/tfl", file = "{output_id}.rtf"),
                 keys = list(id = tflspec::.subject_key()))
   data <- list(
+    spec_version = tflspec::.spec_version,
     datasets = lapply(seq_along(nm), function(i) list(dataset = nm[i], level = "ADaM",
                                                       path = rel[i])),
     # (the flags' sets, and every subject of ADSL as a set of its own: a
@@ -498,8 +526,8 @@ tfl_ai_study_init <- function(dir, adam = "adam", study_id = "STUDY-01", title =
       list(list(id = "ALL", dataset = tflspec::.subject_data(), label = "All subjects (every subject of ADSL)"))))
   tflspec::.ai_write_text(.ai_yaml_text(study), paths[1L])
   tflspec::.ai_write_text(.ai_yaml_text(data), paths[2L])
-  tflspec::.ai_write_text(.ai_defaults_yml(), paths[3L])
-  tflspec::.ai_write_text(c(tflspec::.rounding_lines(.new_study_rounding(new_planner())$study[["rounding"]]), .ai_standard_token_lines(dir)), paths[4L])
+  tflspec::.ai_write_text(c(paste0("spec_version: ", tflspec::.spec_version), .ai_defaults_yml()), paths[3L])
+  tflspec::.ai_write_text(c(paste0("spec_version: ", tflspec::.spec_version), tflspec::.rounding_lines(.new_rounding()), .ai_standard_token_lines(dir)), paths[4L])
   invisible(normalizePath(paths, winslash = "/"))
 }
 

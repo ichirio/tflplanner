@@ -195,7 +195,7 @@ ai:
 
 | Reads | Never |
 |---|---|
-| the request it is given and the files it names: `ai/instructions-*.md`, `ai/templates.md`, `ai/adam_summary.md`, `spec/data.yml`, `spec/defaults.yml`, `ai/decisions.md`, `ai/reference/` (the company's conventions and hints, when there are any) | the **XPT files**, or any data with records: subject ids, dates, results; other folders, other files |
+| the request it is given and the files it names: `ai/instructions-*.md`, `ai/templates.md`, `ai/adam_summary.md`, `spec/data.yml`, `spec/defaults.yml`, `ai/decisions.md`, `ai/reference/` (the company's conventions and hints, when there are any) | the **XPT files**, or any data with records: subject ids, dates, results; `ai/.backup/` (old copies, for you only); other folders, other files |
 
 Use the AI your company approves for the study's data: the agent is sent
 the ADaM's summary, not the data. `AGENTS.md` says what it may open; with
@@ -203,7 +203,7 @@ the ADaM's summary, not the data. `AGENTS.md` says what it may open; with
 read the workbook (the place a request names, when a shell's text looks
 cut) and the ADaM (a variable's values, never a data file in the editor),
 with whatever tool the PC has; `docs = ` gives it documents (a SAP, a data
-guide), copied into `ai/docs/`. It installs nothing. It runs one command,
+guide), kept in `docs/`, their text in `ai/docs/`. It installs nothing. It runs one command,
 `Rscript ../run.R <request>` (from `ai/`, its workspace), to build what it drafted and check it (section 7).
 
 Each request is a few thousand characters: the agent's steps, the

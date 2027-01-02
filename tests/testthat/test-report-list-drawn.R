@@ -14,7 +14,7 @@ test_that("the list's table: drawn with a new, a renamed and a removed report wh
   },
   # (the Runs page's table asks for them too: it waits here, as while the
   # programs' states are worked out)
-  .runs_state_bg_running = function(...) TRUE)
+  .runs_state_bg_running = function(...) TRUE, .runs_state_saved = function(...) FALSE)
   shiny::testServer(server_for(s$meta$study_id), {
     rv <- session$userData$rv
     show <- function() {
@@ -28,8 +28,8 @@ test_that("the list's table: drawn with a new, a renamed and a removed report wh
     expect_gt(n, 0L)
     expect_true("T-14-1-1" %in% drawn[[n]])
     # added by the dialog: the builder opens, the table left as it is
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "NEW-1",
-                      modal_desc = "", modal_tpl_table = "tflspec_v1/t_summary")
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-NEW-1",
+                      modal_desc = "Own title", modal_tpl_table = "tflspec_v1/t_summary")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     show()
     expect_true("T-NEW-1" %in% rv$p$outputs$output_id)
@@ -70,4 +70,20 @@ test_that("while the app runs R compiles nothing at its first use; the setting g
   expect_identical(compiler::enableJIT(-1), 0L)
   stop_fn()
   expect_identical(compiler::enableJIT(-1), was)
+})
+
+test_that("how each report is made: its template, of any level, and the processing it adds", {
+  o <- function(name, ...) tflspec::tfl_output("T-1", "table", template = list(name = name), ...)
+  plus <- "<span class=\"text-nowrap\"> + processing</span>"
+  item <- list(tflspec::tfl_item("text_plan"))
+  expect_identical(.report_how(o("tflspec_v1/t_summary")), "Template: tflspec_v1/t_summary")
+  expect_identical(.report_how(o("tflspec_v1/t_summary", content = item)), paste0("Template: tflspec_v1/t_summary", plus))
+  expect_identical(.report_how(o(c("tflspec_v1/page_standard", "tflspec_v1/style_table"), content = item)),
+                   paste0("Template: tflspec_v1/page_standard", plus))
+  # (none, or a report not in the SPEC yet: said, no empty name)
+  none <- "<span title=\"Its file names no template; every report has one.\">Template missing</span>"
+  expect_identical(.report_how(NULL), none)
+  bare <- o("tflspec_v1/t_summary", content = item)
+  bare$template <- NULL
+  expect_identical(.report_how(bare), paste0(none, plus))
 })

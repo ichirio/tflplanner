@@ -224,8 +224,8 @@
   invisible(output_id)
 }
 
-# A part's own sheets, made from its items as a report's are (the bridge,
-# over a report of nothing but the part's content): the table sheets' rows,
+# A part's own sheets, made from its items as a report's are (over a
+# report of nothing but the part's content): the table sheets' rows,
 # `output_id` the part's id.  A part has no rows in the planner's sheets,
 # so these are what its cards read.  NULL: no such part.  Made again only
 # when its items change.
@@ -240,9 +240,8 @@
   ser <- tryCatch(.planner_series(x)$series, error = function(e) NULL)
   o <- tflspec::tfl_output("PART", "table", content = it$own,
                            template = if (!is.null(ser)) list(name = paste0(ser, c("/page_standard", "/style_table"))))
-  back <- tryCatch(
-    .sheets_from_spec(.spec_study_lean(x$spec$study), list(PART = o)),
-    error = function(e) NULL)
+  back <- .rv_tried(tflspec::tfl_sheets_from_spec(.spec_study_lean(x$spec$study), .sheets_expand(x$spec$study, list(PART = o)),
+                                                  groups = c("content", "codelists")))$rows
   out <- list()
   for (s in intersect(table_sheets(), names(back$table))) {
     d <- .normalize_sheet(back$table[[s]], s)
@@ -253,20 +252,19 @@
 }
 
 # ... one sheet's rows of it, as sheet_rows() gives a report's (no row: the
-# planner's sheet with none)
+# sheet's columns with none)
 .part_sheet_rows <- function(x, sheet, part_id) {
-  d <- x$sheets[[sheet]]
   v <- .part_sheets(x, part_id)[[sheet]]
-  if (is.null(v) || !nrow(v)) return(d[0L, , drop = FALSE])
+  if (is.null(v) || !nrow(v)) return(sheet_rows(x, sheet, NA)[0L, , drop = FALSE])
   v$output_id <- rep(part_id, nrow(v))
-  v[names(d)]
+  v
 }
 
 # ---- the preview, in part scope ------------------------------------------------
 # The preview is the whole table, its pages one under the other; a part's
 # rows are under the parent's, usually on a later page.  The table before
 # it is cut into pages has each row's part (the `.part` column); the pages
-# do not.  So the first row of each part is kept (.part_first_rows()), and
+# do not.  So the first row of each part is found (.part_first_rows()), and
 # the page it is on found in the pages (.part_start_page()).
 
 # The first row of each part but the first plan's (part1): its cells as
@@ -284,11 +282,23 @@
   stats::setNames(out, nm)
 }
 
+# ... of a plan, worked out at the first call
+.part_first_later <- function(plan) {
+  made <- NULL
+  function() {
+    if (is.null(made)) made <<- list(.part_first_rows(
+      # safe: a table that cannot be made whole has no part to find: the page is not known
+      tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL)))
+    made[[1L]]
+  }
+}
+
 # The page a part's rows start on: the first page that has the part's first
-# row, `pages` the preview's (attr "part_first": .part_first_rows()).  NA:
+# row, `pages` the preview's (attr "part_first": .part_first_later()).  NA:
 # not known.
 .part_start_page <- function(pages, part) {
-  first <- attr(pages, "part_first")[[part]]
+  first <- attr(pages, "part_first")
+  first <- if (is.function(first)) first()[[part]]
   if (is.null(first)) return(NA_integer_)
   for (i in seq_along(pages)) {
     d <- pages[[i]]$data

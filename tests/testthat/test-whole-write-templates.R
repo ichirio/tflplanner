@@ -21,10 +21,23 @@ whole_study <- function(env = parent.frame()) {
     if (grepl("^(l_|sample_dm_rows)", t)) "listing" else "table"
   # (the arguments a template declares that have no default: the sample's)
   given <- c(by = "TRT01A", population = "SAF", param = "TTSKIN", from = "ADSL")
+  # (the required arguments of the others: helper-template-values.R's, so that a new template with a
+  # required argument is served there once for every test that walks the templates)
+  dat <- list()
+  for (x in c("adsl", "adae", "adlb", "advs", "adtte")) {
+    e <- new.env()
+    utils::data(list = x, package = "tflspec", envir = e)
+    dat[[x]] <- e[[x]]
+  }
+  cases <- template_value_cases(s$path, dat)
+  cases <- stats::setNames(cases, vapply(cases, `[[`, "", "short"))
   for (i in seq_along(tn)) {
     lines <- readLines(file.path(tdir, paste0(tn[i], ".yml")), encoding = "UTF-8")
     spec <- c(list(name = paste0("tflspec_v1/", tn[i])),
               as.list(given[vapply(names(given), function(a) any(grepl(paste0("^  ", a, ":\\s*$"), lines)), NA)]))
+    # (the report's own `from` stays: this study's data are not the sample's)
+    more <- cases[[tn[i]]]$args[setdiff(names(cases[[tn[i]]]$args), c("from", names(spec)))]
+    spec <- c(spec, more)
     # (a template that extends one with `by`: it needs one too)
     if (is.null(spec$by) && tn[i] == "sample_shift_fn") spec$by <- given[["by"]]
     o <- .new_template_output(sprintf("Z-%02d", i), kind_of(tn[i]), spec, p$spec$study,
@@ -50,7 +63,8 @@ test_that("write_spec() puts back every template report of the study as its file
   expect_gte(sum(grepl("/Z-", names(before))), length(w$templates))
   # the files changed outside: a template report's and a report written as items
   out <- c(file.path(root, "spec", "outputs", "Z-01.yml"), file.path(root, "spec", "outputs", "T-14-1-1.yml"))
-  for (f in out) writeLines(c(readLines(f, encoding = "UTF-8"), "# changed outside"), f)
+  # (each with the line end it has: a file keeps its own, and the package's files have CRLF from a checkout on Windows)
+  for (f in out) .write_lf(c(readLines(f, encoding = "UTF-8"), "# changed outside"), f, eol = .spec_line_end(f))
   suppressMessages(write_spec(w$s, home = w$home))
   after <- spec_text_md5(root)
   # every file is what it was: the template, its arguments, the report's own label
@@ -71,10 +85,9 @@ test_that("a template report the view changed is written from the view; the othe
   root <- w$s$path
   before <- spec_text_md5(root)
   st <- .read_state(w$s$meta$study_id, w$home)
-  expect_true(all(sprintf("Z-%02d", seq_along(w$templates)) %in% names(st$spec_text)))
   # the study as the state has it, one report's rows changed in the view
-  s <- .study_from_state(st)
-  s$planner$outputs$description[s$planner$outputs$output_id == "Z-02"] <- "Changed in the app"
+  s <- .study_of_state(st)
+  s$planner <- .set_report_label(s$planner, "Z-02", "Changed in the app")
   s <- suppressMessages(save_study(s, home = w$home, spec = "overwrite"))
   after <- spec_text_md5(root)
   changed <- names(after)[after != before[names(after)]]
@@ -102,17 +115,3 @@ test_that("an import of definition files leaves every template report as its fil
                    "spec/outputs/T-14-1-1.yml")
 })
 
-test_that("a sheet's column order, or a column another report brings, changes no report", {
-  d <- function(...) list(ard = list(conditions = data.frame(..., stringsAsFactors = FALSE)))
-  a <- d(output_id = c("A", "B"), subgroup = c("SEX", "AGE"), where = c("x", "y"))
-  # the same rows, the columns in another order
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), where = c("x", "y"), subgroup = c("SEX", "AGE"))),
-                   character())
-  # B alone has the new column: A is as it was
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), subgroup = c("SEX", "AGE"),
-                                          where = c("x", "y"), order = c(NA, "1"))), "B")
-  # another value, a row more
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B"), subgroup = c("SEX", "RACE"), where = c("x", "y"))), "B")
-  expect_identical(.rows_changed_ids(a, d(output_id = c("A", "B", "A"), subgroup = c("SEX", "AGE", "SEX"),
-                                          where = c("x", "y", "z"))), "A")
-})

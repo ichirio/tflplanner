@@ -38,7 +38,7 @@
   at <- grep("^#  Generated  :", code)[1L]
   chk <- .body_hash(code)
   code <- append(code, paste("#  Checksum   :", chk), at)
-  .save_write(f, writeLines(enc2utf8(code), f, useBytes = TRUE))
+  .save_write(f, .write_lf(code, f))
   invisible(chk)
 }
 
@@ -52,10 +52,22 @@
 # The md5 follows the study's definition only: not R's version (the
 # serialization's header, which names it, is left out), not the packages'.
 # (Beside the programs, not in their banners: a program's file changes only
-# when its code does -- a run's md5 of it stays the run's.)
-.program_def_md5 <- function(p, id) {
-  b <- serialize(list(.program_key(p, id), .code_context$opts), NULL, xdr = FALSE, version = 3)
+# when its code does -- a run's md5 of it stays the run's.
+# "2:" says which key it is of: a record without it is one of before)
+.program_def_md5 <- function(p, id) paste0("2:", .program_md5_of(.program_key(p, id)))
+.program_md5_of <- function(key) {
+  b <- serialize(list(key, .code_context$opts), NULL, xdr = FALSE, version = 3)
   .md5_raw(b[-seq_len(.ser_head())])
+}
+# (the definition as the records had it while the planner held its rows, and
+# before the study's folder left the key: such a record counts as today's, and is
+# then written as today's, .program_def_current().  It can go, with `def_old` and
+# .program_key_rows(), from the release after the next one: every study in use has
+# been looked at by then)
+.program_def_md5_old <- function(p, id) {
+  # safe: a report whose rows cannot be made has no such record
+  tryCatch(vapply(c(FALSE, TRUE), function(d) .program_md5_of(.program_key_rows(p, id, d)), ""),
+           error = function(e) NULL)
 }
 .ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
 .def_file_name <- ".definitions.csv"
@@ -88,18 +100,25 @@
   y <- y[order(y$program), , drop = FALSE]
   rownames(y) <- NULL
   if (identical(y, x)) return(invisible(FALSE))
-  .save_write(.def_file(dir), utils::write.csv(y, .def_file(dir), row.names = FALSE))
+  .save_write(.def_file(dir), .write_csv_lf(y, .def_file(dir)))
   invisible(TRUE)
 }
 .program_checksum <- function(lines) {
   chk <- sub("^#  Checksum   : *", "", grep("^#  Checksum   :", lines, value = TRUE))
   if (length(chk)) chk[1L] else NA_character_
 }
-# (whether a program's record is for this checksum and definition)
-.program_def_current <- function(f, chk, def) {
+# (whether a program's record is for this checksum and definition; `def_old`,
+# the definitions of before -- .program_def_md5_old() -- are worked out only
+# for a record of before, which is then written as today's)
+.program_def_current <- function(f, chk, def, def_old = NULL) {
   x <- .program_defs(dirname(f))
   k <- match(basename(f), x$program)
-  !is.na(k) && !is.na(chk) && identical(x$checksum[k], chk) && identical(x$definition[k], def)
+  if (is.na(k) || is.na(chk) || !identical(x$checksum[k], chk)) return(FALSE)
+  if (identical(x$definition[k], def)) return(TRUE)
+  old <- !startsWith(x$definition[k], "2:") && x$definition[k] %in% def_old
+  # safe: a look at a study that cannot be written to does not stop: its record stays the one of before
+  if (old) tryCatch(.program_defs_put(dirname(f), stats::setNames(list(c(chk, def)), basename(f))), error = function(e) NULL)
+  old
 }
 # (whether a report's program is recorded as written from the definition
 # the planner has now)
@@ -108,13 +127,15 @@
   f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
   if (!file.exists(f)) return(FALSE)
   .program_def_current(f, .program_checksum(readLines(f, warn = FALSE, encoding = "UTF-8")),
-                       .program_def_md5(p, id))
+                       .program_def_md5(p, id), .program_def_md5_old(p, id))
 }
 
 # missing   no file yet
 # current   untouched, and what tflplanner would write now
 # todo      untouched, still the TODO data part
 # generated untouched, but the definition has moved on: saving rewrites it
+# unwritten not the definition's, and no program can be written from that
+#           (attribute `why`: the error): the file is of an earlier one
 # edited    changed by hand: saving writes it again (the edited one kept
 #           in programs/.edited/)
 # A report's program as the definition writes it, kept while the
@@ -147,21 +168,36 @@
   invisible()
 }
 
-# What a report's program is written from: the planner with the other
-# reports' own rows of the sheets, listings, figures and spec left out
-# (the study's rows and the patterns' kept whole; the report list and the
-# ARD sheets by report too), and whether its spec is in step with the
-# sheets for it
+# What a report's program is written from: its object and those of the reports
+# it reads (a figure printing a table's numbers takes its code lists,
+# .fig_codelists()), the study's own, the study's copy of its series
 .program_key <- function(p, id) {
+  ids <- .program_reads(p, id)
+  q <- .program_key_beside(p)
+  list(q, outputs = p$spec$outputs[ids], study = .program_key_spec_study(p$spec$study, ids),
+       series_copy = .program_key_series(p), ard_ok = .program_key_ard_ok(p))
+}
+# (what waits beside the spec, the study's own settings)
+.program_key_beside <- function(p) {
+  q <- unclass(p)
+  attributes(q) <- list(names = names(q))
+  structure(c(list(study = .program_key_study(p$study), setup = p$setup), q[names(q) != "spec"]), class = "tflplanner")
+}
+# (whether the ARD definition holds: a table's program is written without it
+# when it does not, whichever report's rows stop it)
+.program_key_ard_ok <- function(p) {
+  .rv_once(.rv_made(p$spec), "ard_ok", !is.null(tryCatch(.ard_spec_last(p$ard), error = function(e) NULL)))
+}
+
+# The key as it was while the planner held its rows (.program_def_md5_old()): the
+# study's rows and the report's own of every sheet with it
+.program_key_rows <- function(p, id, with_dir = FALSE) {
   # (the planner cut by report once for all its reports)
   if (!identical(.program_cache$cut_of, p)) {
     cut <- function(d) {
       if (!is.data.frame(d) || !"output_id" %in% names(d)) return(list(all = d))
       o <- d$output_id
       shared <- is.na(o) | startsWith(o, "@")
-      # (the rows' numbers left out: a report added, or a row added to one
-      # report, moved the others' rows down and made their keys new -- the
-      # Runs tab then made every report's program again, #1203)
       renum <- function(x) {
         attr(x, "row.names") <- .set_row_names(nrow(x))
         x
@@ -169,34 +205,21 @@
       list(shared = renum(d[shared, , drop = FALSE]),
            own = lapply(split(d[!shared, , drop = FALSE], o[!shared]), renum))
     }
-    # (the report list and the ARD sheets cut by report too: one report's
-    # row edited made every report's key new, and a save wrote all their
-    # programs again -- 22 s of a 54 s save, #1203 G3)
-    q <- p
-    q$sheets <- q$lf <- q$fig_designs <- q$spec <- q$outputs <- q$ard <- NULL
-    q$study <- .program_key_study(p$study)
-    sheets <- p$sheets
+    sheets <- as.list(p$sheets)
     sheets$tokens <- .program_key_token_rows(sheets$tokens)
     .program_cache$cut <- list(sheets = lapply(sheets, cut), lf = lapply(p$lf, cut),
-                               ard = lapply(p$ard, cut), outputs = cut(p$outputs), rest = q,
-                               in_step = .program_in_step(p),
-                               # (whether the ARD definition holds: a table's
-                               # program is written without it when it does
-                               # not, whichever report's rows stop it)
-                               ard_ok = !is.null(tryCatch(.ard_spec_last(p$ard), error = function(e) NULL)))
+                               ard = lapply(p$ard, cut), outputs = cut(p$outputs))
     .program_cache$cut_of <- p
   }
   ct <- .program_cache$cut
-  # (the report's own rows and those of the reports it reads: a figure
-  # printing a table's numbers takes its code lists, .fig_codelists())
   ids <- .program_reads(p, id)
   mine <- function(parts) lapply(parts, function(x) list(x$all, x$shared, x$own[ids]))
-  list(ct$rest, sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
+  list(.program_key_beside(p), sheets = mine(ct$sheets), lf = mine(ct$lf), ard = mine(ct$ard),
        outputs = mine(list(ct$outputs))[[1L]],
        fig = p$fig_designs[intersect(id, names(p$fig_designs))],
-       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id),
-       series_copy = .program_key_series(p), ard_ok = ct$ard_ok,
-       in_step = isTRUE(ct$in_step) || (is.character(ct$in_step) && !any(ids %in% ct$in_step)))
+       spec_output = p$spec$outputs[[id]], spec_study = .program_key_spec_study(p$spec$study, id, with_dir),
+       series_copy = .program_key_series(p), ard_ok = .program_key_ard_ok(p),
+       in_step = TRUE)
 }
 
 # The reports a report's program is made from: itself, and the table a
@@ -204,32 +227,6 @@
 .program_reads <- function(p, id) {
   src <- tryCatch(.fig_ard_source(p, id), error = function(e) NULL)
   unique(c(id, if (identical(src$kind, "table")) src$id))
-}
-
-# Is the spec in step with the sheets, report by report (#1203 G3): TRUE
-# (all), FALSE (none: the study's rows differ, or no base), or the ids of
-# the reports whose own rows alone differ -- the others in step, their
-# programs the spec's (.code_spec() bridges those reports alone).  One
-# edit made every report's key new, and a save made all their programs
-# again.
-.program_in_step <- function(p) {
-  if (is.null(p$spec) || is.null(p$spec$base)) return(FALSE)
-  body <- .planner_body(p)
-  if (.same_planner(p$spec$base, p)) return(TRUE)
-  # (ahead by the study's tokens alone: no report bridged, .planner_core();
-  # the key has their names from the sheet)
-  bare <- function(b) {
-    b$sheets$tokens <- .own_token_rows(b$sheets$tokens)
-    b
-  }
-  if (identical(bare(body), bare(p$spec$base))) return(TRUE)
-  ids <- tryCatch(.body_changed_reports(body, p$spec$base), error = function(e) NULL)
-  # (only when .spec_sync() can bridge them alone: each in the spec, no
-  # file of theirs holding another report -- else the study is bridged
-  # whole and no report is in step)
-  w <- p$spec$where
-  if (!length(ids) || !all(ids %in% names(w)) || !all(names(w)[w %in% w[ids]] %in% ids)) return(FALSE)
-  ids
 }
 
 # The study's copy of its series (spec/series/<series>/): each file's md5.
@@ -307,7 +304,11 @@
 # (and of the TOC, the report's own entry: another report's description
 # edited made every report's key new, and a save made all their programs
 # again -- #1203 G3)
-.program_key_spec_study <- function(st, id = NULL) {
+.program_key_spec_study <- function(st, id = NULL, with_dir = FALSE) {
+  # (the study's folder is no part of what a program is written from -- a
+  # program holds no path of it: a study moved, copied or taken in elsewhere
+  # keeps its definitions, and no program is made again to compare)
+  if (is.list(st) && !with_dir) st$dir <- NULL
   if (is.list(st) && is.list(st$study)) {
     st$study <- st$study[setdiff(names(st$study), .program_key_unread())]
     if (length(st$study$tokens)) st$study$tokens <- .program_key_tokens(st$study$tokens)
@@ -318,7 +319,7 @@
   # (a report with no entry of its own -- a part taking its number's
   # entry -- keeps the whole TOC)
   if (!is.null(id) && is.list(st) && is.list(st$toc) && is.list(st$toc$outputs)) {
-    own <- Filter(function(e) identical(e$id, id), st$toc$outputs)
+    own <- Filter(function(e) e$id %in% id, st$toc$outputs)
     if (length(own)) st$toc$outputs <- own
   }
   st
@@ -362,10 +363,20 @@
   # program without a record -- compared with the program made again, as
   # before: the definition's md5 takes in more than the program reads, so
   # a new one does not by itself mean a new program)
-  state <- if (.program_def_current(f, chk, def)) .program_state_file(have, chk) else
-    .program_state_read(f, .program_hash_last(p, id))
+  state <- if (.program_def_current(f, chk, def, .program_def_md5_old(p, id))) .program_state_file(have, chk) else
+    tryCatch(.program_state_read(f, .program_hash_last(p, id)), error = function(e) structure("unwritten", why = e))
+  # (not kept: what stopped it may be mended with the definition the same)
+  if (state == "unwritten") return(state)
   .state_cache[[f]] <- list(md5 = md5, def = def, state = state)
   state
+}
+# A report's program as its file in the open study has it, when that is what
+# its definition gives; NULL: no such file, or another program
+.program_code_saved <- function(p, id) {
+  root <- .code_context$root
+  if (is.null(root)) return(NULL)
+  f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
+  if (.program_state(p, id, f) %in% c("current", "todo")) readLines(f, warn = FALSE, encoding = "UTF-8")
 }
 # (the state from the file: edited when its body is not its checksum's)
 .program_state_file <- function(have, chk) {

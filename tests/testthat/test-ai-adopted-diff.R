@@ -100,7 +100,7 @@ aw_study <- function(env = parent.frame()) {
   d
 }
 aw_table <- function(d, id, widths = FALSE) {
-  o <- spec_output("table", id)
+  o <- spec_output("table", id, label = id)
   o$data <- list(list(id = "adsl_sub", from = "ADSL", population = "SAF"))
   o$ard <- list(analyses = list(list(id = "AGE", method = "continuous", dataset = "ADSL",
                                      population = "SAF", by = list("TRT01A"),

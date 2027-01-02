@@ -30,16 +30,12 @@ the ARS writes as an analysis without the grouping.  No \code{"Total"} value
 of the arm is made up in the data.
 }
 \examples{
-# a home in the temporary folder: used in this R session only, nothing
-# is written to your settings
-old <- options(tflplanner.home = NULL)
-setup_tflplanner(home = tempfile("tflplanner-home"))
-\donttest{
-# (a few seconds: it writes the study's spec files)
-s <- create_sample_study(run = FALSE)
-x <- set_total_column(s$planner, "14.1.2", "All subjects")  # switch it on
-x$sheets$tables[x$sheets$tables$output_id == "14.1.2", c("output_id", "total", "total_position")]
-x <- set_total_column(x, "14.1.2", NULL)  # and off again
-}
-options(old)
+x <- add_output(new_planner(series = "tflspec_v1"), "T-1")
+x <- set_ard_rows(x, "analyses", "T-1", data.frame(
+  analysis_id = "AGE", method = "continuous", dataset = "ADSL",
+  population_id = "SAF", by = "TRT01A", variables = "AGE"))
+x <- add_card(x, "T-1", "table_plan", list(cols = "TRT01A"))
+x <- set_total_column(x, "T-1", "All subjects")  # switch it on
+ard_rows(x, "analyses", "T-1")[, c("analysis_id", "overall")]
+x <- set_total_column(x, "T-1", NULL)  # and off again
 }

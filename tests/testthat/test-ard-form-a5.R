@@ -14,11 +14,11 @@ test_that("the data choices say how many subjects (and records) each reads", {
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
   saveRDS(cards::ADAE, file.path(s$path, "data/adam/adae.rds"))
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
     dataset = c("ADSL", "ADAE"), level = "adam",
-    path = c("data/adam/adsl.rds", "data/adam/adae.rds")), "datasets")
-  s$planner$ard$populations <- .normalize_ard_sheet(data.frame(
-    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""), "populations")
+    path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
+  s$planner <- set_ard_rows(s$planner, "populations", "", data.frame(
+    population_id = "SAF", dataset = "ADSL", where = "SAFFL == \"Y\""))
   n <- .an_data_counts(s)
   saf <- sum(cards::ADSL$SAFFL == "Y")
   expect_identical(n[["|SAF"]], sprintf("%d subjects", saf))
@@ -45,8 +45,8 @@ test_that("a regression's form: its fitting function chosen, its formula written
   s <- new_study("RG")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"), "datasets")
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"))
   s$planner <- add_output(s$planner, "T1", type = "table")
   s$planner <- set_ard_rows(s$planner, "analyses", "T1", data.frame(
     analysis_id = "M1", method = "cardx::ard_regression", dataset = "ADSL",
@@ -59,4 +59,39 @@ test_that("a regression's form: its fitting function chosen, its formula written
     expect_match(h, "Write the formula", fixed = TRUE)
     expect_match(h, "survival::coxph", fixed = TRUE)
   })
+})
+
+test_that("the forms of the analysis step count the data once for them all, with 8 reports or 37, and show it", {
+  skip_on_cran()
+  # (the finished sample study: the tests' own has 19 reports)
+  local_home()
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
+  ids <- s$planner$outputs$output_id
+  expect_length(ids, 37L)
+  s8 <- s
+  s8$planner <- Reduce(remove_output, ids[-(1:8)], s$planner)
+  made <- .an_data_counts
+  n <- made(s)
+  # (each analysis set's subjects, each dataset's: the denominator's list has them all)
+  n <- n[grepl("^[|]|[|]$", names(n))]
+  expect_gt(length(n), 2L)
+  counted <- 0L
+  local_mocked_bindings(.an_data_counts = function(...) {
+    counted <<- counted + 1L
+    made(...)
+  })
+  for (x in list(s8, s)) {
+    counted <- 0L
+    suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, x), {
+      session$setInputs(nav = "make", step = "data", target = "14.1.1")
+      session$setInputs(step = "ard")
+      form <- function() paste(c(output$ard_stat_ui$html, output$ard_an_vars$html), collapse = "")
+      session$setInputs(ard_ol_pick = "BIGN")
+      expect_identical(counted, 1L)
+      for (k in n) expect_match(form(), k, fixed = TRUE)
+      session$setInputs(ard_ol_pick = "SETS")
+      expect_identical(counted, 1L)
+      expect_match(form(), n[["|SAF"]], fixed = TRUE)
+    }))
+  }
 })

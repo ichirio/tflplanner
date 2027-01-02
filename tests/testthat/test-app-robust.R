@@ -9,10 +9,9 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 
 ard_study <- function() {
   p <- add_output(new_planner(), "T1", description = "a table")
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
     output_id = "T1", analysis_id = "A1", method = "continuous",
-    dataset = "ADSL", variables = "AGE", stringsAsFactors = FALSE),
-    "analyses")
+    dataset = "ADSL", variables = "AGE"))
   new_study("S1", planner = p)
 }
 
@@ -350,20 +349,8 @@ test_that("a table with no ARD says so, and offers the one Preview", {
   shiny::testServer(server_for("P1"), {
     session$setInputs(target = "T1", nav = "make", step = "content", table_nav = "builder")
     expect_match(output$assist$html, "Not made")
-    expect_match(output$assist$html, 'id="fetch2"')
     expect_match(output$builder_note$html, "no ARD yet")
     expect_false(grepl('id="fetch3"', output$builder_note$html, fixed = TRUE))
-  })
-})
-
-test_that("analyses of an output that is not a report are pointed out", {
-  local_home()
-  p <- new_planner()
-  p <- set_ard_rows(p, "analyses", "T-X", data.frame(
-    analysis_id = "AGE", method = "continuous", variables = "AGE"))
-  new_study("O1", planner = p)
-  shiny::testServer(server_for("O1"), {
-    expect_match(output$ard_check$html, "T-X: analyses of no report yet")
   })
 })
 
@@ -391,11 +378,13 @@ test_that("a step's right is SPEC | Code | Result, the form on its left", {
     # (a template report's too: each step's part in each tab -- #1290)
     expect_identical(vals(id), c("spec", "code", "result"), info = id)
   }
-  # the table: the sheets in SPEC, the preview in Result, the builder beside
+  # the table: what the ARD says in SPEC, the preview in Result, the builder beside
   panes <- ui$find("#table_right")$parent()$find(".tab-pane")$selectedTags()
   pane <- function(v) as.character(Filter(function(x) identical(x$attribs[["data-value"]], v),
                                           panes)[[1L]])
-  expect_true(grepl("hot_tables", pane("spec"), fixed = TRUE))
+  expect_true(grepl('id="assist"', pane("spec"), fixed = TRUE))
+  # (a table's definition is the builder's cards alone: no sheet's grid)
+  expect_false(grepl("rhandsontable|table_sheet", pane("spec")))
   expect_true(grepl("builder_preview", pane("result"), fixed = TRUE))
   expect_true(grepl("program_table", pane("code"), fixed = TRUE))
   expect_false(grepl("builder_form", pane("spec"), fixed = TRUE))
@@ -450,7 +439,7 @@ test_that("the top tabs are the flow, and a report is made in its steps", {
     v <- vapply(links, function(x) x$attribs[["data-value"]] %||% "", "")
     unname(v[nzchar(v)])
   }
-  expect_identical(vals("nav"), c("study", "data", "ai", "outputs", "make", "review", "results"))
+  expect_identical(vals("nav"), c("study", "study_data", "ai", "outputs", "make", "review", "results"))
   expect_identical(vals("step"), c("data", "ard", "content", "page"))
   # (the Content step has no tabs of its own)
   expect_identical(vals("content_nav"), character())
@@ -466,26 +455,24 @@ test_that("the top tabs are the flow, and a report is made in its steps", {
 })
 
 test_that("the page sample puts a report's lines over the study defaults", {
-  p <- new_planner()
-  p <- set_sheet_rows(p, "header", NA, data.frame(
-    line = c("1", "2"), left = c("Company", "Protocol: {STUDY_ID}"),
-    right = c("DRAFT", "Page {PAGE} of {TOTAL_PAGES}")))
-  p <- add_output(p, "T1")
-  p <- set_sheet_rows(p, "header", "T1", data.frame(line = "3", center = "Table 1"))
+  # (the study's defaults are its series' standard page)
+  p <- add_output(new_planner(), "T1")
+  p <- .pgs_set_line(p, "T1", "header", "3", center = "A line of T1")
   h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
-  expect_match(h, "Protocol: S-01")
+  expect_match(h, "PROTOCOL: S-01")
   expect_match(h, "Page 1 of N")
-  expect_match(h, "Table 1")
-  expect_true(regexpr("Company", h) < regexpr("Table 1", h))
+  expect_match(h, "A line of T1")
+  expect_true(regexpr("Sample Pharma", h) > 0L)
+  expect_true(regexpr("Sample Pharma", h) < regexpr("A line of T1", h))
   expect_match(h, "BODY")
 })
 
 test_that("the page sample leaves out a title line that is only {PAGE_HEADING}", {
   p <- new_planner()
   p <- add_output(p, "T1")
-  p <- set_sheet_rows(p, "titles", "T1", data.frame(
-    line = c("1", "2", "3"), center = c("Table 1", NA, "Pop"),
-    left = c(NA, "{PAGE_HEADING}", NA)))
+  p <- .pgs_set_line(p, "T1", "titles", "1", center = "Table 1")
+  p <- .pgs_set_line(p, "T1", "titles", "2", left = "{PAGE_HEADING}")
+  p <- .pgs_set_line(p, "T1", "titles", "3", center = "Pop")
   h <- as.character(.page_sample_html(p, "T1", "S-01", htmltools::div("BODY")))
   expect_false(grepl("PAGE_HEADING", h, fixed = TRUE))
   expect_equal(lengths(regmatches(h, gregexpr("rp-page-line title", h, fixed = TRUE))), 2L)
@@ -688,12 +675,13 @@ test_that("a copy of the sample is listed at once with its results; no run is st
   })
 })
 
-test_that("step 3: the page's sheets on the left, Result first, SPEC read only", {
+test_that("step 3: the page's form on the left, Result first, SPEC read only", {
   ui <- as.character(app_ui())
-  # the sheets are the input (left), not a tab of the right
-  i_sheet <- regexpr("page_sheet", ui, fixed = TRUE)
+  # the form is the input (left), with no sheet's grid under it
+  i_form <- regexpr('id="page_form"', ui, fixed = TRUE)
   i_tabs <- regexpr('id="page_right"', ui, fixed = TRUE)
-  expect_true(i_sheet > 0 && i_tabs > i_sheet)
+  expect_true(i_form > 0 && i_tabs > i_form)
+  expect_no_match(ui, "page_sheet", fixed = TRUE)
   # Result shown first; the page at its actual size with a fit toggle
   expect_match(ui, "page_fit", fixed = TRUE)
   expect_match(ui, "rp-page-wrap", fixed = TRUE)
@@ -742,7 +730,7 @@ test_that("an input left by an earlier session is not read as this form's (the T
     expect_identical(total(), "Total")
   })
 })
-test_that("each step's preview keeps its head in view: only the tab shown scrolls, and Update preview keeps the tab (#1234)", {
+test_that("each step's preview keeps its head in view: only the tab shown scrolls, and a preview keeps the tab (#1234)", {
   css <- .preview_col_css
   panes <- ":is(.rp-b-right, .rp-tpl-right, .rp-page-right)"
   # (the boxes around the tab row clip -- not hidden: a hidden box can be
@@ -759,10 +747,11 @@ test_that("each step's preview keeps its head in view: only the tab shown scroll
   at <- regexpr(paste0(panes, " > .rp-tabs > .tabbable > .tab-content > .tab-pane.active {"), css, fixed = TRUE)
   expect_true(at > 0)
   expect_match(sub("}.*", "", substr(css, at, at + 300L)), "overflow-y: auto", fixed = TRUE)
-  # every step's Update preview above its tabs, not in a tab
+  # every step's Trial run above its tabs, not in a tab
   ui <- paste(as.character(app_ui()), collapse = "\n")
   pr <- regmatches(ui, regexpr('<div class="rp-page-right">[\\s\\S]*?class="rp-tabs', ui, perl = TRUE))
-  expect_match(pr, 'id="page_fetch"', fixed = TRUE)
+  # (one button, above the steps: none in the panes)
+  expect_false(grepl("<button", pr, fixed = TRUE))
   # a report's preview never moves its tabs: only the user's click or a step opened
   src <- paste(deparse(.srv_add_report), collapse = "\n")
   for (nav in c("table_right", "lf_right", "fig_right")) {
@@ -831,4 +820,105 @@ test_that("Create report at 992 px and wider (mode c): the cards scroll in their
     expect_false(grepl("window.scrollTo(", code, fixed = TRUE))
     expect_false(grepl("window.scrollY", code, fixed = TRUE))
   }
+})
+
+test_that("a grid's edit that is refused: the grid is drawn again from the study at once", {
+  local_home()
+  ard_study()
+  testthat::local_mocked_bindings(set_ard_rows = function(...) stop("not taken"))
+  suppressMessages(shiny::testServer(server_for("S1"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", step = "ard", target = "T1")
+    before <- rv$p
+    grid <- function() jsonlite::fromJSON(output$hot_ard_analyses, simplifyVector = FALSE)$x
+    w <- grid()
+    hdr <- unlist(w$colHeaders)
+    data <- w$data
+    data[[1L]][[match("label", hdr)]] <- "Changed by hand"
+    drawn <- session$userData$grids_drawn()
+    session$setInputs(hot_ard_analyses = list(
+      data = data,
+      changes = list(event = "afterChange", changes = list(list(0L, "label", NULL, "Changed by hand"))),
+      params = list(planner_key = w$planner_key, rClass = "data.frame", rColHeaders = as.list(hdr),
+                    rColClasses = w$rColClasses, rDataDim = list(length(data), length(hdr)))))
+    expect_identical(rv$p, before)
+    expect_identical(session$userData$grids_drawn(), drawn + 1L)
+    expect_identical(grid()$data, w$data)
+  }))
+})
+
+test_that("the tabs hidden while no study is open share their value with no tab set inside them", {
+  # (Shiny hides every pane of that value, of the tab sets inside too, and
+  # takes its `active` off: a step shown again was empty, 8-7-7)
+  html <- as.character(app_ui())
+  for (v in .study_tabs) {
+    n <- lengths(regmatches(html, gregexpr(sprintf('<div class="tab-pane[^>]*data-value="%s"', v), html)))
+    expect_identical(n, 1L, info = v)
+  }
+})
+
+test_that("a study opened has its first report open at once, before the page's chooser has it", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  s <- suppressMessages(save_study(s))
+  first <- output_ids(s$planner)[1L]
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, NULL), {
+    now <- session$userData$current
+    # (the page as it starts, its chooser not filled yet: no choice)
+    session$setInputs(target = .no_rows, nav = "study", step = "data")
+    expect_identical(now(), first)
+    # (the study standard chosen: no report)
+    session$setInputs(target = .default_rows)
+    expect_null(now())
+    expect_identical(output$report_kind, "")
+    session$setInputs(studies_rows_selected = 1L)
+    session$setInputs(open_study = 1L)
+    expect_identical(now(), first)
+    expect_identical(output$report_kind, "table")
+    session$setInputs(nav = "make")
+    session$elapse(5000)
+    expect_identical(now(), first)
+    expect_match(output$report_head$html, first, fixed = TRUE)
+    # a chooser still empty is no choice
+    session$setInputs(target = "")
+    expect_identical(now(), first)
+    # what the page says after that is one: the report, then the study standard
+    session$setInputs(target = first)
+    expect_identical(now(), first)
+    session$setInputs(target = .default_rows)
+    expect_null(now())
+    # the open report gone from the study: the first one, at once
+    second <- output_ids(s$planner)[2L]
+    session$setInputs(target = second)
+    expect_identical(now(), second)
+    session$userData$rv$p <- remove_output(session$userData$rv$p, second)
+    session$flushReact()
+    expect_identical(now(), first)
+    # another one chosen with that not saved: asked, and the page step behind
+    # the question stays the open report's
+    session$setInputs(step = "page")
+    form <- output$page_form$html
+    expect_match(form, "pg-", fixed = TRUE)
+    session$setInputs(target = output_ids(s$planner)[3L])
+    expect_identical(now(), first)
+    expect_identical(output$page_form$html, form)
+  })))
+})
+
+test_that("a study without reports opens with none, and nothing chosen", {
+  local_home()
+  s <- suppressMessages(sample_study_copy())
+  for (id in output_ids(s$planner)) s$planner <- remove_output(s$planner, id)
+  suppressMessages(save_study(s))
+  suppressWarnings(suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, NULL), {
+    session$setInputs(target = .no_rows, nav = "study", step = "data")
+    session$setInputs(studies_rows_selected = 1L)
+    session$setInputs(open_study = 1L)
+    expect_identical(nrow(session$userData$rv$p$outputs), 0L)
+    session$setInputs(nav = "make")
+    expect_null(session$userData$current())
+    # (the page's "No reports yet")
+    expect_identical(output$report_kind, "")
+    expect_identical(output$no_reports, "yes")
+  })))
 })

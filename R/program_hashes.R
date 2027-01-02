@@ -30,23 +30,32 @@
     if (length(b) != 1L || is.na(b)) "" else as.character(b)
   }, "")
 }
+# The same packages as a study's kept state names them (R/home.R,
+# .state_of()): version and build time, as this session loaded them.  The
+# version alone may be the same for two builds; one without a build time
+# (load_all()) is its version.
+.made_by <- function() {
+  b <- .code_hash_rec$builds
+  as.list(stats::setNames(trimws(paste(.code_hash_rec$versions[names(b)], b)), names(b)))
+}
 # (tflspec's options for tflplanner's home: .tflspec_home_options())
 .onLoad <- function(libname, pkgname) {
   .code_hash_rec$builds <- .code_hash_builds()
+  .code_hash_rec$versions <- vapply(names(.code_hash_rec$builds), function(p)
+    tryCatch(as.character(utils::packageVersion(p)), error = function(e) ""), "")
   .tflspec_home_options()
+  # (shiny is a suggested package: the package loads without it, and the
+  # handler is there as soon as shiny is)
+  form_input <- function(...) shiny::registerInputHandler("rp.form", .form_values, force = TRUE)
+  if (isNamespaceLoaded("shiny")) form_input() else
+    setHook(packageEvent("shiny", "onLoad"), form_input)
   invisible()
 }
 
-# What a program is made from besides its own inputs: the makers' builds,
-# R and the locale, the packages installed, the study's code context and
-# layout, the company's inputs, the template series' files and tflspec's
-# and rtfreporter's options.  NULL: not recorded (no
-# study, or a package without a build time).  The date is not in it: it
-# is only in the banner's "Generated" line, which the checksum leaves out.
-.code_hash_env <- function() {
-  b <- .code_hash_rec$builds
-  root <- .code_context$root
-  if (is.null(root) || !length(b) || !all(nzchar(b))) return(NULL)
+# What makes the programs and the titles whatever the study: the makers'
+# builds, R and the locale, the packages installed, the template series' files
+# and tflspec's and rtfreporter's options
+.maker_env <- function() {
   dirs <- .program_series_dirs()
   dirs <- dirs[dir.exists(dirs)]
   series <- unlist(lapply(dirs, function(d) {
@@ -54,28 +63,51 @@
     stats::setNames(unname(tools::md5sum(f)), f)
   }))
   o <- options()
+  # (tflspec.ai_home, the folder of the company's references for the AI, is
+  # read by the AI's screens alone (R/ai_reference.R, R/ai_style.R), by no maker
+  # of a program.  It is set from the home known when the package is loaded, and
+  # follows another only at its setup or in the app: a session that names its
+  # home later had another text here, and made every ARD program again)
+  o$tflspec.ai_home <- NULL
   # (the makers ask which packages are installed and what they export: a
   # library folder's time changes when a package is installed, updated or
   # removed in it)
   libs <- .libPaths()
-  list(builds = b, r = R.version.string, locale = Sys.getlocale(),
-       libs = stats::setNames(as.character(file.mtime(libs)), libs), opts = .code_context$opts,
-       layout = study_layout(), generator = .setup_generator(),
-       standards = .report_standards(), ard = .ard_standards(),
-       series = series, options = o[sort(grep("^(tflspec|rtfreporter)[.]", names(o), value = TRUE))])
+  list(builds = .code_hash_rec$builds, r = R.version.string, locale = Sys.getlocale(),
+       libs = stats::setNames(as.character(file.mtime(libs)), libs), series = series,
+       options = o[sort(grep("^(tflspec|rtfreporter)[.]", names(o), value = TRUE))])
+}
+
+# What a program is made from besides its own inputs: .maker_env(), the
+# study's code context and layout, and the company's inputs.  NULL: not
+# recorded (no study, or a package without a build time).  The date is not in
+# it: it is only in the banner's "Generated" line, which the checksum leaves out.
+.code_hash_env <- function() {
+  b <- .code_hash_rec$builds
+  if (is.null(.code_context$root) || !length(b) || !all(nzchar(b))) return(NULL)
+  c(.maker_env(), list(opts = .code_context$opts, layout = study_layout(), generator = .setup_generator(),
+                       standards = .report_standards(), ard = .ard_standards()))
 }
 
 # `expr` evaluated as one pass over a study's programs: what else they are
-# made from (.code_hash_env()) read once for it, then the record written
-# when the pass worked out new checksums
+# made from (.code_hash_env(), the study's copy of its series) read once for it,
+# when first asked for, then the record written when the pass worked out new checksums
 .code_hash_pass <- function(expr) {
   if (!is.null(.code_hash_rec$pass)) return(expr)
-  .code_hash_rec$pass <- list(env = .code_hash_env())
+  .code_hash_forget()
   on.exit({
     .code_hash_rec$pass <- NULL
     .code_hash_flush()
   }, add = TRUE)
   expr
+}
+
+# What a pass has read is read again (it wrote some of it itself)
+.code_hash_forget <- function() .code_hash_rec$pass <- list()
+.code_hash_env_now <- function() {
+  if (is.null(.code_hash_rec$pass)) return(.code_hash_env())
+  if (!"env" %in% names(.code_hash_rec$pass)) .code_hash_rec$pass["env"] <- list(.code_hash_env())
+  .code_hash_rec$pass$env
 }
 
 # The md5 of an R object (its serialized bytes)
@@ -101,6 +133,43 @@
   .md5_raw(charToRaw(txt))
 }
 
+# The md5 of a text file's bytes in its three forms: as it is, with "\n" for
+# every line end, with "\r\n" for every line end.  A file made on Windows
+# (lines ended "\r\n") and the same text made on another system differ in
+# their bytes only so.  Not a text file: its bytes as they are, three times.
+.md5_eol_forms <- function(f) {
+  b <- readBin(f, "raw", file.size(f))
+  asis <- .md5_raw(b)
+  lf <- b[!(b == as.raw(13L) & c(b[-1L] == as.raw(10L), FALSE))]
+  if (length(lf) == length(b) && !any(b == as.raw(10L))) return(c(asis, asis, asis))
+  nl <- lf == as.raw(10L)
+  crlf <- rep(lf, times = 1L + nl)
+  at <- which(crlf == as.raw(10L))
+  crlf[at[seq(1L, length(at), by = 2L)]] <- as.raw(13L)
+  c(asis, .md5_raw(lf), .md5_raw(crlf))
+}
+
+# The md5 a record keeps for a text file: that of its text with "\n" line ends
+# (so that the file made on another system is the same).  A record of an
+# earlier version holds the md5 of the bytes: see .md5_matches().
+.md5_text <- function(f) {
+  f <- f[!is.na(f)]
+  vapply(f, function(p) {
+    b <- readBin(p, "raw", file.size(p))
+    if (!any(b == as.raw(13L))) return(unname(tools::md5sum(p)))
+    .md5_eol_forms(p)[[2L]]
+  }, "", USE.NAMES = FALSE)
+}
+
+# Is the file `f` the one a record's `md5` is of?  Its bytes or its text with
+# either line end: a record made on Windows (or before) and a file made
+# anywhere agree, in both directions
+.md5_matches <- function(f, md5) {
+  if (!length(md5) || is.na(md5) || !file.exists(f)) return(FALSE)
+  if (identical(unname(as.character(tools::md5sum(f))), as.character(md5))) return(TRUE)
+  as.character(md5) %in% .md5_eol_forms(f)
+}
+
 # Does this R's md5sum() take the bytes (`bytes =`, R 4.5)?
 .md5_of_bytes <- function() {
   if (is.null(.code_hash_rec$bytes)) .code_hash_rec$bytes <- "bytes" %in% names(formals(tools::md5sum))
@@ -111,10 +180,7 @@
 # its own inputs; NULL when nothing is recorded.  (The environment's md5
 # kept while it is the same.)
 .code_hash_key <- function(kind, id, inputs) {
-  # (a pass over every report -- .code_hash_pass() -- reads the series'
-  # files and the libraries once, not once a report)
-  pass <- .code_hash_rec$pass
-  env <- if (!is.null(pass)) pass$env else .code_hash_env()
+  env <- .code_hash_env_now()
   if (is.null(env)) return(NULL)
   if (!identical(.code_hash_rec$env, env)) {
     .code_hash_rec$env <- env
@@ -148,8 +214,8 @@
 }
 
 # The record's file as another R process left it (.runs_state_bg_start(),
-# #1204) taken in: its entries added to this session's (the session's own
-# kept first), then written -- not the session's alone written over it
+# #1204) taken in: its entries added to this session's (of one key the
+# session's own), then written -- not the session's alone written over it
 .code_hash_take_file <- function() {
   f <- .code_hash_rec$file
   if (is.null(f) || !file.exists(f)) return(invisible())
@@ -159,7 +225,9 @@
   for (prog in names(disk)) {
     e <- mine[[prog]] %||% list()
     add <- disk[[prog]][setdiff(names(disk[[prog]]), names(e))]
-    mine[[prog]] <- utils::head(c(e, add), .code_hash_keep)
+    # (its newest first: it was made for the study as it is now, and must not
+    # fall off behind the older ones of a full record)
+    mine[[prog]] <- utils::head(c(utils::head(add, 1L), e, add[-1L]), .code_hash_keep)
   }
   .code_hash_rec$entries <- mine
   .code_hash_rec$dirty <- TRUE

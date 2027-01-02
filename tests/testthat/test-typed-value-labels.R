@@ -151,12 +151,13 @@ test_that("typed value labels print in the finished tables", {
     st$rows <- change(st$rows)
     .tpl_set_arg(.tpl_of(s$planner, id)$args, x, .tbl_read(st))
   }
-  s$planner$spec$outputs[["T-DM"]] <- .tpl_output(
-    s$planner, "T-DM", set("T-DM", "tflspec_v1/t_dm_baseline", tvl_set("SEX", "{F: Woman, M: Man}")))
-  s$planner$spec$outputs[["T-VS"]] <- .tpl_output(
+  # (as a card's edit does: the report's file has them after the save)
+  s$planner <- .spec_set_output(s$planner, "T-DM", .tpl_output(
+    s$planner, "T-DM", set("T-DM", "tflspec_v1/t_dm_baseline", tvl_set("SEX", "{F: Woman, M: Man}"))))
+  s$planner <- .spec_set_output(s$planner, "T-VS", .tpl_output(
     s$planner, "T-VS", set("T-VS", "tflspec_v1/t_by_visit", function(r) {
       c(r, list(c("PARAMCD", "SYSBP", "Systolic typed"), c("AVISIT", "BASELINE", "Start typed")))
-    }))
+    })))
   s <- suppressMessages(save_study(s, home = home))
   r <- run_batch(s, c("ard", "tfl"), wait = TRUE)
   rtf <- function(id) {

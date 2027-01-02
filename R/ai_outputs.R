@@ -62,8 +62,10 @@
 #'   manifest row and no draft is a row all the same, `not answered`
 #'   (it has no draft to adopt),
 #'   `rtf` (its RTF, `NA` when none), `problem` (why it has none),
-#'   `adopted` (`no`; `yes`; `yes, draft newer` -- the draft differs from
-#'   the study's file adopted from it) and `file` (its draft report file).
+#'   `adopted` (`no`; `yes`; `yes, draft newer` -- the draft was written
+#'   anew since; `yes, changed in the study` -- the study's file was edited
+#'   since, whatever became of the draft: adopting it again drops the edits)
+#'   and `file` (its draft report file).
 #' @seealso [tfl_ai_adopt()].
 #' @export
 tfl_ai_outputs <- function(study_dir = ".") {
@@ -146,7 +148,9 @@ tfl_ai_outputs <- function(study_dir = ".") {
 }
 
 # Each report's adoption: `no`; `yes` (its study file adopted from the
-# draft as it is); `yes, draft newer` (the AI redrafted it since)
+# draft as it is); `yes, draft newer` (the AI redrafted it since); `yes,
+# changed in the study` (its study file is no longer what was copied, nor what
+# the draft is now)
 .ai_adopted_state <- function(study_dir, ids, drafts) {
   ad <- .ai_adopted_read(study_dir)
   vapply(seq_along(ids), function(i) {
@@ -155,6 +159,9 @@ tfl_ai_outputs <- function(study_dir = ".") {
     f <- drafts[i]
     if (is.na(f) || !file.exists(file.path(study_dir, f))) return("yes")
     now <- unname(tools::md5sum(file.path(study_dir, f)))
-    if (!is.na(ad$md5[j]) && !identical(now, ad$md5[j])) "yes, draft newer" else "yes"
+    own <- unname(tools::md5sum(file.path(tflspec::.spec_dir(study_dir), "outputs", paste0(ids[i], ".yml"))))
+    if (is.na(ad$md5[j]) || (!is.na(own) && identical(own, now))) return("yes")
+    if (!is.na(own) && !identical(own, ad$md5[j])) return("yes, changed in the study")
+    if (!identical(now, ad$md5[j])) "yes, draft newer" else "yes"
   }, "")
 }

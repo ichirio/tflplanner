@@ -1,11 +1,21 @@
-# The AI tab's docs field (#510): a path typed or pasted is added to the
-# list on Enter or when the field is left (the page says so, in
-# `ref_commit`); no Add button
+# The AI tab's docs field (#510, 6-2-3-4-3): the button of the computer's file
+# dialog; with no dialog a path box, whose path is added to the list on Enter or
+# when the field is left (the page says so, in `ref_commit`); no Add button
 
-test_that("the docs field has no Add button; the field commits on Enter and on leaving", {
+test_that("the docs field: where the computer's file dialog opens, its button alone, no path box and no Add button", {
+  local_mocked_bindings(.ai_dialog_ok = function(...) TRUE)
   h <- as.character(ai_ui("ai"))
   expect_false(grepl("ai-ref_add", h, fixed = TRUE))
-  expect_match(h, "ai-ref_path", fixed = TRUE)
+  expect_match(h, 'id="ai-ref_browse"', fixed = TRUE)
+  expect_false(grepl('id="ai-ref_path"', h, fixed = TRUE))
+  expect_false(grepl("ai-ref_commit", h, fixed = TRUE))
+})
+
+test_that("the docs field with no dialog (a server): a path box that commits on Enter and on leaving", {
+  local_mocked_bindings(.ai_dialog_ok = function(...) FALSE)
+  h <- as.character(ai_ui("ai"))
+  expect_false(grepl("ai-ref_add", h, fixed = TRUE))
+  expect_match(h, 'id="ai-ref_path"', fixed = TRUE)
   expect_match(h, 'data-commit="ai-ref_commit"', fixed = TRUE)
   expect_match(h, "press Enter", fixed = TRUE)
   expect_match(.ai_draft_js, "'focusout', '.ai-commit'", fixed = TRUE)

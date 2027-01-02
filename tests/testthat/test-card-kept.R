@@ -34,7 +34,6 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
   skip_on_cran()
   home <- local_home()
   s <- kept_study(home)
-  withr::local_options(tflplanner.tpl_stale_window = 3600)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
     args <- function() .tpl_of(rv$p, "T-KEPT")$args
@@ -46,26 +45,27 @@ test_that("an edit keeps the cards it does not change, and a value put back is w
     part <- .tpl_arg_section("tflspec_v1/t_shift", "empty_text")
     n <- kept_n(h[[part]], part)
     expect_length(n, 1L)
-    # the first value given: its own card has a badge to press now, the others stay
+    # the first value given: the badge to press is sent alone (test-edit-card.R),
+    # every card stays
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
     h <- cards()
-    expect_match(h[[part]], "tpl_revert", fixed = TRUE)
-    expect_match(h[[part]], 'value="A1"', fixed = TRUE)
-    expect_true(all(unlist(h[setdiff(names(h), part)]) == keep))
+    expect_true(all(unlist(h) == keep))
     # another value: the page shows it already, nothing is drawn
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A2")
     expect_true(all(unlist(cards()) == keep))
     expect_identical(args()$empty_text, "A2")
-    # an old card's say-back, before the last one drawn is on the page: no edit
-    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
+    # an old card's say-back, as it is bound: no edit
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text__card = n,
+                      tpl_tflspec_v1_t_shift__empty_text = "A1")
     expect_identical(args()$empty_text, "A2")
     h <- cards()
     expect_match(h[[part]], 'value="A2"', fixed = TRUE)
-    # the card drawn last is on the page: the same value typed is an edit
-    do.call(session$setInputs, stats::setNames(
-      list("A2", kept_n(h[[part]], part)),
-      c("tpl_tflspec_v1_t_shift__empty_text", paste0("tpl_bound_", part))))
-    session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "A1")
+    # the card drawn says its value as it is bound, and the value typed
+    # over it is an edit
+    session$setInputs(tpl_tflspec_v1_t_shift__empty_text__card = kept_n(h[[part]], part),
+                      tpl_tflspec_v1_t_shift__empty_text = "A2")
+    do.call(session$setInputs, list(tpl_tflspec_v1_t_shift__empty_text__card = NULL,
+                                    tpl_tflspec_v1_t_shift__empty_text = "A1"))
     expect_identical(args()$empty_text, "A1")
     expect_true(all(unlist(cards()) == keep))
     # ... and at once back again, the card kept on the page
@@ -137,7 +137,8 @@ test_that("a field that follows another argument, and a value changed elsewhere,
     # (the control group of the risk difference: the values of `by`)
     offers <- function(h) {
       at <- regexpr("tpl_tflspec_v1_t_hierarchy__ref_group", h, fixed = TRUE)
-      substr(h, at, at + 2500L)
+      rest <- substring(h, at)
+      substr(rest, 1L, regexpr("</select>", rest, fixed = TRUE))
     }
     expect_match(offers(h), "<option value=\"Drug X\"", fixed = TRUE)
     session$setInputs(tpl_tflspec_v1_t_hierarchy__by = "SEX")

@@ -48,7 +48,7 @@ test_that("templates = TRUE / FALSE: the setting at each request's head; FALSE a
   # a table's request names the likely table templates, a figure's the figures'
   t1 <- paste(readLines(file.path(d1, "ai", "requests", "ae-1.md"), encoding = "UTF-8"), collapse = "
 ")
-  expect_match(t1, "- T-14-3-1: none from its title", fixed = TRUE)
+  expect_match(t1, "- T-14-3-1: `tflspec_v1/t_ae_soc_pt`", fixed = TRUE)
   expect_false(grepl("`km`", t1, fixed = TRUE))
   f1 <- paste(readLines(file.path(d1, "ai", "requests", "figure-1.md"), encoding = "UTF-8"), collapse = "
 ")
@@ -235,7 +235,7 @@ test_that("what every request repeats is a file, written once", {
   ae <- paste(readLines(file.path(d1, "ai", "requests", "ae-1.md"), encoding = "UTF-8"), collapse = "\n")
   expect_lt(nchar(ae), 8000)
   expect_match(ae, "Follow `instructions-table.md`", fixed = TRUE)
-  expect_match(ae, "- T-14-3-1: none from its title", fixed = TRUE)
+  expect_match(ae, "- T-14-3-1: `tflspec_v1/t_ae_soc_pt`", fixed = TRUE)
   expect_match(ae, "`adam_summary.md`: name only", fixed = TRUE)
   expect_false(grepl("```yaml", ae, fixed = TRUE))
   expect_false(grepl("### ADSL", ae, fixed = TRUE))
@@ -258,6 +258,49 @@ test_that("what every request repeats is a file, written once", {
   expect_false("demog" %in% .ai_templates_likely("Demographic and Baseline Characteristics", "table"))
   expect_identical(.ai_templates_likely("Listing of Deaths", "table"), "tflspec_v1/l_records")
   expect_identical(.ai_templates_likely("", "table"), character())
+  # the maximum severity table (SR1512) is proposed for a title that asks for the adverse events by SOC
+  # and PT and by severity (severity, intensity, the maximum); not for severity alone, a plain SOC/PT
+  # title, or a toxicity grade (worst_var would have to be changed)
+  sev <- "tflspec_v1/t_ae_sev_soc_pt"
+  for (t in c("Adverse events by SOC, PT and maximum severity", "TEAEs by SOC / PT and severity",
+              "Adverse events by system organ class, preferred term and intensity",
+              "\u5668\u5b98\u5225\u5927\u5206\u985e\u30fb\u57fa\u672c\u8a9e\u5225\u306e\u6700\u5927\u91cd\u75c7\u5ea6\u5225\u6709\u5bb3\u4e8b\u8c61")) {
+    expect_true(sev %in% .ai_templates_likely(t, "table"), info = t)
+  }
+  for (t in c("TEAEs by SOC / PT", "Adverse events by SOC and PT", "Serious adverse events by SOC and PT",
+              "Treatment-related adverse events by SOC and PT", "Summary of adverse events", "TEAEs by severity",
+              "Adverse events by maximum severity", "Adverse events by toxicity grade",
+              "Adverse events by SOC, PT and toxicity grade", "Laboratory shift to grade 3 or 4",
+              "Most common adverse events by preferred term")) {
+    expect_false(sev %in% .ai_templates_likely(t, "table"), info = t)
+  }
+  # the seven ready-made tables (SR1450 to SR1458): each for its own title, never for a neighbour's
+  tier3 <- list(
+    "Overview of adverse events" = "t_ae_overview", "Summary of adverse events" = "t_ae_overview",
+    "Adverse events by SOC and PT" = "t_ae_soc_pt", "TEAEs by SOC / PT" = "t_ae_soc_pt",
+    "Serious adverse events by SOC and PT" = "t_ae_ser_soc_pt",
+    "Treatment-related adverse events by SOC and PT" = "t_ae_related_soc_pt",
+    "Adverse events leading to discontinuation by SOC and PT" = "t_ae_disc_soc_pt",
+    "Laboratory values by visit" = "t_lab_by_visit", "Vital signs by visit" = "t_vs_by_visit",
+    "\u6709\u5bb3\u4e8b\u8c61\u306e\u6982\u8981" = "t_ae_overview",
+    "\u6709\u5bb3\u4e8b\u8c61\uff08SOC\u30fbPT \u5225\uff09" = "t_ae_soc_pt",
+    "\u91cd\u7be4\u306a\u6709\u5bb3\u4e8b\u8c61\uff08SOC\u30fbPT \u5225\uff09" = "t_ae_ser_soc_pt",
+    "\u95a2\u9023\u3042\u308a\u306e\u6709\u5bb3\u4e8b\u8c61\uff08SOC\u30fbPT \u5225\uff09" = "t_ae_related_soc_pt",
+    "\u4e2d\u6b62\u306b\u81f3\u3063\u305f\u6709\u5bb3\u4e8b\u8c61\uff08SOC\u30fbPT \u5225\uff09" = "t_ae_disc_soc_pt",
+    "\u691c\u67fb\u5024\uff08\u6765\u9662\u5225\uff09" = "t_lab_by_visit",
+    "\u30d0\u30a4\u30bf\u30eb\u30b5\u30a4\u30f3\uff08\u6765\u9662\u5225\uff09" = "t_vs_by_visit")
+  all7 <- paste0("tflspec_v1/", c("t_ae_overview", "t_ae_soc_pt", "t_ae_ser_soc_pt", "t_ae_related_soc_pt",
+                                  "t_ae_disc_soc_pt", "t_lab_by_visit", "t_vs_by_visit"))
+  for (t in names(tier3)) {
+    got <- intersect(.ai_templates_likely(t, "table"), all7)
+    expect_identical(got, paste0("tflspec_v1/", tier3[[t]]), info = t)
+  }
+  # (no ready-made table for a neighbour's title)
+  for (t in c("TEAEs by severity", "Adverse events by maximum severity", "Adverse events by toxicity grade",
+              "Laboratory shift table", "Laboratory shift to grade 3 or 4", "Vital signs, change from baseline",
+              "Most common adverse events by preferred term", "Demographic and Baseline Characteristics")) {
+    expect_identical(intersect(.ai_templates_likely(t, "table"), all7), character(), info = t)
+  }
 })
 
 test_that("tfl_ai_compare(): a study without templates; no answer; a repair counted once", {

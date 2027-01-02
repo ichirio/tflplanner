@@ -11,7 +11,8 @@ tfl_ai_api_run(
   dry_run = FALSE,
   effort = NULL,
   count_tokens = FALSE,
-  max_tokens = 16000L
+  max_tokens = 16000L,
+  unread_ok = NULL
 )
 }
 \arguments{
@@ -35,6 +36,12 @@ from the characters and sends nothing for it.}
 
 \item{max_tokens}{The reply's length limit (the request does not stream:
 a larger limit risks the time-out).}
+
+\item{unread_ok}{The names of datasets of the study that cannot be read
+now and that the send goes without: the subjects' IDs in them are not
+looked for in what is sent.  With another unreadable dataset, or none
+readable, nothing is sent.  \code{"(no data)"}: the study's data give no
+subject's ID yet, and the send goes all the same.}
 }
 \value{
 A \code{tfl_ai_api_run} data frame, a row a request: \code{request},
@@ -56,7 +63,7 @@ but to answer the questions and adopt the drafts.
 \details{
 Each request is one conversation.  Its first message holds the API notes
 (the package's \code{ai/prompts/api-preamble.md}) and the shared files of
-\verb{ai/} (\code{AGENTS.md}, \code{study_facts.md}, \code{adam_summary.md}, \code{templates.md})
+\verb{ai/} (\code{AGENTS.md}, \code{study_facts.md}, \code{adam_summary.md}, \code{general_sheets.md}, \code{templates.md})
 with the documents \code{\link[=tfl_ai_prepare]{tfl_ai_prepare()}} was given (\code{docs}: the SAP, as
 text) -- cached --, the instructions of its kind -- cached --, then
 \code{agent_prompt.md}, \code{decisions.md}, \code{questions-end.md}, \code{defaults.md},

@@ -46,8 +46,15 @@
 .pg_badge <- function(from, id, t, kind = NULL) {
   if (is.null(from) || is.na(from) || !nzchar(from)) return(NULL)
   own <- identical(from, "own")
-  shiny::span(class = paste("pg-badge", if (own) "pg-badge-own"),
+  shiny::span(class = paste("pg-badge", if (own) "pg-badge-own"), title = .badge_file(from),
               if (own) .pg_own_word(id, t, kind) else .page_from_label(from, id, t))
+}
+
+# What the layers below say, read only, under a value of the target's own
+# (3-13-2-1): the layer's badge and its value (NULL: none below)
+.pg_below <- function(from, value, id, t) {
+  if (is.null(from) || is.na(from)) return(NULL)
+  shiny::div(class = "pg-below", .pg_badge(from, id, t), " ", shiny::span(class = "pg-below-v", value))
 }
 
 .pg_btn <- function(act, label, title = NULL, ...) {
@@ -97,13 +104,15 @@ $(document).on('change', '.pg-ins-sel', function() {
   f.focus(); f.selectionStart = f.selectionEnd = a + tk.length;
   $(f).trigger('change');
 });
-// drawn again: the field in focus, and where the page was (no jump)
+// drawn again: the field in focus, and where the page was (no jump); a field
+// elsewhere that has the focus by now keeps it, and what is typed in it
 $(document).on('shiny:value', function(e) {
   if (e.name !== 'page_form' && e.name !== 'pat_form') return;
   var y = rpScrollY();
   setTimeout(function() {
     rpScrollTo(y);
-    if (!window.pgFocus) return;
+    var at = document.activeElement;
+    if (!window.pgFocus || (at && at !== document.body && !$(at).hasClass('pg-in'))) return;
     var el = $('.pg-in').filter(function() { return $(this).data('key') === window.pgFocus; });
     if (el.length) el[0].focus({preventScroll: true});
   }, 0);
@@ -141,6 +150,8 @@ $(document).on('shiny:value', function(e) {
 .pg-act.btn-link { font-size: .7rem; padding: 0 .2rem; }
 .pg-lower > summary { font-size: .75rem; color: var(--bs-secondary-color, #6b7280); margin-top: .3rem; }
 .pg-lower .pg-grid { margin-top: .3rem; }
+.pg-height { font-size: .7rem; color: var(--bs-secondary-color, #6b7280); margin-left: .5rem; }
+.pg-height input { display: inline-block; width: 4.5rem; padding: 0 .3rem; font-size: .75rem; }
 .pg-lines td { padding: .15rem .3rem; vertical-align: middle; font-size: .8rem; }
 .pg-band { table-layout: fixed; width: 100%; }
 .pg-band td, .pg-band th { overflow-wrap: anywhere; }
@@ -148,6 +159,8 @@ $(document).on('shiny:value', function(e) {
 .pg-band tr.pg-line > td { border-bottom-width: 0; }
 .pg-band tr.pg-line-src > td { padding-top: 0; font-size: .7rem; }
 .pg-band td.pg-num { color: var(--bs-secondary-color, #6b7280); }
+.pg-below { font-size: .7rem; color: var(--bs-secondary-color, #6b7280); margin-top: .15rem; }
+.pg-below-v { overflow-wrap: anywhere; }
 .pg-badge-none { background: none; border-style: dashed; color: #6b7280; }
 .pg-lines .pg-inh { color: var(--bs-secondary-color, #6b7280); }
 .pg-lines .pg-omit { color: var(--bs-secondary-color, #6b7280); font-style: italic; }
@@ -163,7 +176,7 @@ $(document).on('shiny:value', function(e) {
 # a field's label: its meaning, then (its argument); when the field shows
 # another unit than the code's (points as half points, inches as twips),
 # the conversion is in its (i), not the label
-.pg_label <- function(text, arg, kind = "", t = identity) {
+.pg_label <- function(text, arg, kind = "", t = identity, tip = NULL) {
   conv <- switch(kind,
                  pt = sprintf(t("The code writes half points: %s = pt x 2 (9 pt is 18)."), arg),
                  inches = sprintf(t("The code writes twips: %s = in x 1440 (1 in is 1440)."), arg),
@@ -171,7 +184,7 @@ $(document).on('shiny:value', function(e) {
   # (on one line: a long one cut, whole in its title -- a row's inputs level)
   shiny::tags$label(title = paste0(text, " (", arg, ")"),
                     shiny::span(class = "pg-lab-text", text, " ", shiny::span(class = "pg-fn", paste0("(", arg, ")"))),
-                    if (!is.null(conv)) help_tip(conv))
+                    if (!is.null(conv %||% tip)) help_tip(conv %||% t(tip)))
 }
 
 # rtfreporter's own default of an argument (what the code leaves to it), as
@@ -186,7 +199,7 @@ $(document).on('shiny:value', function(e) {
 # input, what the layers below say as its placeholder, where it comes from;
 # own: "This table" and Revert; a value below: "(none)" takes it away
 # (!unset)
-.page_arg_ui <- function(sp, id, fn, f, t, kind = NULL) {
+.page_arg_ui <- function(sp, id, fn, f, t, kind = NULL, ctl = list()) {
   a <- .pgs_arg(sp, id, fn, f$arg)
   own <- identical(a$from, "own")
   below <- a$below
@@ -200,15 +213,20 @@ $(document).on('shiny:value', function(e) {
   key <- paste(fn, f$arg, sep = ":")
   attrs <- list(class = "pg-in form-control form-control-sm", `data-kind` = "arg",
                 `data-fn` = fn, `data-arg` = f$arg, `data-key` = key,
-                id = .pg_field_id(id, fn, f$arg))
+                id = .pg_field_id(id, fn, f$arg), disabled = if (isTRUE(ctl$disabled)) NA)
+  # (only FALSE to choose: blank too where it means FALSE, below)
+  lock <- isTRUE(ctl$only_false)
+  blank <- !lock || isFALSE(below$value)
   input <- if (f$kind %in% c("choice", "logical")) {
     ch <- if (identical(f$kind, "logical")) c("TRUE", "FALSE") else f$choices
     if (own && a$unset) ch <- c(ch, .none_word)
-    opts <- c(list(shiny::tags$option(value = "", if (nzchar(inh))
+    opts <- c(list(shiny::tags$option(value = "", disabled = if (!blank) NA,
+                                      selected = if (!own && !blank) NA, if (nzchar(inh))
       sprintf(t("(%s: %s)"), if (!is.na(below$from)) .page_from_label(below$from, id, t) else
         t("rtfreporter's default"), inh) else "")),
       lapply(ch, function(x) shiny::tags$option(
         value = x, selected = if (own && identical(tolower(val), tolower(x))) NA,
+        disabled = if (lock && !identical(x, "FALSE")) NA,
         if (identical(x, .none_word)) t(x) else x)))
     do.call(shiny::tags$select, c(attrs, list(class = "pg-in form-select form-select-sm"), opts))
   } else {
@@ -222,27 +240,126 @@ $(document).on('shiny:value', function(e) {
   }
   shiny::div(
     class = "pg-field",
-    .pg_label(t(f$label), f$arg, f$kind, t),
+    .pg_label(t(f$label), f$arg, f$kind, t, f$tip),
     input,
     shiny::div(
       class = "d-flex flex-wrap align-items-center gap-1 mt-1",
-      if (own) .badge_press(.pg_badge(a$from, id, t, kind), t, class = "pg-act", `data-act` = "reset",
+      if (own && blank) .badge_press(.pg_badge(a$from, id, t, kind), t, class = "pg-act", `data-act` = "reset",
                             `data-fn` = fn, `data-arg` = f$arg) else .pg_badge(a$from, id, t, kind),
       if (is.na(a$from)) shiny::span(class = "pg-badge pg-badge-none", t("rtfreporter's default")),
       # (a value the layers below say: none here)
-      if (!is.null(below$value) && !(own && a$unset))
-        .pg_btn("none", t(.none_word), t("None here (!unset)"), `data-fn` = fn, `data-arg` = f$arg)))
+      if (!is.null(below$value) && !(own && a$unset) && !lock)
+        .pg_btn("none", t(.none_word), t("None here (!unset)"), `data-fn` = fn, `data-arg` = f$arg)),
+    if (own) .pg_below(below$from, if (isTRUE(below$unset)) t(.none_word) else inh, id, t),
+    .pg_flow_note(ctl, t))
+}
+
+.pg_flow_note <- function(ctl, t) {
+  if (!is.null(ctl$note)) shiny::div(class = paste("pg-from", if (isTRUE(ctl$bad)) "text-danger"),
+                                     t(ctl$note))
+}
+
+# What a field of where a table starts may do, and says.  rtf_tables() stops
+# on first_rows unless page_break is FALSE, so the form lets no one write
+# that pair; `first`: the first object of a layout, which always starts a page
+.pg_flow_ctl <- function(arg, page_break, first_rows, first = FALSE) {
+  cont <- isFALSE(page_break) && !first
+  set <- !is.null(first_rows) && !.pgs_unset(first_rows)
+  stops <- set && !cont
+  if (first) {
+    return(list(disabled = arg == "first_rows" && !set, bad = arg == "first_rows" && stops,
+                note = if (arg == "first_rows" && stops)
+                  "Nothing is before the first object: first_rows stops the program. Clear it."
+                else "The first object always starts a page."))
+  }
+  switch(arg,
+    # (a pair that stops the program is said at first_rows)
+    page_break = if (set) list(only_false = TRUE, note = if (!stops)
+      "Clear first_rows before a new page can be chosen."),
+    first_rows = if (!cont) list(disabled = !set, bad = stops, note = if (stops)
+      "first_rows with a new page stops the program: choose page_break FALSE, or clear first_rows."
+      else "Only with page_break FALSE."),
+    space_before = if (!cont) list(note = "Used only with page_break FALSE."))
+}
+
+# The "Table on the page" card.  Where a table starts (page_break,
+# space_before, first_rows): where the files say it.  A report that places
+# its objects by `page: layout:` has these, and the continued title, on each
+# object's row (tflspec does not read them of rtf_tables: then)
+.page_tables_ui <- function(sp, id, t, kind = NULL, report = TRUE) {
+  lay <- if (report) .pgs_layout(sp, id)
+  a <- lapply(stats::setNames(nm = c(.pgs_flow_keys, "cont_title")),
+              function(k) .pgs_arg(sp, id, "rtf_tables", k))
+  has <- vapply(a, function(x) !is.null(x$value) || identical(x$from, "own"), NA)
+  if (is.null(lay) && has[["first_rows"]]) has[["page_break"]] <- TRUE
+  fields <- Filter(function(f) {
+    if (f$arg %in% .pgs_flow_keys || (!is.null(lay) && f$arg == "cont_title")) has[[f$arg]] else TRUE
+  }, .pgs_fields$rtf_tables)
+  ctl <- function(f) {
+    if (!f$arg %in% names(a)) return(list())
+    if (!is.null(lay)) return(list(note = "Not used: this report places its objects by page: layout:, below."))
+    if (f$arg == "cont_title") return(list())
+    .pg_flow_ctl(f$arg, a$page_break$value, a$first_rows$value)
+  }
+  .page_fn_ui(sp, id, "rtf_tables", t, kind, fields = fields, ctl = ctl,
+              up = names(has)[has], extra = if (!is.null(lay)) .page_rows_ui(id, lay, t, kind))
+}
+
+# the fields of each object of a layout
+.page_rows_ui <- function(id, lay, t, kind = NULL) {
+  many <- length(lay$rows) > 1L
+  shiny::tagList(
+    shiny::div(class = "small fw-semibold mt-2", t("Each object on the page"), " ",
+               shiny::span(class = "pg-fn", "(page: layout:)"), " ",
+               .pg_badge(lay$from, id, t, kind)),
+    lapply(seq_along(lay$rows), function(i) {
+      r <- lay$rows[[i]]
+      fs <- Filter(function(f) {
+        if (f$arg == "cont_title") return(TRUE)
+        f$arg %in% .pgs_flow_keys &&
+          (!is.null(r[[f$arg]]) || (many && i > 1L) || (f$arg == "page_break" && !is.null(r$first_rows)))
+      }, .pgs_fields$rtf_tables)
+      shiny::tagList(
+        shiny::div(class = "small mt-1", shiny::code(r$object)),
+        shiny::div(class = "pg-grid", lapply(fs, function(f) .page_row_ui(
+          id, r, f, t, if (f$arg == "cont_title") list() else
+            .pg_flow_ctl(f$arg, r$page_break, r$first_rows, first = i == 1L)))))
+    }))
+}
+
+.page_row_ui <- function(id, row, f, t, ctl) {
+  v <- row[[f$arg]]
+  val <- if (is.null(v)) "" else if (.pgs_unset(v)) t(.none_word) else .pgs_show(v, f$kind)
+  attrs <- list(class = "pg-in form-control form-control-sm", `data-kind` = "row",
+                `data-name` = row$object, `data-arg` = f$arg,
+                `data-key` = paste("row", row$object, f$arg, sep = ":"),
+                id = .pg_field_id(id, paste0("row_", row$object), f$arg),
+                disabled = if (isTRUE(ctl$disabled)) NA)
+  lock <- isTRUE(ctl$only_false)
+  input <- if (f$kind == "logical") {
+    do.call(shiny::tags$select, c(attrs, list(class = "pg-in form-select form-select-sm"), list(
+      shiny::tags$option(value = "", disabled = if (lock) NA, selected = if (lock && !nzchar(val)) NA,
+                         sprintf(t("(%s: %s)"), t("rtfreporter's default"), "TRUE")),
+      lapply(c("TRUE", "FALSE"), function(x) shiny::tags$option(
+        value = x, selected = if (identical(val, x)) NA,
+        disabled = if (lock && x != "FALSE") NA, x)))))
+  } else {
+    do.call(shiny::tags$input, c(attrs, list(type = "text", value = val)))
+  }
+  shiny::div(class = "pg-field", .pg_label(t(f$label), f$arg, f$kind, t, f$tip), input,
+             .pg_flow_note(ctl, t))
 }
 
 # A function's card: the arguments with a value (written in its call)
 # first, the others below, folded -- each group in the function's order
 .page_fn_ui <- function(sp, id, fn, t, kind = NULL, fields = .pgs_fields[[fn]], title = NULL,
-                        extra = NULL) {
+                        extra = NULL, ctl = function(f) list(), up = character()) {
   said <- vapply(fields, function(f) {
     a <- .pgs_arg(sp, id, fn, f$arg)
-    !is.null(a$value) || identical(a$from, "own")
+    !is.null(a$value) || identical(a$from, "own") || f$arg %in% up
   }, NA)
-  ui <- function(fs) shiny::div(class = "pg-grid", lapply(fs, function(f) .page_arg_ui(sp, id, fn, f, t, kind)))
+  ui <- function(fs) shiny::div(class = "pg-grid", lapply(fs, function(f)
+    .page_arg_ui(sp, id, fn, f, t, kind, ctl(f))))
   shiny::div(
     class = "pg-card", `data-fn` = fn,
     shiny::h6(t(title %||% .pgs_cards[[fn]]), " ",
@@ -304,6 +421,12 @@ $(document).on('shiny:value', function(e) {
 
 # a band's lines: the target's own editable, the others read and acted on
 .page_lines_ui <- function(sp, id, band, t, kind = NULL) {
+  # (a report's header or footer as a whole: left out, or as the layers below have it)
+  whole <- band %in% c("header", "footer") && !is.na(id) && !.is_pattern_id(id)
+  if (whole && .pgs_unset(.pgs_layers(sp, id)$own[[band]])) {
+    return(shiny::p(class = "small mb-1", t("(none: left out here)"),
+                    .pg_btn("bandon", t("Revert"), .pg_back_word(id, t), `data-band` = band)))
+  }
   d <- .pgs_lines(sp, id, band)
   blank_line <- function(r) all(is.na(unlist(r[c("left", "center", "right")])) |
                                   !nzchar(trimws(unlist(r[c("left", "center", "right")]))))
@@ -322,6 +445,38 @@ $(document).on('shiny:value', function(e) {
   }
   btn <- function(act, line, label, title = NULL) .pg_btn(act, label, title, `data-band` = band,
                                                           `data-line` = line)
+  # up and down, on every line of a band of several: one that cannot move
+  # says why (on its frame: a disabled button shows no tooltip)
+  moves <- function(i) if (nrow(d) > 1L) lapply(c(up = -1L, down = 1L), function(by) {
+    why <- .pgs_no_move(d, i, by)
+    word <- if (by < 0L) "Move the line up" else "Move the line down"
+    mark <- if (by < 0L) "\u2191" else "\u2193"
+    if (is.null(why)) btn(if (by < 0L) "up" else "down", d$line[i], mark, t(word)) else
+      shiny::span(title = t(why), shiny::tags$button(
+        type = "button", class = "btn btn-link pg-act", disabled = NA, `aria-label` = t(word), mark))
+  })
+  # a line's own height: a field on a line written here, else what it has
+  height <- function(r, own) {
+    h <- if (!r$omitted) .pgs_line_map(.pgs_layers(sp, id), band, r$line)
+    h <- if (is.list(h) && !.pgs_unset(h$row_height_twips)) h$row_height_twips
+    if (own && !r$omitted) shiny::tags$label(
+      class = "pg-height", t("Row height (twips)"), " ",
+      shiny::tags$input(type = "text", class = "pg-in form-control form-control-sm", value = h,
+                        `data-kind` = "height", `data-band` = band, `data-line` = r$line,
+                        `data-key` = paste(band, r$line, "height", sep = ":"),
+                        id = .pg_field_id(id, band, paste0(r$line, "_height"))))
+    else if (!is.null(h)) shiny::span(class = "pg-from", sprintf("%s: %s", t("Row height (twips)"), h))
+  }
+  # (what the line is without this target's own)
+  d0 <- if (any(d$from %in% "own")) .pgs_lines(sp, id, band, below = TRUE)
+  below_ui <- function(line) {
+    b <- d0[d0$line %in% line, , drop = FALSE]
+    if (is.null(b) || !nrow(b)) return(NULL)
+    v <- unlist(b[1L, c("left", "center", "right")])
+    v <- v[!is.na(v) & nzchar(trimws(v))]
+    .pg_below(b$from, if (b$omitted) t(.none_word) else if (length(v)) paste(v, collapse = " | ") else
+      t("(blank line)"), id, t)
+  }
   # each line: its cells (left : center : right = 2 : 1 : 1), then a small
   # row of where it comes from and what can be done; numbered in order (the
   # key, its place among the layers' lines, in the tooltip)
@@ -343,7 +498,8 @@ $(document).on('shiny:value', function(e) {
       shiny::tags$td(cell(r, "right", own)))
     shiny::tagList(main, shiny::tags$tr(
       class = "pg-line-src", shiny::tags$td(),
-      shiny::tags$td(colspan = 3, .pg_badge(r$from, id, t, kind), acts)))
+      shiny::tags$td(colspan = 3, .pg_badge(r$from, id, t, kind), acts, moves(i), height(r, own),
+                     if (own) below_ui(r$line))))
   })
   shiny::tagList(
     if (nrow(d)) shiny::tags$table(
@@ -361,7 +517,8 @@ $(document).on('shiny:value', function(e) {
     shiny::tags$button(type = "button", class = "pg-act btn btn-sm btn-outline-secondary py-0",
                        `data-act` = "addline", `data-band` = band,
                        if (is.na(id) || .is_pattern_id(id)) t("Add a line") else
-                         t(.pg_add_own_line[[band]])))
+                         t(.pg_add_own_line[[band]])),
+    if (whole && nrow(d)) .pg_btn("bandoff", t("Leave out all lines here"), "!unset", `data-band` = band))
 }
 # a report's own line, the button naming its part
 .pg_add_own_line <- c(titles = "+ Add a title line for this report only",
@@ -395,6 +552,16 @@ $(document).on('shiny:value', function(e) {
              t("Edited for the whole study (study.yml tokens:), not for each page configuration.")))
 }
 
+# "Study standard" chosen: the study's own values to insert (study.yml
+# `tokens:`), added, changed and removed here
+.page_std_ui <- function(x, t) {
+  sp <- .pgs_spec(x)
+  if (is.null(sp)) return(NULL)
+  shiny::div(`data-pg-target` = .pg_target(NA_character_), shiny::div(
+    class = "pg-card", shiny::h6(t("Values to insert")), .page_tokens_ui(sp, NA_character_, t)),
+    .page_std_files_ui(x, t))
+}
+
 .page_tokens_ui <- function(sp, id, t, kind = NULL) {
   d <- .pgs_tokens(sp, id)
   d <- d[!d$name %in% c(.pg_report_tokens, .pg_builtin_names()), , drop = FALSE]
@@ -410,8 +577,11 @@ $(document).on('shiny:value', function(e) {
       shiny::tags$td(class = "pg-val", if (own && !r$omitted) shiny::tags$input(
         type = "text", class = "pg-in form-control form-control-sm", value = v,
         `data-kind` = "token", `data-name` = r$name, `data-key` = paste("token", r$name, sep = ":"))
-        else shiny::span(class = if (r$omitted) "pg-omit", v)),
-      shiny::tags$td(class = "text-nowrap", .pg_badge(r$from, id, t, kind)),
+        else shiny::span(class = if (r$omitted) "pg-omit", v),
+        if (own) .pg_below(below$from, if (isTRUE(below$unset)) t(.none_word) else .pgs_text(below$value), id, t)),
+      shiny::tags$td(class = "text-nowrap",
+        if (own && is.na(id)) shiny::span(class = "pg-badge pg-badge-own", t("Study standard"))
+        else .pg_badge(r$from, id, t, kind)),
       shiny::tags$td(class = "text-nowrap",
         if (own) btn("token_reset", r$name,
                      if (!is.na(below$from)) t("Revert") else t("Remove the value to insert"),
@@ -434,30 +604,17 @@ $(document).on('shiny:value', function(e) {
                          t("Add"))))
 }
 
-# A report's information changed (NA: back to its default), on the sheets
-# (the TOC import): the label, title and analysis set text are its rows of
-# the tokens sheet; the section is the report list's (a row of the tokens
-# sheet the TOC wrote before goes, so there is one)
+# A report's information changed (blank: back to its default), by step 3's form and the
+# TOC import: the label, title and analysis set text are the report's page.tokens in its
+# YAML; the section is its TOC entry's
 .set_report_info <- function(x, id, name, value) {
   if (!name %in% .pg_info_items) stop("Not a report's information: ", name, call. = FALSE)
-  if (.is_blank(value)) value <- NA_character_
   if (identical(name, "OUTPUT_SECTION")) {
-    i <- match(id, x$outputs$output_id)
-    if (is.null(x$outputs$section)) x$outputs$section <- NA_character_
-    x$outputs$section[i] <- value
-    if ("OUTPUT_SECTION" %in% sheet_rows(x, "tokens", id)$name) {
-      x <- set_page_token(x, id, "OUTPUT_SECTION", NA_character_)
-    }
-    return(x)
+    x <- .set_toc_key(x, "section", stats::setNames(list(if (!.is_blank(value)) value), id))
+    # (a token of the report's own, which would win over it, goes)
+    own <- x$spec$outputs[[id]]$tokens[["OUTPUT_SECTION"]]
+    return(if (is.null(own)) x else .pgs_set_token(x, id, name, NULL))
   }
-  set_page_token(x, id, name, value)
-}
-
-# ... from step 3's form: the label, title and analysis set text are the
-# report's page.tokens in its YAML; the section the report list's, as above
-.set_report_info_spec <- function(x, id, name, value) {
-  if (!name %in% .pg_info_items) stop("Not a report's information: ", name, call. = FALSE)
-  if (identical(name, "OUTPUT_SECTION")) return(.set_report_info(x, id, name, value))
   .pgs_set_token(x, id, name, if (.is_blank(value)) NULL else value)
 }
 
@@ -498,21 +655,8 @@ $(document).on('shiny:value', function(e) {
   i <- match(id, o$output_id)
   sec <- if (!is.null(o$section)) o$section[i] else NA_character_
   rows <- .pgs_tokens(sp, id)
-  # the defaults: the tokens as the program has them, without the report's
-  # own values (a line saying them all, for the copy only)
-  x0 <- x
-  tk <- .normalize_sheet(x0$sheets$tokens, "tokens")
-  x0$sheets$tokens <- tk[!(!is.na(tk$output_id) & tk$output_id == id &
-                             trimws(tk$name) %in% .pg_info_items), , drop = FALSE]
-  if (!is.null(x0$outputs$section)) x0$outputs$section[i] <- NA_character_
-  x0$sheets$titles <- rbind(
-    .normalize_sheet(x0$sheets$titles, "titles"),
-    .normalize_sheet(data.frame(output_id = id, line = "999",
-                                center = paste0("{", .pg_info_items, "}", collapse = " ")), "titles"))
-  dflt <- tryCatch(tflspec::tfl_report_tokens(
-    .spec_object(.with_population_tokens(x0), c(table_sheets(), report_sheets()),
-                 unique(c(.study_keys$table, .study_keys$report))), id),
-    error = function(e) list())
+  # the defaults: without the report's own values
+  dflt <- .report_info_tokens(x, id, own = FALSE, sp = sp)
   go <- function(where, label) shiny::tags$button(
     type = "button", class = "pg-act btn btn-link", `data-act` = "goto", `data-name` = where, label)
   field <- function(k, label) {
@@ -537,6 +681,7 @@ $(document).on('shiny:value', function(e) {
                               else sprintf(t("(blank: step %s's analysis set, none chosen)"), .step_no("data")),
           if (nzchar(d)) d else ""),
         `data-kind` = "info", `data-name` = k, `data-key` = paste0("info:", k)),
+      if (identical(k, "OUTPUT_POPULATION") && own) .pg_set_text_note(x, id, v, d, t),
       if (identical(k, "OUTPUT_POPULATION"))
         shiny::div(class = "pg-from", go("ard", sprintf(t("The analysis set: step %s"), .step_no("data")))))
   }
@@ -552,6 +697,56 @@ $(document).on('shiny:value', function(e) {
     field("OUTPUT_TITLE", t("Report title")),   # (t("Title") is the study's)
     field("OUTPUT_POPULATION", t("Analysis set text")),
     field("OUTPUT_SECTION", t("Section")))
+}
+
+# Under the field of the analysis set's text: the text written (`text`) is
+# not the label of the set the report's data carry (`label`, "" for none):
+# the header prints the text all the same, over other numbers.  Nothing for
+# data of several sets (no text is made for it: its own is the one it
+# needs), as the check says it (tflspec's .check_set_text_rows(), spec
+# 4-2-3-2)
+.pg_set_text_note <- function(x, id, text, label, t) {
+  sets <- .adata_rows(x, id)
+  sets <- unique(sets$population_id[!.is_blank_v(sets$population_id) & .is_blank_v(sets$subjects_in)])
+  if (length(sets) > 1L || identical(as.character(text), as.character(label))) return(NULL)
+  shiny::div(class = "pg-from text-warning-emphasis", if (nzchar(label)) {
+    sprintf(t("The data's analysis set is \"%s\". The header prints the text written here."), label)
+  } else {
+    t("The data has no analysis set. The header prints the text written here.")
+  })
+}
+
+# The names of the report's RTF file and program (its TOC entry's `file` /
+# `program`; blank: the study's name), folded
+.page_fold <- function(title, ...) shiny::tags$details(class = "pg-card pg-lower", shiny::tags$summary(title), ...)
+
+# the file names' two fields: `e` what is said, `shown` what is used without
+.page_file_fields <- function(e, shown, t) {
+  field <- function(k, label) shiny::div(
+    class = "pg-field",
+    .pg_label(label, k, t = t),
+    shiny::tags$input(type = "text", class = "pg-in form-control form-control-sm",
+                      value = if (is.na(e[[k]] %||% NA)) "" else e[[k]],
+                      placeholder = basename(shown[[k]]), `data-kind` = "toc", `data-name` = k,
+                      `data-key` = paste0("toc:", k)))
+  .page_fold(t("File names"), shiny::div(class = "pg-grid", field("file", t("RTF file")),
+                                         field("program", t("Program"))))
+}
+
+# the study's file names (study.yml settings:, the report sheet's row of no report)
+.page_std_files_ui <- function(x, t) {
+  .page_file_fields(as.list(sheet_rows(x, "report", NA_character_)[1L, ]),
+                    list(file = "{output_id}.rtf", program = "{output_id}.R"), t)
+}
+
+.page_files_ui <- function(x, sp, id, t) {
+  info <- report_info(x, id)
+  shiny::tagList(
+    .page_file_fields(Find(function(e) identical(as.character(e$id), id), sp$study$toc$outputs) %||% list(), info, t),
+    # (the report's own `note:`, printed nowhere)
+    .page_fold(t("Remark"), help_tip(t("Kept in the report's file; not printed anywhere.")), shiny::tags$textarea(
+      class = "pg-in form-control form-control-sm", rows = 2, `data-kind` = "note", `data-key` = "note",
+      sp$outputs[[id]]$note)))
 }
 
 # rtfreporter's tokens: read only, what each is (folded: ten rows to read)
@@ -596,12 +791,17 @@ $(document).on('shiny:value', function(e) {
 }
 
 # the whole form of a target's page (a report, @<series>/<name>, NA: standard)
-.page_form_ui <- function(x, id, t) .pgs_keep_layers(.page_form_make(x, id, t))
-.page_form_make <- function(x, id, t) {
+.page_form_ui <- function(x, id, t, lang = "en") .pgs_keep_layers(.page_form_make(x, id, t, lang))
+.page_form_make <- function(x, id, t, lang) {
   sp <- .pgs_spec(x)
   if (is.null(sp)) return(shiny::p(class = "small text-muted", t("(no YAML spec)")))
   report <- !is.na(id) && !.is_pattern_id(id)
   if (report && is.null(sp$outputs[[id]])) return(NULL)
+  # (each badge says the file its value is written in, 3-14-2-1)
+  .with_badge_files(lapply(.pgs_files(sp, id), .written_say, lang = lang),
+                    .page_form_cards(x, sp, id, report, t))
+}
+.page_form_cards <- function(x, sp, id, report, t) {
   kind <- if (report) sp$outputs[[id]]$kind %||% "table"
   card <- function(title, call = NULL, ...) shiny::div(
     class = "pg-card",
@@ -634,6 +834,7 @@ $(document).on('shiny:value', function(e) {
       .page_tokens_ui(sp, id, t, kind),
       .page_builtins_ui(t))
     else card(t("Values to insert"), "(rtf_document(tokens =))", .page_study_tokens_ui(sp, t), .page_builtins_ui(t)),
+    if (report) .page_files_ui(x, sp, id, t),
     .page_paper_ui(sp, id, t, kind),
     .page_fn_ui(sp, id, "rtf_style", t, kind,
                 fields = Filter(function(f) !f$arg %in% .page_paper_moved$rtf_style,
@@ -643,7 +844,7 @@ $(document).on('shiny:value', function(e) {
                                 .pgs_fields$rtf_document)),
     # the content's call: rtf_tables() for a table or a listing, rtf_figures()
     # for a figure (a definition's: both)
-    if (!identical(kind, "figure")) .page_fn_ui(sp, id, "rtf_tables", t, kind),
+    if (!identical(kind, "figure")) .page_tables_ui(sp, id, t, kind, report),
     if (!report || identical(kind, "figure")) .page_fn_ui(
       sp, id, "rtf_figures", t, kind,
       extra = shiny::div(class = "d-flex flex-wrap gap-2 align-items-center",

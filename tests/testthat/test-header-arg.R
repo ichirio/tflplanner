@@ -31,9 +31,6 @@ test_that("the header argument: known by its type, read as the automatic one unt
 
 test_that("an edited header follows the columns: a line for a new variable, none for one gone, the texts kept", {
   skip_on_cran()
-  # (no page here to say that the card is drawn: `by` as it was is an edit)
-  old_win <- options(tflplanner.tpl_stale_window = 0)
-  on.exit(options(old_win), add = TRUE)
   home <- local_home()
   s <- header_study(home)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
@@ -44,7 +41,6 @@ test_that("an edited header follows the columns: a line for a new variable, none
     k <- which(vapply(cells, function(x) identical(x$text, "Characteristic"), NA))
     cells[[k]]$text <- "Variable"
     texts <- function() vapply(args()$col_header, function(x) x$text %||% "", "")
-    session$setInputs(tpl_step_next = list(id = "T-HDR", n = 1L))
     a <- args()
     a$col_header <- cells
     rv$p <- .write_report_population(rv$p, "T-HDR", NULL, output = .tpl_output(rv$p, "T-HDR", a))
@@ -170,6 +166,8 @@ test_that("a series of one's own whose template has a col_header and no automati
     "  - plan_cells: {categorical: \"{n} ({p}%)\"}",
     "  - plan_col_header: {header: \"{col_header}\"}", "    id: header"),
     file.path(dir, "templates", "t_baseline.yml"))
+  # (its cells write statistics, {n} ({p}%): the part files a series has)
+  file.copy(file.path(tflspec::tfl_series_dir("tflspec_v1"), c("ard_methods.yml", "ard_statistics.yml")), dir)
   id <- "own_series/t_baseline"
   dir.create(file.path(st, "spec", "outputs"), recursive = TRUE, showWarnings = FALSE)
   writeLines(c("spec_version: 3", "id: T-OWN", "kind: table", "label: Baseline", "template:", paste("  name:", id),

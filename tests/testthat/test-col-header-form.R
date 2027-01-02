@@ -66,7 +66,7 @@ test_that("the builder's header form writes the report's col_header", {
   # report's rows, and the study's look -- its copy of its series, whose
   # style_table has the stub -- is no study row since tflspec#1078
   p <- add_standard_defaults(add_output(new_planner(), "T-DM", type = "table"), "H1")
-  p <- set_sheet_rows(p, "layout", "T-DM", data.frame(stub_name = "row_label", stub_before = "TRUE"))
+  p <- .spec_set_item(p, "T-DM", "plan_stub", list(name = "row_label", before = TRUE))
   s <- new_study("H1", planner = p)
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A,
                           cards::ard_continuous(variables = AGE))
@@ -514,4 +514,47 @@ test_that("a text on each column of an inner variable's value (t_by_visit's head
   expect_identical(w$text[w$cols == "variable = CHG"], "Change")
   expect_identical(w$span[w$cols == "variable = CHG"], "each")
   expect_identical(header_line_needs(2L, header_names(now, keys)), keys)
+})
+
+test_that("a header the form draws and sends back as it is writes nothing: every template of the series that has one", {
+  skip_on_cran()
+  skip_if_quick()
+  home <- local_home()
+  dat <- e2e_study("HK-HDR", c("adsl", "adae", "adlb", "adtte", "adrs", "advs", "adex", "adtr"), home)
+  s <- suppressMessages(open_study("HK-HDR", home = home))
+  p <- s$planner
+  cases <- template_value_cases(s$path, dat$data)
+  for (cs in cases) {
+    o <- tflspec::tfl_set_report_set(tflspec::tfl_output(cs$id, cs$kind, label = cs$short,
+                                                         template = list(name = cs$name, args = cs$args)), "SAF")
+    p <- .spec_add_output(p, o, label = cs$short, population = "SAF")
+  }
+  n <- 0L
+  for (cs in cases) {
+    its <- builder_items(p, cs$id)
+    ch <- .builder_args(its, "plan_col_header")
+    if (!length(ch$header) || !is.list(ch$header)) next
+    d <- .header_df(ch$header)
+    # (the form's lines as the page draws them; a header it cannot show is not drawn)
+    lines <- header_read(d, "TRT01A")
+    if (is.null(lines)) next
+    rows <- header_write(lines)
+    n <- n + 1L
+    expect_true(.same_header(d, rows), label = cs$short)
+    expect_null(.builder_header_write(its, list(header = rows)), label = cs$short)
+    # a real edit of the header is written, and only the header
+    rows$text[which(!is.na(rows$text))[1L]] <- "Edited"
+    w <- .builder_header_write(its, list(header = rows))
+    expect_identical(w$fn, "plan_col_header", label = cs$short)
+    expect_identical(names(w$args), names(ch), label = cs$short)
+  }
+  expect_gt(n, 3L)
+})
+
+test_that("the same cells in another order of lines are the same header, a cell moved in its line is not", {
+  a <- data.frame(line = c("1", "1", "2", "2", "1"), cols = c("row_label", ".values", "row_label", ".values", "risk_diff"),
+                  text = c("A", "B", NA, NA, "C"), span = c(NA, "each", NA, NA, NA), stringsAsFactors = FALSE)
+  b <- a[c(1, 2, 5, 3, 4), ]
+  expect_true(.same_header(a, b))
+  expect_false(.same_header(a, a[c(2, 1, 3, 4, 5), ]))
 })

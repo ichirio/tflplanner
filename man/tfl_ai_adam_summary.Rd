@@ -47,8 +47,12 @@ code variable stands for, \code{"1 = <65 | 2 = >=65"}, from its value labels
 or the variable it pairs with -- \code{AGEGR1N} and \code{AGEGR1}, \code{ARMCD} and
 \code{ARM}, \code{PARAMCD} and \code{PARAM} -- when each code has one text) and \code{datasets} (\code{dataset}, \code{label},
 \code{records}, \code{subjects} -- the distinct \code{USUBJID}s, \code{NA} without one --
-\code{variables}), and \code{value_level} (the define's, one row an
-entry; none without a define).  \code{format()} gives the text.
+\code{variables}), \code{value_level} (the define's, one row an
+entry; none without a define) and \code{digits} (the decimals of each
+parameter: one row a PARAMCD, and unit when it has two, of each dataset
+with PARAMCD and a numeric \code{AVAL}; \code{parameter}, \code{unit}, \code{digits} --
+\code{NA} when not settled --, \code{source}, \code{share}, \code{n}, \code{note}; see Details).
+\code{format()} gives the text.
 }
 \description{
 What an AI chat needs to know of the study's data to draft its specs,
@@ -57,9 +61,26 @@ name, label and type, with the values of a character or factor variable
 that has few of them (SEX, AGEGR1, the arms, PARAMCD ...).  No record is
 written: what identifies a subject, a site or an investigator, dates and
 times never have their values or codes listed.
-Paste the text into the chat; never attach the datasets themselves.
 }
 \details{
+A value is listed when the variable has a code list (value labels, or its
+code beside it, \code{AVISIT} and \code{AVISITN}) or when two subjects or more have it; the others are
+counted ("and 3 values, each of one subject").  A variable whose label says it
+is free text (specify, verbatim, reported term, comment) has none listed.
+
+Paste the text into the chat; never attach the datasets themselves.
+
+The section "Digits by parameter" gives each parameter's decimals (of
+\code{AVAL}), counts and digits only, and names where each comes from, in
+this order: the define's value-level digits (\code{define}; a display format
+such as \verb{4.} without digits is 0); a character result column (\code{AVALC})
+that holds numbers, the digits as collected (\code{collected}); the values of
+\code{AVAL} (\code{estimated}: the least number of digits that covers 95 percent
+of the values, with the share it covers; a guess to confirm).  Long
+decimals (a unit conversion, a mean), fewer than five values or none are
+\code{not settled}: never a number.  The noise of floating point (\code{0.1 + 0.2}) is no decimal.  A parameter in two units (a unit variable such as
+\code{AVALU}, else \code{PARAM}, with two values for it) has a row for each.
+
 The summary's \code{variables} frame is what \code{\link[=tfl_ai_context]{tfl_ai_context()}} takes as
 \code{datasets}: \code{\link[=tfl_ai_check]{tfl_ai_check()}} then checks every dataset and variable an
 answer names against it.

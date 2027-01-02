@@ -33,7 +33,7 @@
 # The planner with its datasets' paths as delivered, and what changed:
 # list(planner, changed = data.frame(dataset, from, to))
 .datasets_as_delivered <- function(planner, study_path) {
-  d <- planner$ard$datasets
+  d <- .study_rows(planner, "datasets")
   none <- data.frame(dataset = character(), from = character(), to = character(),
                      stringsAsFactors = FALSE)
   if (is.null(d) || !nrow(d) || !"path" %in% names(d) || is.null(study_path)) {
@@ -45,7 +45,8 @@
   if (!any(ch)) return(list(planner = planner, changed = none))
   changed <- data.frame(dataset = as.character(d$dataset[ch]), from = as.character(d$path[ch]),
                         to = to[ch], stringsAsFactors = FALSE)
-  planner$ard$datasets$path[ch] <- to[ch]
+  d$path[ch] <- to[ch]
+  planner <- set_ard_rows(planner, "datasets", "", d)
   list(planner = planner, changed = changed)
 }
 
@@ -93,7 +94,7 @@
 .data_paths_apply <- function(planner, dp, study_path) {
   pr <- .data_paths_problems(dp)
   pr <- pr[!is.na(pr$given) & nzchar(pr$given), , drop = FALSE]
-  d <- planner$ard$datasets
+  d <- .study_rows(planner, "datasets")
   none <- data.frame(dataset = character(), from = character(), to = character(),
                      stringsAsFactors = FALSE)
   if (!nrow(pr) || is.null(d) || !nrow(d) || !"path" %in% names(d)) {
@@ -107,7 +108,8 @@
   from <- as.character(d$path[i])
   ch <- is.na(from) | to != from
   if (!any(ch)) return(list(planner = planner, changed = none))
-  planner$ard$datasets$path[i[ch]] <- to[ch]
+  d$path[i[ch]] <- to[ch]
+  planner <- set_ard_rows(planner, "datasets", "", d)
   list(planner = planner,
        changed = data.frame(dataset = pr$dataset[ch], from = from[ch], to = to[ch],
                             stringsAsFactors = FALSE))
@@ -120,7 +122,7 @@
 .data_files_note <- function(why, study) {
   if (is.na(why) || !grepl("cannot open the connection|cannot open file|No such file", why,
                            ignore.case = TRUE)) return(why)
-  d <- study$planner$ard$datasets
+  d <- .study_rows(study$planner, "datasets")
   if (is.null(d) || !nrow(d) || !"path" %in% names(d) || is.null(study$path)) return(why)
   p <- as.character(d$path)
   full <- ifelse(grepl("^(/|[A-Za-z]:)", p), p, file.path(study$path, p))

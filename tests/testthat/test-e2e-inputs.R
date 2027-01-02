@@ -24,6 +24,7 @@ test_that("inputs set in the page arrive in order, and no empty update is sent",
     "};",
     "runApp(shinyApp(ui, server), port = %dL, launch.browser = FALSE)"),
     normalizePath(log, "/", FALSE), port)
+  code <- paste(.e2e_guard_code(), code)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),
                                env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                                stdout = "|", stderr = "2>&1")
@@ -48,7 +49,7 @@ test_that("inputs set in the page arrive in order, and no empty update is sent",
     if (!is.null(r$exceptionDetails)) stop("JS: ", r$exceptionDetails$exception$description %||% "error")
     r$result$value
   }
-  b$Page$navigate(url)
+  b$Page$navigate(url, timeout_ = 60)
   ok <- js(paste0("(async () => { const t0 = Date.now(); while (Date.now() - t0 < 30000) {",
                   " if (window.Shiny && Shiny.shinyapp && Shiny.shinyapp.isConnected() &&",
                   " document.getElementById('f30')) return true;",

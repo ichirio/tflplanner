@@ -1,0 +1,26 @@
+spec_version: 3
+id: 14.3.4.4
+kind: table
+label: 'Shift in Laboratory Reference Range Category from Baseline to Last Post-Baseline Value'
+template:
+  name: tflspec_v1/t_shift
+  from: ADLB
+  by: TRT01A
+  baseline: BNRIND
+  post: ANRIND
+  value_labels:
+    PARAMCD: !r study$codelists$PARAMCD
+    BNRIND: !r study$codelists$BNRIND
+    ANRIND: !r study$codelists$ANRIND
+data:
+  # ADLB has no record of its own for the last value: the report keeps, for each subject and
+  # test, the last record after baseline (the template leaves this choice to the report)
+  - id: rec_sub
+    where: !r PARAMCD %in% c("HGB", "NEUT", "PLAT", "ALT", "AST", "BILI") & !ABLFL %in% "Y" & AVISIT != "WORST POST-BASELINE"
+    then: !r 'dplyr::arrange(dplyr::desc(AVISITN)) |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE) |> range_levels(c("BNRIND", "ANRIND"))'
+page:
+  footnotes:
+    '1':
+      left: 'Columns: reference range category of the last post-baseline value, the record of the latest scheduled visit after baseline that a subject has for the test.'
+    '2':
+      left: Percentages are based on the number of subjects in the treatment group (N).

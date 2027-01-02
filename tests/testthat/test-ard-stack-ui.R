@@ -4,14 +4,14 @@ test_that("the ARD tab: the outline, a stack's form, one inside it, grouping and
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner <- first_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
+  s$planner <- start_summary_table(s$planner, "T1", "data/adam/adsl.rds", adsl,
                            "SAFFL", "TRT01A", c("AGE", "SEX"), description = "Demographics")
   # (T1's header prints N: the subjects per group counted for it.  The
   # study's header is its copy of its series since tflspec#1078 -- the test
-  # series' style_table has no column header with {n} -- so first_table()
+  # series' style_table has no column header with {n} -- so the starter
   # writes no BIGN of itself)
   s$planner <- add_group_n(s$planner, "T1", "TRT01A")
-  s$planner <- first_table(s$planner, "T2", "data/adam/adsl.rds", adsl,
+  s$planner <- start_summary_table(s$planner, "T2", "data/adam/adsl.rds", adsl,
                            "SAFFL", "TRT01A", c("AGE", "SEX"), stack = FALSE)
   save_study(s)
   shiny::testServer(server_for("ST"), {

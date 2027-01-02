@@ -1,9 +1,8 @@
 # The table builder: a summary table (columns = one key, rows = variables)
 # described the way one thinks of it -- which arms in which order, which
 # variables in which order with which label and levels, which statistics
-# with how many decimals -- instead of sheet rows.  It reads that from the
-# same sheets the grids show and writes it back to them, so the two views
-# never disagree; and it shows the table as it will print.
+# with how many decimals.  It reads that from the report's items in the spec
+# and writes it back into them, and it shows the table as it will print.
 
 #' The rows the builder offers for a continuous variable
 #'
@@ -45,26 +44,9 @@ builder_stats <- function() {
   stats::setNames(as.integer(d$digits), trimws(d$statistic))
 }
 
-# The study's rule (its default rows of the `digits` sheet), else the
-# standards': the decimals a report's statistic has unless it says its own
-.study_digits <- function(x) {
-  r <- .std_digits()
-  d <- x$sheets$digits
-  if (!is.null(d) && nrow(d)) {
-    d <- d[is.na(d$output_id) & is.na(d$variable), , drop = FALSE]
-    r[trimws(d$statistic)] <- as.integer(d$digits)
-  }
-  r
-}
-
-# A report's rule: its own rows (variable blank) over the study's
-.report_digits <- function(x, id) {
-  r <- .study_digits(x)
-  own <- sheet_rows(x, "digits", id)
-  own <- own[is.na(own$variable), , drop = FALSE]
-  r[trimws(own$statistic)] <- as.integer(own$digits)
-  r
-}
+# A report's rule: the standards' decimals (a plan_digits() of the spec
+# puts its decimals in the templates, not in a rule of the report's)
+.report_digits <- function(x, id) .std_digits()
 
 # What a row's own digits (cells$digits "1,2") give its statistics; none
 # there, its template's own ("{mean:.1f}": the spec's way, #417)
@@ -101,6 +83,21 @@ builder_stats <- function() {
 
 # which format, with how many decimals, a template is; one the standards do
 # not have is the table's own ("own", `own` the template)
+# (a cell with conditions, `[!r n == 0 ~ '0', "{n} ({p:.1f%})"]`: the
+# conditions, `conds`, and the format after them, `fallback`, the form's own;
+# NA: none after them.  NULL: no conditions)
+.cat_chain <- function(args) {
+  x <- args$categorical %||% args$default
+  s <- .cells_single_parse(if (inherits(x, "tfl_r")) list(x) else x)
+  if (length(s$conds)) s
+}
+# ... as the card says them: "n == 0 \u2192 0"
+.cat_conds_text <- function(chain) {
+  paste(vapply(chain$conds, function(cond) {
+    if (!cond$ok) return(.cells_entry_text(cond$raw))
+    paste(cond$col, cond$op, .cells_value_r(cond$value), "\u2192", cond$tpl)
+  }, ""), collapse = "; ")
+}
 .cat_read <- function(tpl) {
   f <- .cat_formats()
   if (is.na(tpl)) return(list(key = f$key[1L], pct = 1))
@@ -129,9 +126,4 @@ builder_stats <- function() {
 .split_list <- function(x) {
   if (is.null(x) || is.na(x) || !nzchar(x)) return(character())
   trimws(strsplit(x, "|", fixed = TRUE)[[1L]])
-}
-
-# a report's rows of a sheet, its own before the defaults it inherits
-.rows_for <- function(p, sheet, id) {
-  rbind(sheet_rows(p, sheet, id), inherited_rows(p, sheet, id))
 }

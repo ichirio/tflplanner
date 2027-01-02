@@ -33,11 +33,11 @@ test_that("spec: tflspec 1-17-6 (SR1477) a population's condition is read on the
   s <- new_study("CS")
   dir.create(file.path(s$path, "data/adam"), recursive = TRUE, showWarnings = FALSE)
   saveRDS(cards::ADSL, file.path(s$path, "data/adam/adsl.rds"))
-  s$planner$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"), "datasets")
-  s$planner$ard$populations <- .normalize_ard_sheet(data.frame(
+  s$planner <- set_ard_rows(s$planner, "datasets", "", data.frame(
+    dataset = "ADSL", level = "adam", path = "data/adam/adsl.rds"))
+  s$planner <- set_ard_rows(s$planner, "populations", "", data.frame(
     population_id = c("SAF", "BIG"), dataset = "ADSL",
-    where = c("SAFFL == \"Y\"", "AGE > cutoff")), "populations")
+    where = c("SAFFL == \"Y\"", "AGE > cutoff")))
   assign("cutoff", 0, envir = globalenv())
   on.exit(rm("cutoff", envir = globalenv()), add = TRUE)
   n <- .an_data_counts(s)

@@ -20,7 +20,9 @@ or \code{study}.}
 \item{rows}{The rows, edited.}
 }
 \value{
-\code{ard_rows()}: a data frame; \code{set_ard_rows()}: the \code{tflplanner}.
+\code{ard_rows()}: a data frame; \code{set_ard_rows()}: the \code{tflplanner},
+the change written into the report's SPEC.  The analyses of a report
+made from a template are its template's: changing them is an error.
 }
 \description{
 \code{ard_rows()} gives the rows of an ARD definition sheet the app shows for
@@ -29,7 +31,7 @@ sheets are the study's);
 \code{set_ard_rows()} puts them back, edited.
 }
 \examples{
-x <- new_planner()
+x <- new_planner(series = "tflspec_v1")
 ard_rows(x, "datasets")  # the datasets of the ARD definition (none yet)
 ard_rows(x, "analyses", "T-1")  # a report's analyses
 }

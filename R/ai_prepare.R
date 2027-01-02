@@ -92,8 +92,13 @@
 #'   last call's settings, `ai/prepare.yml` (see *Repeating a call*).
 #' @param adam The ADaM folder, from `dir` (relative) or absolute.
 #' @param study_id,title The study's id and title, for a new study folder.
-#' @param toc_sheet,sheets As [tfl_ai_read_shell()]: the TOC sheet when the
-#'   guess is wrong, the sheets to keep.
+#' @param toc_sheet As [tfl_ai_read_shell()]: the TOC sheet when the guess is
+#'   wrong.
+#' @param sheets The sheets every request gets, whole: they are written once,
+#'   to `ai/general_sheets.md`, which each request names.  `NULL`, the
+#'   default: the shells' general sheets -- by their names: conventions,
+#'   instructions, notes, a legend, abbreviations -- that are no shells
+#'   themselves; `character()` for none.
 #' @param size,language,workbook,max_chars As [tfl_ai_write_requests()]:
 #'   the reports a request holds (`NULL`, the default: 1), the language of
 #'   the assumptions -- and of the agent's questions in the chat: it is
@@ -133,17 +138,18 @@
 #'   whatever tool the PC has (PowerShell, Python, R).  `character()`
 #'   (default): neither, and `AGENTS.md` says not to open them.
 #' @param docs Documents the agent may read for what a request leaves
-#'   unclear (a SAP, a data guide): their paths.  A study's documents live
-#'   in the study folder (its `docs/`): one inside the folder is read where
-#'   it is, never copied -- a `.md` / `.txt` at its own path; a `.docx`,
-#'   `.pptx`, `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html`, which
-#'   an agent in the editor cannot read well, as its
-#'   text written to `ai/docs/<name>.md` ([tfl_ai_doc_text()]: the headings
-#'   and tables kept).  One outside the study folder is copied into
-#'   `ai/docs/` (the agent works in the study folder), the text beside it
-#'   for those kinds.  `AGENTS.md` names what the agent reads and which
-#'   document a text stands for; the agent reads no other document.  `NULL`
-#'   (default): none.
+#'   unclear (a SAP, a data guide): their paths.  Every one stands in the
+#'   study's `docs/`: one inside the study folder stays where it is, one
+#'   from elsewhere is copied there (another file of that name in `docs/`
+#'   stops; to replace it, put the new file over it).  `ai/docs/` holds the
+#'   text the agent and the send read: for a `.docx`, `.pptx`, `.pdf`,
+#'   workbook, `.csv` / `.tsv`, `.rtf` or `.html`, which an agent in the
+#'   editor cannot read well, the text written to `ai/docs/<name>.md`
+#'   ([tfl_ai_doc_text()]: the headings and tables kept); for a `.md`,
+#'   `.txt` or other text file, its copy.  A document an earlier version
+#'   put into `ai/docs/` and named from there stays there, its text beside
+#'   it.  `AGENTS.md` names what the agent reads and which document a text
+#'   stands for; the agent reads no other document.  `NULL` (default): none.
 #' @param agent_max_reads How many times for a request the agent may open
 #'   a file or run a command beyond the request and the files it names;
 #'   then it asks, or marks what is unclear to confirm, and goes on.
@@ -388,8 +394,16 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   }
   step("workbook")
   shell <- do.call(tfl_ai_read_shell, c(list(toc), Filter(Negate(is.null), list(
-    toc_sheet = toc_sheet, sheets = sheets, shells = shells, toc_cols = toc_cols,
+    toc_sheet = toc_sheet, shells = shells, toc_cols = toc_cols,
     sheet_roles = sheet_roles))))
+  # the sheets for every request: the ones given, else the general ones
+  if (is.null(sheets)) {
+    sheets <- .ai_general_sheets(shell$sheets)
+  } else {
+    if (is.numeric(sheets)) sheets <- shell$sheets$sheet[sheets]
+    .ai_shell_keep(shell$cells, shell$info, shell$toc, NULL, NULL, sheets, fn)
+  }
+  shell$args["sheets"] <- list(if (length(sheets)) sheets)
   # the report numbers each shell sheet writes, and which its request makes:
   # the person's over the rule's: the saved in the study, the given over
   # them (NA: back to the rule) -- one mapping for the numbers, the TOC
@@ -414,6 +428,7 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
   # (what the workbook's reading could not find, as the numbers left it)
   hint <- .ai_shell_hint(shell)
   sets <- NULL
+  written_kept <- NULL
   if (dry && identical(unit, "sheet") && !is.null(shell$shells)) {
     # the shell sheets' requests (as written)
     sz <- size %||% 1L
@@ -464,16 +479,32 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     # 6-2-7-3 (3): instruction files of another version made again first
     # (one line names the backup); then the package-made instruction files
     # as they are, for the backup of what this call replaces
+    # (the stops of the requests' writing -- a report asked for already, requests
+    # there -- come before anything is replaced: the instruction files, the
+    # data.yml's sets, the summary, the sheets' text)
+    was <- options(tflplanner.ai_requests_check = TRUE)
+    tryCatch(tfl_ai_write_requests(dir, shell, ad, size = size, language = language,
+                                   max_chars = max_chars, workbook = workbook,
+                                   overwrite = if (isTRUE(add)) overwrite else TRUE, add = add,
+                                   templates = templates, unit = unit, outputs = outputs), finally = options(was))
     .ai_kit_remake(dir)
     kit_snap <- .ai_kit_snapshot(dir)
     sets <- .ai_toc_sets(dir, shell$toc, ad$variables)
     files <- c(files, .ai_toc_sets_add(dir, sets))
+    # (the files made from the data a person edited are kept: .ai_written_keep())
+    written_snap <- .ai_written_snapshot(dir)
+    # (and when a later step stops)
+    on.exit(if (!is.null(written_snap)) .ai_written_keep(dir, written_snap, fn), add = TRUE)
     tflspec::.ai_write_text(format(ad), file.path(ai, "adam_summary.md"))
     # a workbook added: its text beside the first's
     shell_md <- if (isTRUE(add)) {
       paste0("toc_shell-", tools::file_path_sans_ext(basename(toc)), ".md")
     } else "toc_shell.md"
     tflspec::.ai_write_text(format(shell), file.path(ai, shell_md))
+    # the sheets for every request: once for all, not in each request's text
+    general <- shell$args$sheets
+    files <- c(files, .ai_general_write(ai, shell, add = isTRUE(add)))
+    shell$args["sheets"] <- list(NULL)
     req <- tfl_ai_write_requests(dir, shell, ad, size = size, language = language,
                                  max_chars = max_chars, workbook = workbook,
                                  overwrite = if (isTRUE(add)) overwrite else TRUE, add = add,
@@ -495,7 +526,8 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
         f <- file.path(dir, req$file[i])
         ids <- strsplit(req$outputs[i], ", ", fixed = TRUE)[[1L]]
         dec <- .ai_decisions_block(dir, ids, section = .ai_request_section(shell, req$outputs[i]))
-        txt <- c(.ai_agent_request_head(req$request[i], ids = ids, build = .ai_build_on(dir)), dec,
+        txt <- c(.ai_agent_request_head(req$request[i], ids = ids, build = .ai_build_on(dir)),
+                 .ai_general_line(general), dec,
                  .ai_toc_sets_block(sets, ids),
                  readLines(f, warn = FALSE, encoding = "UTF-8"))
         tflspec::.ai_write_text(txt, f)
@@ -613,13 +645,16 @@ tfl_ai_prepare <- function(dir, toc, adam = "adam", study_id = "STUDY-01", title
     # the versions that made them recorded
     .ai_kit_backup(dir, kit_snap, fn)
     .ai_kit_record(dir)
+    written_kept <- .ai_written_keep(dir, written_snap, fn)
+    .ai_written_record(dir, written_snap)
+    written_snap <- NULL
   }
   structure(list(requests = req, toc = tc, shells = shl, counts = counts,
                  sheets = shell$sheets, numbers = nums, adam = ad, data_paths = data_paths,
                  populations = sets,
                  files = unique(files), hint = hint, next_steps = nxt, dry_run = dry,
                  agent_prompt = agent_prompt, agent_files = agent_files,
-                 templates = templates,
+                 templates = templates, written_kept = written_kept,
                  workbook = basename(toc)),
             class = "tfl_ai_prepared")
 }

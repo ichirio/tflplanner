@@ -11,26 +11,26 @@ test_that("a template figure's preview draws the picture, says when the definiti
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_km",
-                      modal_id = "ZZ-8", modal_desc = "", modal_section = "")
+                      modal_id = "F-ZZ-8", modal_desc = "Own title", modal_section = "")
     suppressWarnings(session$setInputs(add_ok = 1))
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("ZZ-8", "figure"), list(by = "TRT01A", param = "TTSKIN", population = "SAF"))
+    tpl_fill(session, output, "F-ZZ-8", list(by = "TRT01A", param = "TTSKIN", population = "SAF"))
     expect_identical(.tpl_of(rv$p, "F-ZZ-8")$name, "tflspec_v1/f_km")
     session$setInputs(target = "F-ZZ-8", nav = "make", step = "content", content_nav = "content",
                       fig_right = "code")
-    expect_match(add_html(output$tpl_fig_out$html), "Update preview draws the figure", fixed = TRUE)
+    expect_match(add_html(output$tpl_fig_out$html), "Trial run draws the figure", fixed = TRUE)
     # (the code tab is what is looked at: the result tab is not put in front)
-    suppressWarnings(session$setInputs(tpl_fig_preview = 1))
+    suppressWarnings(press_preview(session))
     expect_match(add_html(output$tpl_fig_out$html), "data:image/png;base64,", fixed = TRUE)
-    expect_false(grepl("Changed: preview again", add_html(output$tpl_fig_out$html), fixed = TRUE))
+    expect_false(grepl("Changed since this preview", add_html(output$tpl_fig_out$html), fixed = TRUE))
     expect_true(is.na(add_nav(shown, "fig_right")))
     # a definition changed since: said above the picture
     session$setInputs(tpl_tflspec_v1_f_km__conf_level = 0.9)
-    expect_match(add_html(output$tpl_fig_out$html), "Changed: preview again", fixed = TRUE)
+    expect_match(add_html(output$tpl_fig_out$html), "Changed since this preview", fixed = TRUE)
     # a required argument emptied: the preview waits for it; the tab shown stays (#1234)
     suppressWarnings(session$setInputs(fig_right = "code", tpl_tflspec_v1_f_km__by = ""))
     expect_null(add_args(rv$p, "F-ZZ-8")$by)
-    suppressWarnings(session$setInputs(tpl_fig_preview = 2))
+    suppressWarnings(press_preview(session))
     expect_match(add_text(output$tpl_fig_out$html), "Required arguments are empty (the preview waits for them): by (", fixed = TRUE)
     expect_true(is.na(add_nav(shown, "fig_right")))
   })
@@ -61,10 +61,10 @@ test_that("a template figure with a set: its preview and its expanded code are t
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template", modal_tpl_figure = "tflspec_v1/f_km",
-                      modal_id = "SJ-1", modal_desc = "", modal_section = "")
+                      modal_id = "F-SJ-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("SJ-1", "figure"), list(param = "TTSKIN", population = "SAF", by = "TRT01A"))
+    tpl_fill(session, output, "F-SJ-1", list(param = "TTSKIN", population = "SAF", by = "TRT01A"))
     rid <- "F-SJ-1"
     expect_identical(.o_population(rv$p$spec$outputs[[rid]]), "SAF")
     # (the result tabs as the browser has them: Report result selected)
@@ -72,7 +72,7 @@ test_that("a template figure with a set: its preview and its expanded code are t
                       fig_right = "result")
     # the preview: tflspec is given the study the program writer has, so the
     # figure is drawn from the set's subjects (its code makes them first)
-    suppressWarnings(suppressMessages(session$setInputs(tpl_fig_preview = 1)))
+    suppressWarnings(suppressMessages(press_preview(session)))
     expect_match(add_html(output$tpl_fig_out$html), "data:image/png;base64,", fixed = TRUE)
     expect_s3_class(seen$study, "tfl_study_spec")
     expect_identical(seen$study$dir, rv$p$spec$study$dir)
@@ -81,7 +81,7 @@ test_that("a template figure with a set: its preview and its expanded code are t
     # a set tflspec cannot make the subjects of: said in the pane, no picture
     # and no R error
     seen$refuse <- TRUE
-    suppressWarnings(suppressMessages(session$setInputs(tpl_fig_preview = 2)))
+    suppressWarnings(suppressMessages(press_preview(session)))
     pane <- add_text(output$tpl_fig_out$html)
     expect_match(pane, "The figure could not be drawn:", fixed = TRUE)
     expect_match(pane, "the figure would draw every subject", fixed = TRUE)
@@ -101,13 +101,13 @@ test_that("Add writes no argument from the dialog: minimal, none; full, the samp
                                  c("from", "subject_from", "population"))
     # (the tests' reports are minimal, helper-app.R: nothing written)
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
-                      modal_id = "ZD-1", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZD-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     expect_false(any(c("continuous", "categorical") %in% own("T-ZD-1")))
     # (full: the samples of the arguments with no default, in the fields)
     suppressMessages(setup_tflplanner(report_params = "full"))
     session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
-                      modal_id = "ZD-2", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZD-2", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 2)))
     args <- add_args(rv$p, "T-ZD-2")
     smp <- Filter(function(x) is.null(x$default) && length(x$sample), .tpl_params(nm))
@@ -120,7 +120,7 @@ test_that("Add writes no argument from the dialog: minimal, none; full, the samp
     suppressMessages(setup_tflplanner(report_params = "minimal"))
     # (a field changed in the builder is written: FALSE as the flag, not "false")
     session$setInputs(add = 3, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
-                      modal_id = "ZD-3")
+                      modal_id = "T-ZD-3")
     suppressMessages(session$setInputs(add_ok = 3))
     tpl_fill(session, output, "T-ZD-3", list(population = "SAF", by = "TRT01A", continuous = "AGE",
                                               total_label = "All", missing_row = FALSE))
@@ -136,10 +136,10 @@ test_that("a switch to t_summary and back keeps the report's set by one rule, as
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_shift",
-                      modal_id = "ZZ-7", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZZ-7", modal_desc = "Own title", modal_section = "")
     suppressMessages(session$setInputs(add_ok = 1))
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("ZZ-7", "table"), list(population = "SAF", by = "TRT01A"))
+    tpl_fill(session, output, "T-ZZ-7", list(population = "SAF", by = "TRT01A"))
     session$setInputs(target = "T-ZZ-7", nav = "make", step = "content", content_nav = "content")
     invisible(suppressMessages(output$tpl_card$html))
     session$setInputs(tpl_switch = "tflspec_v1/t_summary")
@@ -171,19 +171,19 @@ test_that("a template with no population: no ARD run and no error note, the prev
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
-                      modal_id = "ZZ-8", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZZ-8", modal_desc = "Own title", modal_section = "")
     # (the dialog's population field: the analysis set's tip, not tflspec's note)
     dlg <- add_html(add_modal(shown))
     expect_false(grepl("not a template parameter", dlg, fixed = TRUE))
     suppressMessages(session$setInputs(add_ok = 1))
     # (its arguments then put in the builder, spec 2-4-1)
-    tpl_fill(session, output, .id_with_prefix("ZZ-8", "table"), list(population = "SAF", by = "TRT01A", categorical = "EOSSTT"))
+    tpl_fill(session, output, "T-ZZ-8", list(population = "SAF", by = "TRT01A", categorical = "EOSSTT"))
     session$setInputs(target = "T-ZZ-8", nav = "make", step = "data", content_nav = "content")
     expect_false(grepl("not a template parameter", add_html(output$tpl_card_data$html), fixed = TRUE))
     session$setInputs(tpl_tflspec_v1_t_summary__population = "")
     expect_identical(.tpl_missing_report(rv$p, "T-ZZ-8"), "population")
     n0 <- length(shown$notes)
-    suppressWarnings(session$setInputs(tpl_preview = 1))
+    suppressWarnings(press_preview(session))
     new <- shown$notes[-seq_len(n0)]
     expect_length(new, 1L)
     expect_identical(new[[1L]]$type, "warning")
@@ -240,16 +240,16 @@ test_that("Add from a series template reads the study's copy; one the study has 
     # (the study's copy is made with the study, or by the series screen: here
     # by hand, nothing on adding the report)
     invisible(tfl_copy_templates(dir, nm))
-    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "TC-1",
-                      modal_desc = "", modal_tpl_table = nm)
+    session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_id = "T-TC-1",
+                      modal_desc = "Own title", modal_tpl_table = nm)
     session$setInputs(add_ok = 1)
     expect_true("T-TC-1" %in% rv$p$outputs$output_id)
     expect_false(any(grepl("Copied the template", add_notes(shown), fixed = TRUE)))
     # a series template the study has no copy of: not added, said
     unlink(.tpl_copy_file(dir, nm))
     n <- length(shown$notes)
-    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_id = "TC-2",
-                      modal_desc = "", modal_tpl_table = nm)
+    session$setInputs(add = 2, modal_type = "table", modal_how = "template", modal_id = "T-TC-2",
+                      modal_desc = "Own title", modal_tpl_table = nm)
     session$setInputs(add_ok = 2)
     expect_false("T-TC-2" %in% rv$p$outputs$output_id)
     new <- add_notes(shown)[seq_len(length(shown$notes) - n) + n]
@@ -274,12 +274,13 @@ test_that("a template with no argument of role population: no population field, 
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template",
-                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "NR-1", modal_desc = "")
+                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "T-NR-1", modal_desc = "Own title")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its arguments in the builder, spec 2-4-1: no field of a set)
-    tpl_fill(session, output, "T-NR-1", list(by = "TRT01A"))
+    # (read before the value: an edit leaves the card as it is drawn)
     h <- paste0(add_html(output$tpl_card_data$html), add_html(output$tpl_card_ard$html),
                 add_html(output$tpl_card$html))
+    tpl_fill(session, output, "T-NR-1", list(by = "TRT01A"))
     expect_false(grepl("tpl_tflspec_v1_t_summary__population", h, fixed = TRUE))
     expect_match(h, 'id="tpl_tflspec_v1_t_summary__by"', fixed = TRUE)
     expect_identical(.tpl_of(rv$p, "T-NR-1")$args$by, "TRT01A")
@@ -298,7 +299,7 @@ test_that("the argument of role population is a pick of the study's populations;
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template",
-                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "RP-1", modal_desc = "")
+                      modal_tpl_table = "tflspec_v1/t_summary", modal_id = "T-RP-1", modal_desc = "Own title")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     # (its field in the builder's data step, spec 2-4-1)
     tpl_fill(session, output, "T-RP-1")
@@ -350,7 +351,7 @@ test_that("the builder's fields follow the template's dataset pick: a field's co
       sub("</select>.*$", "", substr(h, at, nchar(h)))
     }
     session$setInputs(add = 1, modal_type = "figure", modal_how = "template",
-                      modal_tpl_figure = nm, modal_id = "BX-1", modal_desc = "", modal_section = "")
+                      modal_tpl_figure = nm, modal_id = "F-BX-1", modal_desc = "Own title", modal_section = "")
     suppressWarnings(suppressMessages(session$setInputs(add_ok = 1)))
     tpl_fill(session, output, "F-BX-1")
     # (`value` reads vars(rec_sub), the row its `from` fills: no dataset

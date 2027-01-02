@@ -24,17 +24,8 @@ is \code{\link[=use_imported_ard]{use_imported_ard()}}.  The figure's program th
 \code{ard}, for the items of the report that print its numbers.
 }
 \examples{
-# a home in the temporary folder: used in this R session only, nothing
-# is written to your settings
-old <- options(tflplanner.home = NULL)
-setup_tflplanner(home = tempfile("tflplanner-home"))
-\donttest{
-# (a few seconds: the sample study and its data)
-s <- create_sample_study(run = FALSE)
+x <- add_output(new_planner(series = "tflspec_v1"), "T-1")
+x <- add_output(x, "F-1", type = "figure")
 # the figure reads the ARD of a table of the study
-p <- set_fig_ard_source(s$planner, "14.2.1", "table:14.1.1")
-p$sheets$report[which(p$sheets$report$output_id == "14.2.1"),
-                c("output_id", "ard_source")]
-}
-options(old)
+x <- set_fig_ard_source(x, "F-1", "table:T-1")
 }

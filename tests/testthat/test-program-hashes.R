@@ -2,20 +2,24 @@
 # a new session's first save makes no program it does not write, and writes
 # the same files as without the record.
 
+# The record as a session that has only loaded the package holds it: what
+# .onLoad() reads of the packages installed stays (.made_by() names them in a
+# study's state: without the versions, another R takes the state for another
+# build's and reads and writes it again at its open)
+hashes_forget <- function() {
+  rm(list = setdiff(ls(.code_hash_rec, all.names = TRUE), c("builds", "versions")),
+     envir = .code_hash_rec)
+}
+
 # A new R session as far as the save is concerned: every cache of the spec
 # and the programs emptied, the record read again from its file
 hashes_fresh <- function() {
-  for (e in .spec_base_cache$entries) unlink(e$was$dir, recursive = TRUE)
-  .spec_base_cache$entries <- NULL
-  for (k in c("out", "p", "meta", "codelists")) .spec_sync_cache[[k]] <- NULL
   .ard_spec_cache$kept <- NULL
   for (e in list(.program_cache, .ard_prog_cache, .put_cache, .state_cache, .batch_cache)) {
     rm(list = ls(e, all.names = TRUE), envir = e)
   }
   .code_hash_flush()
-  builds <- .code_hash_rec$builds
-  rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
-  .code_hash_rec$builds <- builds
+  hashes_forget()
   invisible()
 }
 
@@ -145,17 +149,66 @@ test_that("a figure's packages are recorded with its checksum; a record without 
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
   hashes_skip_new_library(libs)
   expect_identical(n, 0L)
-  # a record of an earlier version, the checksum with no packages: not known,
-  # so each program is made once
+  # a record of an earlier version, the checksum with no packages, and no
+  # program in the study: each is made once
   f <- .code_hash_file()
   e <- readRDS(f)
   expect_true(id %in% names(e))
   saveRDS(e[!endsWith(names(e), " libs")], f)
+  unlink(list.files(file.path(s$path, study_layout()[["programs_tfl"]]), "[.]R$", full.names = TRUE))
   hashes_fresh()
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
   expect_identical(n, length(cards))
   expect_true("ggsurvfit" %in% .fig_setup_libs(p))
   expect_identical(n, length(cards))
+})
+
+test_that("without a record the figures' packages are read from the study's programs, none made; not from one edited by hand", {
+  skip_on_cran()
+  local_home()
+  s <- hashes_new_copy()
+  figs <- Filter(function(id) identical(report_info(s$planner, id)$type, "figure"), s$planner$outputs$output_id)
+  dir <- file.path(s$path, study_layout()[["programs_tfl"]])
+  file_of <- function(id) file.path(dir, report_info(s$planner, id)$program)
+  made <- character()
+  prog <- program_code
+  local_mocked_bindings(program_code = function(x, output_id, ...) {
+    made <<- c(made, output_id)
+    c(prog(x, output_id, ...), if (identical(output_id, figs[1L])) "p <- ggsurvfit(fit)")
+  })
+  # (the first figure's program written with a call of ggsurvfit's)
+  unlink(file_of(figs[1L]))
+  hashes_fresh()
+  hashes_title_save(s$meta$study_id)
+  expect_true(any(grepl("ggsurvfit(fit)", readLines(file_of(figs[1L])), fixed = TRUE)))
+  setup <- readLines(file.path(dir, .fig_setup_file))
+  expect_true("library(ggsurvfit)" %in% setup)
+  # the first save of a new build: no checksum of this build is there
+  no_record <- function() {
+    hashes_fresh()
+    unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
+    made <<- character()
+  }
+  no_record()
+  now <- hashes_title_save(s$meta$study_id)
+  expect_identical(intersect(made, figs), character())
+  expect_identical(readLines(file.path(dir, .fig_setup_file)), setup)
+  # its call taken out by hand: the definition's program says it, not the file
+  x <- readLines(file_of(figs[1L]))
+  writeLines(x[!grepl("ggsurvfit(", x, fixed = TRUE)], file_of(figs[1L]))
+  no_record()
+  .use_study(s$path)
+  expect_true("ggsurvfit" %in% .fig_setup_libs(now$planner))
+  expect_identical(made, figs[1L])
+  # what a file says is not recorded: the file gone, its definition's program is asked
+  no_record()
+  k <- Filter(function(id) !length(.fig_libs(now$planner, id)), figs)[1L]
+  expect_false(is.na(k))
+  expect_false(k %in% made)
+  unlink(file_of(k))
+  local_mocked_bindings(program_code = function(x, output_id, ...) c(prog(x, output_id, ...), "p <- ggsurvfit(fit)"))
+  .program_cache$code[[k]] <- NULL
+  expect_identical(.fig_libs(now$planner, k), "ggsurvfit")
 })
 
 test_that("a program edited by hand is written again whatever the record says", {
@@ -187,13 +240,8 @@ test_that("the record keeps a few input md5s a program, the newest first, and it
   local_home()
   local_code_context()
   .code_context$root <- file.path(tflplanner_home(), "a-study")
-  builds <- .code_hash_rec$builds
-  on.exit({
-    rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
-    .code_hash_rec$builds <- builds
-  }, add = TRUE)
-  rm(list = ls(.code_hash_rec, all.names = TRUE), envir = .code_hash_rec)
-  .code_hash_rec$builds <- builds
+  on.exit(hashes_forget(), add = TRUE)
+  hashes_forget()
   for (i in 1:5) .code_hash_put("T1", paste0("k", i), paste0("h", i))
   expect_identical(names(.code_hash_rec$entries$T1), c("k5", "k4", "k3"))
   expect_identical(.code_hash_get("T1", "k4"), "h4")
@@ -205,11 +253,11 @@ test_that("the record keeps a few input md5s a program, the newest first, and it
   expect_true(file.exists(f))
   expect_length(list.files(dirname(f)), 1L)
   # read back in a new session
-  rm(list = setdiff(ls(.code_hash_rec, all.names = TRUE), "builds"), envir = .code_hash_rec)
+  hashes_forget()
   expect_identical(.code_hash_get("T1", "k5"), "h5")
   # a file that does not read: an empty record
   writeLines("not an rds", f)
-  rm(list = setdiff(ls(.code_hash_rec, all.names = TRUE), "builds"), envir = .code_hash_rec)
+  hashes_forget()
   expect_null(.code_hash_get("T1", "k5"))
   # no study: nothing kept
   .code_context$root <- NULL
@@ -354,7 +402,7 @@ test_that("a cold record: the programs' states are worked out in an R process of
   hashes_fresh()
   unlink(file.path(tflplanner_home(), "cache"), recursive = TRUE)
   .use_study(s$path)
-  expect_false(.runs_state_warm(s$planner))
+  expect_false(.runs_state_warm())
   env <- .code_hash_env()
   px <- .runs_state_bg_start(s)
   skip_if(is.null(px), "no R process could be started")
@@ -372,13 +420,16 @@ test_that("a cold record: the programs' states are worked out in an R process of
   .use_study(s$path)
   # (not warm: did what the programs are made from change here meanwhile, or
   # was it another in the process?)
-  expect_true(.runs_state_warm(s$planner), info = paste(utils::capture.output({
+  expect_true(.runs_state_warm(), info = paste(utils::capture.output({
     print(all.equal(env, .code_hash_env()))
     print(env[c("builds", "r", "locale", "libs")])
     print(lapply(.code_hash_entries(), names))
   }), collapse = "\n"))
-  # a warm record: none started
-  expect_null(.runs_state_bg_start(s))
+  # the figures' packages are recorded too: no program made to know them
+  local_mocked_bindings(.program_code_last = function(...) stop("made"))
+  expect_type(.with_study_code(.fig_setup_libs(s$planner)), "character")
+  # another option the programs are made with: not vouched for
+  withr::with_options(list(tflspec.some_other = 1), expect_false(.runs_state_warm()))
 })
 
 test_that("a record another process wrote is taken in, the session's own entries kept (#1204)", {
@@ -400,6 +451,13 @@ test_that("a record another process wrote is taken in, the session's own entries
   expect_identical(e$A$k0, "old")
   expect_identical(e$B$k2, "b")
   expect_identical(.code_hash_rec$entries, e)
+  # a full record of older entries: the one just made elsewhere is kept
+  full <- stats::setNames(rep(list("old"), .code_hash_keep), paste0("o", seq_len(.code_hash_keep)))
+  .code_hash_rec$entries <- list(A = full)
+  saveRDS(list(A = c(list(new = "now"), full[-.code_hash_keep])), f)
+  .code_hash_take_file()
+  expect_identical(.code_hash_rec$entries$A$new, "now")
+  expect_length(.code_hash_rec$entries$A, .code_hash_keep)
 })
 
 test_that("each ARD program from its report's own rows: the same text; one report's analysis edited makes its program alone (#1203 G3)", {
@@ -467,4 +525,29 @@ test_that("an own ARD function file edited: a save writes the ARD programs with 
   t0 <- file.mtime(prog)
   suppressMessages(save_study(open_study(s$path)))
   expect_identical(file.mtime(prog), t0)
+})
+
+test_that("the AI's folder is in no program: another one makes none again; any other option of tflspec does", {
+  skip_on_cran()
+  home <- local_home()
+  s <- suppressMessages(save_study(sample_study_copy(home)))
+  .use_study(s$path)
+  old <- options(tflspec.ai_home = file.path(home, "ai"))
+  on.exit(options(old), add = TRUE)
+  programs <- function() {
+    a <- s$planner$ard
+    ids <- output_ids(s$planner)
+    c(lapply(ids, function(id) .body_hash(program_code(s$planner, id))),
+      lapply(.ard_report_ids(s$planner), function(id) .body_hash(
+        ard_program_code(.ard_spec_last(a), id, dir = s$path, codelists = .study_codelists(s$planner)))))
+  }
+  key <- .code_hash_env()
+  expect_false(is.null(key))
+  was <- programs()
+  options(tflspec.ai_home = file.path(home, "elsewhere"))
+  expect_identical(.code_hash_env(), key)
+  expect_identical(programs(), was)
+  opt <- options(tflspec.once_test = "x")
+  on.exit(options(opt), add = TRUE)
+  expect_false(identical(.code_hash_env(), key))
 })

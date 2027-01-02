@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_lab_shift.yml -- a report template: the shift of the
 # laboratory reference range category (Low, Normal, High: BNRIND by ANRIND) as
 # t_shift with its defaults changed (spec 3-34-3-8).  The tests (`param`) and
@@ -70,6 +71,8 @@ derive:
   ls_params: {join: "{param}", sep: ')---", r"---('}
   ls_param_cond: {value: '{param_var} %in% c(r"---({ls_params})---")'}
   ls_where: {if: "{where}", then: "{ls_param_cond} & ({where})", else: "{ls_param_cond}"}
+  # (the column variables inside one pair of quotes: each name its own text)
+  ls_by: {join: "{by}", sep: '", "'}
 data:
   # (the datasets the rows read, as t_shift writes them: SR1285, SR1298)
   - id: adsl_sub
@@ -84,7 +87,7 @@ data:
   # as t_lab_shift_grade; only the columns it counts by, so the categories do not split it)
   - id: lb_den
     from: rec_sub
-    then: !r 'dplyr::select(USUBJID, "{param_var}", "{by}") |> dplyr::distinct()'
+    then: !r 'dplyr::select(USUBJID, "{param_var}", "{ls_by}") |> dplyr::distinct()'
 page:
   # (what the columns are and what the percentages divide by: a reader of the table has no other word for it)
   footnotes:

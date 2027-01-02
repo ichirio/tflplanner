@@ -8,7 +8,7 @@ skip_if_quick()  # slow: not in the quick check of a PR into next (helper.R)
 spec_app_study <- function() {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "Old title")
   suppressMessages(new_study("SA-1", planner = p))
 }
 
@@ -34,7 +34,7 @@ test_that("files that do not read: the card, no save, write back", {
     expect_match(h, "spec_writeback", fixed = TRUE)
     # a save stops: nothing written, the fingerprints as they were
     before <- .read_state("SA-1")$files
-    rv$p$outputs$description[1] <- "changed"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "changed")
     session$setInputs(save = 1)
     expect_identical(.read_state("SA-1")$files, before)
     # written back from the last save: the study reads, the change unsaved
@@ -46,6 +46,46 @@ test_that("files that do not read: the card, no save, write back", {
   })
 })
 
+test_that("written back with unsaved changes, then saved: what another session saved in between stays", {
+  local_home()
+  s <- spec_app_study()
+  shiny::testServer(server_for("SA-1"), {
+    rv <- session$userData$rv
+    rv$p <- .pgs_set_line(rv$p, "T-1", "titles", "1", center = "mine")
+    # another session: T-2's description, and a report of its own
+    b <- suppressMessages(open_study("SA-1"))
+    base <- b
+    b$planner <- .set_report_label(b$planner, b$planner$outputs$output_id[2], "theirs")
+    b$planner <- add_output(b$planner, "T-3", type = "table", description = "their own")
+    suppressMessages(save_study(b, base = base))
+    # a file changed in an editor stops the save; written back from the last save
+    set_title(s$path, "From the file")
+    session$setInputs(save = 1)
+    title <- function(p) sheet_rows(p, "titles", "T-1")$center
+    expect_identical(title(.study_of_state(.read_state("SA-1"))$planner), "Old title")
+    session$setInputs(spec_writeback = 1)
+    expect_identical(title(rv$p), "mine")
+    session$setInputs(save = 2)
+    p <- suppressMessages(open_study("SA-1"))$planner
+    expect_identical(title(p), "mine")
+    now <- p$outputs
+    expect_identical(now$description[match(c("T-1", "T-2", "T-3"), now$output_id)], c("one", "theirs", "their own"))
+    expect_identical(rv$p$outputs$output_id, now$output_id)
+
+    # the same thing changed by both: the save stops, theirs stays
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[1], "mine again")
+    b <- base <- suppressMessages(open_study("SA-1"))
+    b$planner <- .set_report_label(b$planner, b$planner$outputs$output_id[1], "theirs again")
+    suppressMessages(save_study(b, base = base))
+    set_title(s$path, "From the file again")
+    session$setInputs(save = 3)
+    session$setInputs(spec_writeback = 2)
+    session$setInputs(save = 4)
+    expect_identical(suppressMessages(open_study("SA-1"))$planner$outputs$description[1], "theirs again")
+    expect_identical(rv$p$outputs$description[1], "mine again")
+  })
+})
+
 test_that("Reading the definition files again takes them in, unsaved changes merged", {
   local_home()
   s <- spec_app_study()
@@ -53,7 +93,7 @@ test_that("Reading the definition files again takes them in, unsaved changes mer
     rv <- session$userData$rv
     expect_identical(rv$spec$status, "same")
     # an unsaved change of another part, then an edit of the file
-    rv$p$outputs$description[2] <- "mine"
+    rv$p <- .set_report_label(rv$p, rv$p$outputs$output_id[2], "mine")
     set_title(s$path, "From the file")
     session$setInputs(spec_reload = 1)
     expect_identical(rv$spec$status, "adopted")
@@ -72,8 +112,7 @@ test_that("a save after an outside edit asks to load first; the same part change
   s <- spec_app_study()
   shiny::testServer(server_for("SA-1"), {
     rv <- session$userData$rv
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-1",
-                           data.frame(line = "1", center = "Mine"))
+    rv$p <- .pgs_set_line(rv$p, "T-1", "titles", "1", center = "Mine")
     set_title(s$path, "Theirs")
     session$setInputs(save = 1)
     # not saved: the file keeps the outside edit
@@ -100,7 +139,7 @@ test_that("keeping my changes in a conflict keeps a template report's template",
     rv <- session$userData$rv
     rv$p <- .spec_set_output(rv$p, "T-TPL", .tpl_output(
       rv$p, "T-TPL", list(population = "SAF", by = "TRT01A", continuous = "AGE")))
-    rv$p <- set_sheet_rows(rv$p, "titles", "T-TPL", data.frame(line = "1", center = "Mine"))
+    rv$p <- .pgs_set_line(rv$p, "T-TPL", "titles", "1", center = "Mine")
     x <- tflspec::tfl_read_output(f)
     x$page$titles[["1"]]$center <- "Theirs"
     x$template$args$continuous <- "WEIGHT"
@@ -119,7 +158,7 @@ test_that("a draft made before the files changed is merged on open", {
   home <- local_home()
   s <- spec_app_study()
   d <- open_study("SA-1")
-  d$planner$outputs$description[2] <- "drafted"
+  d$planner <- .set_report_label(d$planner, d$planner$outputs$output_id[2], "drafted")
   .write_draft(d)
   set_title(s$path, "Edited while closed")
   shiny::testServer(server_for("SA-1"), {
@@ -239,4 +278,112 @@ test_that("Restore from a backup: listed, shown, the study as it is now kept fir
     # the study before the restore is kept too
     expect_identical(nrow(list_spec_backups("SA-1")), 2L)
   })
+})
+
+test_that("a file with comments saved from the app: the one before is kept, and said once; a file without them says nothing", {
+  local_home()
+  s <- spec_app_study()
+  f <- t1_file(s$path)
+  x <- c("# checked with the statistician", readLines(f, encoding = "UTF-8"))
+  writeLines(x, f)
+  notes <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) notes <<- c(notes, paste(as.character(ui), collapse = " ")),
+                        .package = "shiny")
+  kept <- function() list.files(file.path(s$path, "spec", ".backup"), recursive = TRUE, pattern = "yml$")
+  said <- function() sum(grepl("comments (# ...) in spec/outputs/T-1.yml", notes, fixed = TRUE))
+  title <- function(p, id, value) {
+    .pgs_set_line(p, id, "titles", "1", center = value)
+  }
+  shiny::testServer(server_for("SA-1"), {
+    rv <- session$userData$rv
+    # another report's edit: the file stays as it is
+    rv$p <- title(rv$p, "T-2", "two")
+    session$setInputs(save = 1)
+    expect_identical(readLines(f, encoding = "UTF-8"), x)
+    expect_identical(said(), 0L)
+    n <- length(kept())
+    rv$p <- title(rv$p, "T-1", "mine")
+    session$setInputs(save = 2)
+    expect_false(session$userData$dirty())
+    expect_false(any(grepl("#", readLines(f, encoding = "UTF-8"), fixed = TRUE)))
+    expect_identical(said(), 1L)
+    k <- grep("^comments-.*/outputs/T-1[.]yml$", kept(), value = TRUE)
+    expect_length(k, 1L)
+    expect_identical(readLines(file.path(s$path, "spec", ".backup", k), encoding = "UTF-8"), x)
+    # no comments any more: nothing kept, nothing said
+    rv$p <- title(rv$p, "T-1", "mine again")
+    session$setInputs(save = 3)
+    expect_identical(said(), 1L)
+    expect_length(kept(), n + 1L)
+  })
+  # (one file is no backup of the study)
+  expect_false(any(grepl("comments", list_spec_backups("SA-1")$name)))
+})
+
+test_that("a comment the app wrote itself, or that goes to another file, keeps no copy and says nothing", {
+  root <- withr::local_tempdir()
+  put <- function(rel, x) {
+    dir.create(dirname(file.path(root, rel)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(x, file.path(root, rel))
+  }
+  kept <- function() basename(list.files(file.path(root, "spec", ".backup"), recursive = TRUE))
+  put("spec/adam_meta/define_xml.yml", c("# md5: 0a", "# read from the define.xml", "codelists: {}"))
+  put("spec/defaults.yml", c("a: 1", "# read from the define.xml", "b: 2"))
+  put("spec/data.yml", c("# a person's", "datasets: []"))
+  new <- list("spec/adam_meta/define_xml.yml" = c("# md5: 1b", "# read from the define.xml", "codelists: {A: 1}"),
+              "spec/defaults.yml" = "a: 1", "spec/data.yml" = c("# a person's", "datasets: [ADSL]"))
+  .keep_commented(root, new)
+  expect_identical(kept(), character())
+  expect_length(.take_save_notes(root), 0L)
+  new[["spec/data.yml"]] <- "datasets: [ADSL]"
+  .keep_commented(root, new)
+  expect_identical(kept(), "data.yml")
+  expect_length(.take_save_notes(root), 1L)
+})
+
+test_that("a comment that also stands in another file, or whose file goes with the save, is kept in a copy", {
+  root <- withr::local_tempdir()
+  put <- function(rel, x) {
+    dir.create(dirname(file.path(root, rel)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(x, file.path(root, rel))
+  }
+  kept <- function() sort(basename(list.files(file.path(root, "spec", ".backup"), recursive = TRUE)))
+  put("spec/outputs/T-1.yml", c("id: T-1", "# to confirm"))
+  put("spec/outputs/T-2.yml", c("id: T-2", "# to confirm"))
+  put("spec/outputs/T-3.yml", c("id: T-3", "# mine"))
+  t2 <- c("id: T-2", "# to confirm")
+  # renamed only: the comment goes along
+  .keep_commented(root, list("spec/outputs/T-1.yml" = c("id: T-1", "# to confirm"), "spec/outputs/T-2.yml" = t2,
+                             "spec/outputs/T-9.yml" = c("id: T-9", "# mine")), own = function(rel) TRUE)
+  expect_identical(kept(), character())
+  # T-1 edited, T-3 renamed and edited: written without their comments
+  .keep_commented(root, list("spec/outputs/T-1.yml" = c("id: T-1", "a: 1"), "spec/outputs/T-2.yml" = t2,
+                             "spec/outputs/T-9.yml" = c("id: T-9", "a: 1")), own = function(rel) TRUE)
+  expect_identical(kept(), c("T-1.yml", "T-3.yml"))
+  expect_length(.take_save_notes(root), 2L)
+  # a file the save leaves where it is keeps its comments itself
+  unlink(file.path(root, "spec", ".backup"), recursive = TRUE)
+  .keep_commented(root, list("spec/outputs/T-1.yml" = c("id: T-1", "# to confirm"), "spec/outputs/T-2.yml" = t2))
+  expect_identical(kept(), character())
+})
+
+test_that("two backups in one second are two folders", {
+  root <- withr::local_tempdir()
+  dir.create(file.path(root, "spec"))
+  writeLines("study_id: A", file.path(root, "study.yml"))
+  at <- as.POSIXct("2026-12-30 03:16:29", tz = "UTC")
+  local_mocked_bindings(Sys.time = function() at, .package = "base")
+  one <- .back_up_spec(root)
+  writeLines("study_id: B", file.path(root, "study.yml"))
+  two <- .back_up_spec(root)
+  expect_identical(two, paste0(one, "-2"))
+  expect_identical(readLines(file.path(one, "study.yml")), "study_id: A")
+  expect_identical(readLines(file.path(two, "study.yml")), "study_id: B")
+})
+
+test_that("a YAML file's comments, and what only looks like one", {
+  expect_identical(.yaml_comments(c(
+    "# one", "a: 1  # two", "b: \"x # no\"", "c: 'it''s # no'", "d: a#no", "code: |-", "  # R's own", "", "  x <- 1 # too",
+    "  # three", "e: >", "    text # no", "list:", "  - !r |", "      # no", "  - 1 # four", "f: don't # five")),
+    c("# one", "# two", "# four", "# five"))
 })

@@ -69,13 +69,13 @@ test_that("L02: a dataset listing's derived column is there; own code's columns 
 
 test_that("D01: a listing's missing dataset is said under it, once for the study", {
   p <- add_output(new_planner(), "L-1", type = "listing")
-  p$ard$datasets <- data.frame(dataset = c("ADSL", "ADAE"), level = "ADaM",
-                               path = c("adsl.rds", "adae.rds"), derive = NA)
-  p$ard$analysis_data <- data.frame(
-    output_id = "L-1", data_id = c("adsl_sub", "lst_sub"), from = c("ADSL", "ADAE"),
-    population_id = NA, subjects_in = c(NA, "adsl_sub"))
-  p$lf$listings <- data.frame(output_id = "L-1", dataset = NA_character_,
-                              data = "lst_sub", population_id = NA_character_)
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), level = "ADaM", path = c("adsl.rds", "adae.rds"), derive = NA))
+  p <- set_ard_rows(p, "analysis_data", "L-1", data.frame(
+    data_id = c("adsl_sub", "lst_sub"), from = c("ADSL", "ADAE"),
+    population_id = NA, subjects_in = c(NA, "adsl_sub")))
+  p <- set_lf_rows(p, "listings", "L-1", data.frame(dataset = "ADAE", data = "lst_sub",
+                                                    population_id = NA_character_))
   expect_setequal(.report_datasets(p, "L-1"), c("ADAE", "ADSL"))
   dir <- withr_tempdir()
   saveRDS(data.frame(USUBJID = "S01"), file.path(dir, "adsl.rds"))
@@ -88,22 +88,31 @@ test_that("D01: a listing's missing dataset is said under it, once for the study
 
 test_that("C04: a code of a report's own list that the study's list does not have", {
   p <- add_output(new_planner(), "T-1")
-  p$sheets$codelists <- data.frame(output_id = "T-1", variable = c("SEX", "SEX", "ARM"),
-                                   value = c("F", "M", "A"), list = NA_character_)
-  p$spec <- list(study = list(codelists = list(SEX = c(F = "Female", M = "Male"))))
-  expect_identical(nrow(.rules_study_codes(p)), 0L)
+  # the report's codes as written, and the study's list the rule reads
+  with_codes <- function(value = c("F", "M", "A"), list = NA_character_) {
+    q <- p
+    q$spec$study$codelists <- base::list(SEX = study)
+    set_codelist(q, "T-1", data.frame(variable = c("SEX", "SEX", "ARM"),
+                                      value = value, list = list))
+  }
+  study <- c(F = "Female", M = "Male")
+  p1 <- with_codes()
+  expect_identical(nrow(.rules_study_codes(p1)), 0L)
   # a study's list of codes alone
-  p$spec$study$codelists$SEX <- c("F", "M")
-  expect_identical(nrow(.rules_study_codes(p)), 0L)
-  p$sheets$codelists$value[2] <- "X"
-  r <- .rules_study_codes(p)
+  study <- c("F", "M")
+  expect_identical(nrow(.rules_study_codes(with_codes())), 0L)
+  r <- .rules_study_codes(with_codes(c("F", "X", "A")))
   expect_identical(r[c("rule", "output_id", "row")],
                    data.frame(rule = "C04", output_id = "T-1", row = "SEX"),
                    ignore_attr = TRUE)
   expect_identical(r$message, "The code list of SEX in T-1 has a code not in the study's list.")
-  # the study's own list, referred to: nothing to differ from
-  p$sheets$codelists$list[1:2] <- "SEX"
-  expect_identical(nrow(.rules_study_codes(p)), 0L)
+  # the study's own list, referred to: nothing to differ from (set_codelist()
+  # takes no `list` cell: the writer under it does)
+  q <- p
+  q$spec$study$codelists <- base::list(SEX = study)
+  q <- .spec_put_codelists(q, "T-1", data.frame(variable = c("SEX", "SEX", "ARM"),
+                                                value = c("F", "X", "A"), list = c("SEX", "SEX", NA)))
+  expect_identical(nrow(.rules_study_codes(q)), 0L)
 })
 
 test_that("A16: a dataset's derive that replaces a column of the file", {
@@ -119,7 +128,8 @@ test_that("A16: a dataset's derive that replaces a column of the file", {
 
 test_that("U05: a table's content code has the ARD its program reads", {
   p <- add_output(new_planner(), "T-1")
-  p$ard$datasets <- data.frame(dataset = "ADSL", level = "ADaM", path = "adsl.rds", derive = NA)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", level = "ADaM",
+                                                  path = "adsl.rds", derive = NA))
   u05 <- function(p) {
     r <- .rules_step_code(p)
     r$output_id[r$rule == "U05"]
@@ -127,8 +137,8 @@ test_that("U05: a table's content code has the ARD its program reads", {
   p <- set_step_code(p, "T-1", "content", "content <- rtfreporter::table_plan(ard)")
   # no analyses: nothing reads an ARD
   expect_identical(u05(p), "T-1")
-  p$ard$analyses <- data.frame(output_id = "T-1", analysis_id = "SEX", method = "categorical",
-                               dataset = "ADSL", variables = "SEX")
+  p <- set_ard_rows(p, "analyses", "T-1", data.frame(analysis_id = "SEX", method = "categorical",
+                                                     dataset = "ADSL", variables = "SEX"))
   expect_true(.code_reads_ard(p, "T-1", step = "content"))
   expect_identical(u05(p), character())
   # its data step makes its data itself: no ARD there unless its code makes one

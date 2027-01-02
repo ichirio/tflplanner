@@ -66,8 +66,15 @@
     tt <- tflspec::.series_template_rows(dirname(d), basename(d))
   }
   tt <- tt[tt$kind %in% kinds, , drop = FALSE]
+  # (the layout a report template extends, by its file's `extends:` line: a ready-made table is one that
+  # only changes a layout's defaults)
+  ext <- vapply(as.character(tt$file), function(f) {
+    l <- tryCatch(readLines(f, n = 400L, warn = FALSE), error = function(e) character())
+    l <- grep("^extends: *[A-Za-z]", l, value = TRUE)
+    if (length(l)) sub("^extends: *([A-Za-z0-9_]+).*$", "\\1", l[[1L]]) else NA_character_
+  }, "", USE.NAMES = FALSE)
   out <- data.frame(name = paste0(tt$series, "/", tt$template), kind = tt$kind,
-                    layout = rep(NA_character_, nrow(tt)), package = paste("series", tt$series),
+                    layout = rep(NA_character_, nrow(tt)), extends = ext, package = paste("series", tt$series),
                     label = tt$label, source = rep("series", nrow(tt)),
                     ai = if (is.null(tt$ai)) rep(TRUE, nrow(tt)) else tt$ai %in% TRUE,
                     stringsAsFactors = FALSE)
@@ -566,10 +573,12 @@
             "kaplan[- ]meier" = "km", "demograph[a-z]*" = "demog", "laborator[a-z]*" = "lab",
             "vital signs?" = "vs", "hazard ratios?" = "hr", "\\bexposure[- ]adjusted\\b" = "eair",
             "incidence rates?" = "eair", "(objective )?response( rate)?" = "orr",
-            "severity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
+            "\u5668\u5b98\u5225\u5927\u5206\u985e" = "soc", "\u57fa\u672c\u8a9e" = "pt", "\u6709\u5bb3\u4e8b\u8c61" = "ae", "\u91cd\u7be4" = "serious", "\u95a2\u9023" = "related", "\u4e2d\u6b62" = "discontinuation", "\u6982\u8981" = "overview", "\u6765\u9662" = "visit", "\u30d0\u30a4\u30bf\u30eb" = "vs", "\u691c\u67fb\u5024" = "lab", "\u6700\u5927\u91cd\u75c7\u5ea6" = "maximum", "\u91cd\u75c7\u5ea6" = "severity",
+            "serious|\\bsaes?\\b" = "serious", "related" = "related", "discontinu[a-z]*|withdr[a-z]*" = "discontinuation",
+            "severity|intensity|toxicity|grades?" = "grade", "listings?" = "listing", "subgroups?" = "forest",
             "number at risk" = "risk", "confidence interval|\\bci\\b" = "ci",
             "standard error|\\bse\\b" = "se", "change from baseline|changes?" = "change",
-            "abnormal[a-z]*" = "abnormal", "shifts?" = "shift", "overview|summary of ae" = "overview")
+            "abnormal[a-z]*" = "abnormal", "shifts?" = "shift", "overview|summary of +ae" = "overview")
   for (p in names(same)) x <- gsub(p, paste0(" ", same[[p]], " "), x, perl = TRUE)
   w <- unique(strsplit(x, "[^a-z0-9]+")[[1L]])
   setdiff(w[nzchar(w)], c("a", "an", "and", "the", "of", "by", "at", "to", "in", "for", "on",
@@ -592,6 +601,26 @@
          words = .ai_tpl_words(if (is.na(tt$label[i])) "" else tt$label[i]))
   })
   score <- vapply(seq_len(nrow(tt)), function(i) sum(unique(c(tt$kind[i], own[[i]]$words)) %in% w), 0)
+  # (the maximum severity table (its label says "maximum", SR1512) is for a title that asks for the
+  # adverse events by SOC and PT and by severity (severity, intensity, the maximum): not for
+  # severity alone, nor for a toxicity grade, which needs worst_var changed)
+  sev_title <- grepl("severity|intensity|\u91cd\u75c7\u5ea6", tolower(paste(titles, collapse = " ")))
+  for (i in which(vapply(own, function(x) "maximum" %in% x$words, NA))) {
+    if (!(sev_title && all(c("soc", "pt") %in% w))) score[i] <- 0
+  }
+  # (a ready-made table, one that changes only a layout's defaults, is for a title that says what it says:
+  # the qualifier of its label (serious, related, leading to discontinuation, the overview, by visit, the
+  # severity) must be in the title, and a title with a qualifier is not for the ready-made table without it
+  # ("Serious adverse events by SOC and PT" gets the serious table, not the plain one); the laboratory
+  # and the vital signs tables need their own word; SOC and PT both)
+  qual <- c("serious", "related", "discontinuation", "overview", "grade", "visit")
+  q_of <- function(x) intersect(qual, sub("^maximum$", "grade", x))
+  q_title <- q_of(w)
+  for (i in which(score > 0 & !is.na(tt$extends))) {
+    ow <- own[[i]]$words
+    if (!setequal(q_of(ow), q_title) || !all(intersect(c("lab", "vs"), ow) %in% w) ||
+        (all(c("soc", "pt") %in% ow) && !all(c("soc", "pt") %in% w))) score[i] <- 0
+  }
   by_name <- vapply(own, function(x) sum(x$name %in% w), 0)
   o <- order(-score, -by_name, tt$name)
   o <- o[score[o] > 0]

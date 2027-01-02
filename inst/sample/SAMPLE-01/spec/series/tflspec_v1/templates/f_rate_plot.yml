@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_rate_plot.yml
 # Purpose: To show, a row a term, each group's percentage of subjects as a point
 # and, beside it, the risk difference of each group compared against the control
@@ -79,8 +80,8 @@ params:
     step: analysis
     tier: required
     missing: "give the control group, one of the values of {by}."
-    description: The control group of the risk differences, whatever the code list's order. No default - give it (Placebo ...); a group no subject has stops the report, naming the groups the data have.
-    help: {ja: "リスク差の対照群。コードリストの順序によらない。デフォルトはないので、必ず指定する（Placebo など）。データにない群を指定すると、データにある群を示して止まる。"}
+    description: The control group of the risk differences, whatever the code list's order. No default - give it (Placebo ...); a group no subject has stops the report, naming the groups the data have. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report.
+    help: {ja: "リスク差の対照群。コードリストの順序によらない。デフォルトはないので、必ず指定する（Placebo など）。データにない群を指定すると、データにある群を示して止まる。比較は、群を互いに独立とみなす。クロスオーバー試験のように、比べる 2 つの群の両方に入る被験者がいる時は、エラーで止まる。"}
   compare:
     label: {en: "Groups compared", ja: "比べる群"}
     type: list<level>
@@ -137,9 +138,10 @@ params:
         description: "The condition, as R (AESER == \"Y\"); none - every record (or subject)."
       data:
         label: {en: "Data", ja: "データ"}
-        type: "enum[rec_sub|adsl_sub]"
+        type: string
         input: pick
-        description: "The data row the condition is on: rec_sub (the records, default) or adsl_sub (the subjects)."
+        choices: objects(data)
+        description: "The data row the condition is on: rec_sub (the records, default), adsl_sub (the subjects) or a row of the report's own."
     sample:
       - {id: ANY, label: Any TEAE, where: !r TRTEMFL == "Y"}
       - {id: SER, label: Any serious TEAE, where: !r TRTEMFL == "Y" & AESER == "Y"}
@@ -174,7 +176,7 @@ params:
     tier: other
     description: The decimals (or the format) of each statistic of the ARD.
       A report's names go over the series' formats; `!unset` removes one.
-  sort:
+  sort_by:
     type: enum[risk_diff|none]
     input: pick
     choices: fixed
@@ -369,13 +371,13 @@ derive:
   rp_compare_checks: {each: "{compare}", to: ' |> tfl_check_ref("{by}", "{item}", arg = "compare", what = "comparison group")'}
   rp_compare_checks_joined: {join: "{rp_compare_checks}", sep: ""}
   rp_compare_checks_text: {if: "{compare}", then: "{rp_compare_checks_joined}", else: ""}
-  rp_sort_default: {if: "{row_var}", then: risk_diff, else: none}
-  rp_sort: {if: "{sort}", then: "{sort}", else: "{rp_sort_default}"}
+  rp_sort_by_default: {if: "{row_var}", then: risk_diff, else: none}
+  rp_sort_by: {if: "{sort_by}", then: "{sort_by}", else: "{rp_sort_by_default}"}
   rp_row_ids: {if: "{row_var}", then: RATE, else: "{event_ids}"}
   rp_row_labels: {if: "{row_var}", then: "{row_labels}", else: "{event_labels}"}
 check:
   - fail: {value: "{rp_both}"}
-    args: [row_var, events]
+    marks: [row_var, events]
     message: "row_var and events are two sources of the rows; give one of them, not both."
   - fail: {value: "{rp_neither}"}
     args: [row_var, events]
@@ -455,7 +457,7 @@ content:
       row_labels: "{rp_row_labels}"
       ref_group: "{ref_group}"
       compare: "{compare}"
-      sort: "{rp_sort}"
+      sort_by: "{rp_sort_by}"
       max_rows: "{max_rows}"
       heading: "{heading}"
       n_by_arm: "{n_by_arm}"

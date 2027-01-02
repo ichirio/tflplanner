@@ -181,14 +181,14 @@ ai:
 
 | 読むもの | 読まないもの |
 |---|---|
-| 渡された依頼と、そこに名前のあるファイル: `ai/instructions-*.md`、`ai/templates.md`、`ai/adam_summary.md`、`spec/data.yml`、`spec/defaults.yml`、`ai/decisions.md`、`ai/reference/`（会社の規約とヒント。あるとき） | **XPT ファイル**、レコードを含むデータ全般（被験者 ID、日付、結果）。ほかのフォルダ、ほかのファイル |
+| 渡された依頼と、そこに名前のあるファイル: `ai/instructions-*.md`、`ai/templates.md`、`ai/adam_summary.md`、`spec/data.yml`、`spec/defaults.yml`、`ai/decisions.md`、`ai/reference/`（会社の規約とヒント。あるとき） | **XPT ファイル**、レコードを含むデータ全般（被験者 ID、日付、結果）。`ai/.backup/`（前のファイルの控え。見るのは人だけ）。ほかのフォルダ、ほかのファイル |
 
 会社が試験データに使うことを認めた AI を使ってください。エージェントに渡るのは
 ADaM の要約で、データではありません。`AGENTS.md` に、開いてよいものが書かれます。
 `tfl_ai_prepare(..., agent_reads = c("workbook", "adam"))` にすると、ワークブック
 （シェルの文字が切れて見えるとき、依頼が示す場所を読む）と ADaM（変数の値を確かめる。
 データのファイルをエディタで開くことはしない）も、PC にある道具で読めます。
-`docs = ` で文書（SAP、データガイド）を渡すと、`ai/docs/` に写されます。
+`docs = ` で文書（SAP、データガイド）を渡すと、`docs/` に置かれ、そのテキストが `ai/docs/` に作られます。
 エージェントは何も入れません。実行するのは 1 つのコマンド `Rscript ../run.R <依頼名>`（作業場所の `ai/` から）だけで、
 下書きの帳票を作って確かめるために使います（7 節）。
 

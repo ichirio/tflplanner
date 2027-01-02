@@ -40,8 +40,9 @@ test_that("2-3-1-3, 3-3-9 add_output() makes a template report in the form asked
   res <- function(x) tflspec::tfl_resolve_output(x$spec$outputs[["T-ZZ-1"]], x$spec$study)
   expect_identical(res(a)$content, res(b)$content)
   expect_error(set_report_params(a, "T-NONE"), "No report")
-  # a full report with its set cleared is still one
-  expect_true(.report_is_full(set_report_population(a, "T-ZZ-1", NA), "T-ZZ-1"))
+  # a full report of another set is still one; its template needs a set
+  expect_true(.report_is_full(set_report_population(a, "T-ZZ-1", "ENR"), "T-ZZ-1"))
+  expect_error(set_report_population(a, "T-ZZ-1", NA), "needs an analysis set")
   expect_error(add_output(p, "T-ZZ-2", template = tpl, process_code = "data"), "process_code")
 })
 
@@ -112,7 +113,7 @@ test_that("8-6-4, 3-3-9 Add writes a full report with the samples, an edit keeps
   shiny::testServer(server_for("RPAR"), {
     rv <- session$userData$rv
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = rp_tpl,
-                      modal_id = "ZZ-5", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZZ-5", modal_desc = "Own title", modal_section = "")
     put <- function(pre, a, v) {
       do.call(session$setInputs, stats::setNames(list(v), paste0(pre, .tpl_id_part(rp_tpl), "__", a)))
     }
@@ -179,7 +180,7 @@ test_that("a template report's set written from the report list or step 1 stays 
   expect_false(grepl("analysis_id", file_of(b), fixed = TRUE))
   # (a view the sheets cannot hold whole -- a template report's col_header
   # -- warns nothing: the files keep it)
-  expect_no_warning(.planner_from_spec(b$spec$study, b$spec$outputs))
+  expect_no_warning({ forget_rows(); as.list(b$sheets) })
   # back to SAF: the report as it was added
   c2 <- set_report_population(b, "T-ZZ-1", "SAF")
   expect_identical(c2$spec$outputs[["T-ZZ-1"]]$template, before$template)
@@ -188,8 +189,8 @@ test_that("a template report's set written from the report list or step 1 stays 
   own <- Filter(function(id) is.null(.tpl_of(c2, id)) && !is.na(report_population(c2, id)),
                 intersect(c2$outputs$output_id, names(c2$spec$outputs)))
   skip_if(!length(own), "no report of its own rows in the sample")
-  d <- .write_report_population(c2, c("T-ZZ-1", own[1L]), c(NA, "ENR"))
-  expect_true(is.na(report_population(d, "T-ZZ-1")))
+  d <- .write_report_population(c2, c("T-ZZ-1", own[1L]), c("ENR", "ENR"))
+  expect_identical(report_population(d, "T-ZZ-1"), "ENR")
   expect_null(d$spec$outputs[["T-ZZ-1"]]$analysis)
   expect_identical(report_population(d, own[1L]), "ENR")
 })
@@ -217,4 +218,12 @@ test_that("2-2-2-2, 2-2-2-3 a template report copied or renamed keeps its templa
     expect_identical(lapply(.tpl_of(back, id)$args$col_header, unlist), lapply(ch, unlist))
     expect_identical(report_population(back, id), "SAF")
   }
+})
+
+test_that("add_output() of a template report without a description makes it and says its title is missing", {
+  p <- rp_sample(id = "RPAR2")$planner
+  tpl <- list(name = rp_tpl, population = "SAF", by = "TRT01A", continuous = "AGE")
+  expect_message(a <- add_output(p, "T-ZZ-3", template = tpl), "Report 'T-ZZ-3' has no title")
+  expect_true("T-ZZ-3" %in% a$outputs$output_id)
+  expect_no_message(add_output(p, "T-ZZ-4", "Demography", template = tpl), message = "has no title")
 })

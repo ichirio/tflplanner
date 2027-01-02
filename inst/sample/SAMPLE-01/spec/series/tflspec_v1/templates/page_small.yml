@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/page_small.yml: the small page on Letter paper: 0.5" left and
 # right margins and 7 pt text, for a layout that needs the room (a listing).
 # The series' page styles (canon 12-14) are two, on Letter paper --
@@ -33,3 +34,5 @@ page:
     # the program that ran, by its absolute path (a long one wraps), and when
     last:
       - {left: "{PROGRAM_FULL}       Generated on: {DATETIME}"}
+      # the book's page number, as page_standard has it (rtfreporter's {BOOK_PAGE}; `book_page: false` takes it out)
+      - {center: "{BOOK_PAGE}"}

@@ -186,7 +186,7 @@
 # FASFL, ITTFL, EFFFL (its id SAF, FAS, ITT, EFF when the flag is not told);
 # NA when the study has none
 .tpl_purpose_set <- function(x, purpose) {
-  po <- x$ard$populations
+  po <- .study_rows(x, "populations")
   if (is.null(po) || !nrow(po) || is.na(purpose)) return(NA_character_)
   ids <- as.character(po$population_id)
   fl <- vapply(as.character(po$where), .pop_flag, "")

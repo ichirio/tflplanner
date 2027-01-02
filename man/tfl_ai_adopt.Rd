@@ -33,7 +33,12 @@ draft may not; not copied --, \verb{no draft}), \code{file} (the study's file;
 \code{NA} for \code{skipped (error)}, \code{refused} and \verb{no draft}), \code{problem} (the
 draft's first error for \code{skipped (error)}; for \code{refused}, each function
 and the place of its R; else \code{NA}), \code{toc} (\code{added}: its entry was
-added to \code{spec/toc.yml}; with \code{dry_run}, \code{add}).  The adoptions are recorded in
+added to \code{spec/toc.yml}; with \code{dry_run}, \code{add}), \code{title} and \code{label}
+(a draft with no \verb{label:} of its own: \code{filled}, and \code{label} the title the
+list of reports (\code{spec/toc.yml}) gave it, written as the draft's and the
+study's \verb{label:}; or \code{missing}, the list has none either, copied without
+-- the Check shows the ERROR --; a draft's own label is never touched,
+\code{NA}).  The adoptions are recorded in
 \code{ai/adopted.csv} (the report, when, the draft's md5).
 }
 \description{
@@ -53,12 +58,13 @@ file is the draft -- with their assumption; a report that has its widths
 is adopted as it is.  Where they cannot be filled, the report is adopted
 without, and a message says so.
 
-A draft with an error -- its YAML cannot be read as a report file, or
-the last collection (\code{\link[=tfl_ai_collect_answers]{tfl_ai_collect_answers()}}, \code{ai/manifest.csv}, when
-not older than the draft) marked it \code{error} -- is never copied, and
-never written over a study file: it is skipped (\code{skipped (error)}), the
-other drafts are adopted, and one message names each skipped report with
-its first error.  Drafts with warnings are adopted.  When every draft
+A draft that does not read -- its YAML cannot be read as a report file --
+is never copied, and never written over a study file: it is skipped
+(\code{skipped (error)}), the other drafts are adopted, and one message names
+each skipped report with its first error.  A draft that reads is copied
+whatever the check found in it (an unknown template, analysis set or
+variable: step 3 says WARNING, "reads, no program can be made yet"); the
+check's record and the files' times do not decide it.  When every draft
 asked for has an error, nothing is copied (and it is not an R error).
 A report with no draft (a request never answered) is \verb{no draft}, quietly.
 

@@ -29,7 +29,7 @@
 # label (NULL with no meta).  `tr`: the app's translation.
 ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
   if (is.null(meta) || (!length(meta$by) && !NROW(meta$variables))) {
-    return(list(line = tr("ARD: not made yet (Update preview makes it)"),
+    return(list(line = tr("ARD: not made yet (Trial run makes it)"),
                 rows = NULL))
   }
   cut <- function(x, k) if (length(x) > k) c(utils::head(x, k), "\u2026") else x
@@ -119,12 +119,13 @@ ard_card_summary <- function(meta, page_by = character(), tr = function(x) x) {
 #' options(old)
 #' @export
 preview_pages <- function(x, output_id, data) {
-  # a planner with a spec: the report as its program plans it (#964)
+  # a table: the report as its program plans it (#964)
   r <- .preview_spec_output(x, output_id)
   if (!is.null(r)) return(.preview_spec_pages(r, data))
-  # (no spec -- a new study not yet saved, the company standards: the sheets)
-  sheets <- lapply(x$sheets[table_sheets()], function(d) {
-    d <- d[is.na(d$output_id) | d$output_id == output_id, , drop = FALSE]
+  # (no such plan -- content of its own code, another kind of report, files
+  # that do not read: the sheets)
+  sheets <- lapply(stats::setNames(nm = table_sheets()), function(s) {
+    d <- sheet_rows(x, s, output_id)
     if (all(is.na(d$note))) d$note <- NULL
     d
   })
@@ -157,15 +158,14 @@ preview_pages <- function(x, output_id, data) {
   res
 }
 
-# The report as the preview of its table plans it when the planner has a
-# spec (.code_spec(): a view ahead of it bridged): resolved on its template
+# The report as the preview of its table plans it (.code_spec()): resolved on its template
 # chain and the study's copy of its series -- its stub, its cells, its
 # blanks, its columns and column header are the series' since tflspec#1078,
 # no study row of the sheets -- with its data steps left out
 # (normalize_ard(), the Rework, its own data code): the preview's `data` is
 # the normalized data, as tflspec writes the plan of a table normalized in
-# its data part.  NULL -- the sheets plan it -- with no spec, a report the
-# spec has not, or a content of its own code.  A definition that does not
+# its data part.  NULL -- the sheets plan it -- when the study's files do
+# not read, for a report the spec has not, or a content of its own code.  A definition that does not
 # hold stops, with tflspec's words.
 .preview_spec_output <- function(x, output_id) {
   sp <- tryCatch(.code_spec(x), error = function(e) NULL)
@@ -270,11 +270,7 @@ header_token_labels <- function(choices, tokens = NULL) {
                               root = NULL) {
   # the report's tokens, as its program gives them ({OUTPUT_LABEL} ...;
   # the study's, {STUDY_ID} {COMPANY} ..., from its spec: canon 12-01)
-  tok <- tryCatch(tflspec::tfl_report_tokens(
-    .spec_object_last(x, c(table_sheets(), report_sheets()),
-                      unique(c(.study_keys$table, .study_keys$report))),
-    output_id, study = if (inherits(x$spec$study, "tfl_study_spec")) x$spec$study),
-    error = function(e) character())
+  tok <- .report_info_tokens(x, output_id)
   # (with a study spec, as the report's program gives them: the study's page
   # and the template's chain say some -- {COMPANY}, {OUTPUT_LABEL} ...)
   run <- tryCatch({
@@ -560,7 +556,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
   if (is.null(o) || inherits(o$content, "tfl_r")) return(FALSE)
   # (a report that names its kind's style is no template report, PR-3b)
   .names_template(o, sp$study$dir) || identical(tflspec::tfl_content_source(o)$kind, "records") ||
-    any(vapply(o$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+    any(vapply(.content_items(o), function(it) identical(it$fn, "plan_append"), NA))
 }
 
 # The objects a table's content reads but its ARD, for the preview: its
@@ -606,7 +602,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
   # the ARD itself, as its program does: not a list of objects)
   objects_for <- function(r) {
     own <- identical(tflspec::tfl_content_source(r)$kind, "records") ||
-      any(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+      any(vapply(.content_items(r), function(it) identical(it$fn, "plan_append"), NA))
     if (!own && !is.null(objects$ard)) objects$ard else objects
   }
   # A part that stops the table (whatever its error: a source with no
@@ -622,7 +618,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     list(plan = plan, res = suppressMessages(rtfreporter::plan_apply(plan)))
   }
   made <- tryCatch(run_pages(r), error = function(e) {
-    parts <- which(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))
+    parts <- which(vapply(.content_items(r), function(it) identical(it$fn, "plan_append"), NA))
     if (!length(parts)) stop(e)
     run_with <- function(keep) {
       r2 <- r
@@ -663,13 +659,12 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
     attr(res, "part_errors") <- stats::setNames(why_dropped, dropped)
   }
   # where each part's rows start (the cut pages do not say which rows are a
-  # part's; the table before it is cut does): .part_start_page().  (Only a
-  # table with parts is made a second time for it: it is half the preview's
-  # work.  A content written as R code may have some)
+  # part's; the table before it is cut does): .part_start_page().  (The
+  # table is made a second time for it, half the preview's work: only when a
+  # part is looked at.  A content written as R code may have some)
   if (inherits(r$content, "tfl_r") ||
       any(vapply(r$content %||% list(), function(it) identical(it$fn, "plan_append"), NA))) {
-    attr(res, "part_first") <- .part_first_rows(
-      tryCatch(suppressMessages(rtfreporter::plan_apply(plan, "table")), error = function(e) NULL))
+    attr(res, "part_first") <- .part_first_later(plan)
   }
   res
 }
@@ -678,8 +673,7 @@ preview_html <- function(pages, max_pages = 3L, align = "center", body_in = NULL
 # orientation and margins (tflspec::tfl_fig_page_size(), a figure fitted
 # to the body); NULL when the page cannot say
 .page_body_in <- function(p, output_id) {
-  w <- tryCatch(.fig_size_of(set_page_cell(p, "report", "figure_width_in", output_id, "fit"),
-                             output_id)$width_in, error = function(e) NULL)
+  w <- tryCatch(.fig_size_of(p, output_id, fit = TRUE)$width_in, error = function(e) NULL)
   if (is.numeric(w) && length(w) == 1L && is.finite(w) && w > 0) w
 }
 

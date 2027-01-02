@@ -4,16 +4,14 @@
 cl_planner <- function() {
   p <- add_output(new_planner(), "T1")
   p <- add_output(p, "T2")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds",
-                               derive = "AGEGRP = ifelse(AGE < 65, \"<65\", \">=65\")")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
-    output_id = c("T1", "T1"), analysis_id = c("SEX", "AGE"),
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds",
+                                                  derive = "AGEGRP = ifelse(AGE < 65, \"<65\", \">=65\")"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  set_ard_rows(p, "analyses", "T1", data.frame(
+    analysis_id = c("SEX", "AGE"),
     method = c("categorical", "continuous"), population_id = "SAF",
-    by = "TRT01A", variables = c("SEX", "AGE"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
-  p
+    by = "TRT01A", variables = c("SEX", "AGE")))
 }
 
 test_that("a code list is a report's: set, copied from another report", {
@@ -100,42 +98,6 @@ test_that("1-1: the report's code lists, edited, a file read", {
   })
 })
 
-test_that("a study of the old format: said once, and why step 2 is empty", {
-  skip_on_cran()
-  local_home()
-  p <- cl_planner()
-  p$ard$analysis_data <- .normalize_ard_sheet(data.frame(
-    output_id = "T1", data_id = "adsl_saf", from = "ADSL", population_id = "SAF"),
-    "analysis_data")
-  expect_length(.old_format(p), 0L)
-  old <- p
-  old$ard$analysis_data$output_id <- NA_character_
-  old$sheets$codelists <- .normalize_sheet(data.frame(
-    output_id = NA_character_, variable = "SEX", value = "F"), "codelists")
-  expect_identical(.old_format(old), c("analysis_data", "codelists"))
-  # a sheet of nothing but a blank row is not old
-  blank <- p
-  blank$sheets$codelists <- .normalize_sheet(data.frame(output_id = NA_character_,
-                                                        variable = NA_character_), "codelists")
-  expect_length(.old_format(blank), 0L)
-  # a study saved before: its analysis data without a report
-  new_study("OLD", planner = p)
-  s <- open_study("OLD")
-  s$planner$ard$analysis_data$output_id <- NA_character_
-  .write_state(s, tflplanner_home())
-  shiny::testServer(server_for("OLD"), {
-    rv <- session$userData$rv
-    expect_identical(.old_format(rv$p), "analysis_data")
-    session$setInputs(nav = "make", step = "ard", target = "T1")
-    expect_match(output$ard_adata$html, "An old format", fixed = TRUE)
-    expect_false(grepl("None yet", output$ard_adata$html, fixed = TRUE))
-    expect_match(output$ard_2_2_head$html, "An old format", fixed = TRUE)
-    chk <- output$ard_check$html
-    expect_match(chk, "An old format", fixed = TRUE)
-    expect_match(chk, "<details>", fixed = TRUE)
-  })
-})
-
 test_that("a drag list's levels show their code list's text, the values given back", {
   cl <- data.frame(variable = c("SEX", "SEX"), value = c("F", "M"), label = c("Female", NA))
   x <- .levels_with_labels(c("F", "M", "U"), "SEX", cl)
@@ -210,37 +172,17 @@ test_that("a report's code lists, as lines and the values they lack", {
   p <- set_codelist(cl_planner(), "T1", cl[1:2, ])
   q <- .codelist_add_values(p, "T1", "SEX", c("U", "X"))
   r <- sheet_rows(q, "codelists", "T1")
-  expect_identical(r$value, c("M", "F", "U", "X"))
-  expect_identical(r$order, c("2", "1", "3", "4"))
+  # (the order of the values is their place in the report's list)
+  expect_identical(r$value, c("F", "M", "U", "X"))
+  expect_identical(r$order, c("1", "2", "3", "4"))
   expect_identical(r$label[3:4], c("U", "X"))
-})
-
-test_that("the code list of `variable` moves to the variables' labels", {
-  p <- cl_planner()
-  p <- set_sheet_rows(p, "variables", "T1", data.frame(
-    variable = c("SEX", "AGE"), label = c(NA, "Age"), order = c("1", "2")))
-  p <- set_codelist(p, "T1", data.frame(variable = c("variable", "variable", "variable", "SEX"),
-                                        value = c("SEX", "AGE", "RACE", "F"),
-                                        label = c("Sex", "not this", "Race", "Female")))
-  q <- .move_heading_rows(p)
-  v <- sheet_rows(q, "variables", "T1")
-  # a label of its own wins; a variable not on the sheet gets a row
-  expect_identical(v$label[v$variable == "SEX"], "Sex")
-  expect_identical(v$label[v$variable == "AGE"], "Age")
-  expect_identical(v$label[v$variable == "RACE"], "Race")
-  # the code lists keep the values' rows only
-  cl <- sheet_rows(q, "codelists", "T1")
-  expect_identical(cl$variable, "SEX")
-  expect_identical(attr(q, "moved_headings"), 3L)
-  # none to move: the planner as it was
-  expect_identical(.move_heading_rows(q), structure(q, moved_headings = 3L))
-  expect_null(attr(.move_heading_rows(cl_planner()), "moved_headings"))
 })
 
 test_that("step 2: a variable's label is the variables sheet's, the code lists give none", {
   p <- cl_planner()
-  p <- set_sheet_rows(p, "variables", "T1", data.frame(
-    variable = c("SEX", "AGE"), label = c(NA, "Age"), order = c("1", "2")))
+  p <- .spec_set_items(p, "T1", list(
+    list(fn = "plan_levels", args = list(variable = c("SEX", "AGE"))),
+    list(fn = "plan_labels", args = list(variable = list(AGE = "Age")))))
   p <- set_codelist(p, "T1", data.frame(variable = "SEX", value = "F", label = "Female"))
   st <- builder_read(p, "T1")
   v <- st$variables
@@ -325,13 +267,6 @@ test_that("a code list's under: read, set, copied, and kept by rows without it",
                                         under = NA_character_))
   d <- sheet_rows(q, "codelists", "T1")
   expect_true(is.na(d$under[d$value == "DRY EYE"]))
-  # a note on the other rows stays
-  d <- sheet_rows(p, "codelists", "T1")
-  d$output_id <- NULL
-  d$note[1L] <- "kept"
-  p <- set_sheet_rows(p, "codelists", "T1", d)
-  p <- set_codelist(p, "T1", data.frame(variable = "AEDECOD", value = "DRY EYE", label = "Dry eyes"))
-  expect_identical(sheet_rows(p, "codelists", "T1")$note[1L], "kept")
   # copied into another report: with it
   q <- import_codelist(p, "T1", "T2", "AEDECOD")
   expect_identical(sheet_rows(q, "codelists", "T2")$under, c("EYE DISORDERS", "EYE DISORDERS"))
@@ -347,9 +282,9 @@ test_that("a code list's under: read, set, copied, and kept by rows without it",
 
 test_that("a column's grid shows under when it has one or is an inner term", {
   p <- cl_planner()
-  p$ard$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = "T1", analysis_id = "AE", method = "hierarchical",
-    population_id = "SAF", by = "TRT01A", variables = "AEBODSYS | AEDECOD"), "analyses")
+  p <- set_ard_rows(p, "analyses", "T1", data.frame(
+    analysis_id = "AE", method = "hierarchical",
+    population_id = "SAF", by = "TRT01A", variables = "AEBODSYS | AEDECOD"))
   expect_true(.codelist_shows_under(p, "T1", "AEDECOD"))
   expect_false(.codelist_shows_under(p, "T1", "AEBODSYS"))
   expect_false(.codelist_shows_under(p, "T1", "SEX"))
@@ -434,7 +369,7 @@ test_that("under survives open, an edit of another column, save and reopen", {
   d <- sheet_rows(s$planner, "codelists", "T1")
   d$output_id <- NULL
   d$label[2L] <- "Blurred vision"
-  s$planner <- set_sheet_rows(s$planner, "codelists", "T1", d)
+  s$planner <- .spec_put_codelists(s$planner, "T1", d)
   s <- suppressMessages(save_study(s))
   s <- suppressMessages(open_study("CS"))
   d <- sheet_rows(s$planner, "codelists", "T1")

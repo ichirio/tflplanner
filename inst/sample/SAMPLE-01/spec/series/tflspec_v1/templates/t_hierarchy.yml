@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/t_hierarchy.yml
 # Purpose: To count the records of a dataset in a hierarchy, outer level
 # first (SOC -> PT, a protocol deviation category -> term, a medication
@@ -241,7 +242,7 @@ params:
     default: ~
     step: analysis
     tier: other
-    description: The control group of the risk difference. Writing it adds a column with the difference in the percentage of subjects between the group compared (compare) and this group, with its confidence interval, in each row; the generated program needs the package ratesci.  Not with worst_var.
+    description: The control group of the risk difference. Writing it adds a column with the difference in the percentage of subjects between the group compared (compare) and this group, with its confidence interval, in each row; the generated program needs the package ratesci.  Not with worst_var. The comparison treats the groups as independent, so a subject in both of the groups compared, as in a crossover study, stops the report.
   compare:
     label: {en: "Groups compared", ja: "比べる群"}
     type: list<level>
@@ -396,6 +397,20 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
+  cont_label:
+    type: string
+    input: text
+    default: !series cont_label
+    step: content
+    tier: other
+    description: The text added to a group's heading on the page it goes on to, after a page break; " (Cont.)" by default.
+  min_group_rows:
+    type: number
+    input: text
+    default: !series min_group_rows
+    step: content
+    tier: other
+    description: The least number of rows of a group kept on a page with its heading (a group that would keep fewer moves to the next page, and a break inside a group leaves at least as many on the next); 2 by default, 0 for no such rule.
 derive:
   # the percentages' denominator: the row denominator names, else the one
   # the header's N counts (canon 11-28, CANON-6: two params, the same row
@@ -418,8 +433,8 @@ derive:
   hierarchy_page_levels: {if: "{page_by}", then: {group1: !r 'page_levels(ard, "{page_by}")'}}
   hierarchy_paginate:
     if: "{page_by}"
-    then: {max_rows: "{max_rows}", split: group_force, page_by: group1, heading: "{hierarchy_page_title}", heading_at: title}
-    else: {max_rows: "{max_rows}", split: group_force}
+    then: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", split: group_force, page_by: group1, heading: "{hierarchy_page_title}", heading_at: title}
+    else: {max_rows: "{max_rows}", min_group_rows: "{min_group_rows}", cont_label: "{cont_label}", split: group_force}
   # (the number of the outermost level's group: a page variable is group1)
   hierarchy_g1_no: {if: "{page_by}", then: "2", else: "1"}
   hierarchy_page_sort: {if: "{page_by}", then: ["levels(group1)"]}
@@ -644,27 +659,28 @@ derive:
   hierarchy_sort_rd_no_ref: {if: "{ref_group}", then: "", else: "{hierarchy_sort_rd}"}
 check:
   - fail: {value: "{hierarchy_rd_by_many}"}
-    args: [ref_group, by]
+    marks: [by, ref_group]
     message: "ref_group takes one by variable: the difference is between two groups of it. With several by variables there is no such pair; give one, or leave ref_group out."
   - fail: {value: "{hierarchy_rd_no_ref}"}
-    args: [compare]
+    marks: [compare, ref_group]
     message: "compare needs ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_min_diff_no_ref}"}
-    args: [min_diff]
+    marks: [min_diff, ref_group]
     message: "min_diff is a risk difference: write ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_rd_and_worst}"}
+    marks: [ref_group, worst_var]
     message: "ref_group (the risk difference) and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_levels_column}"}
-    args: [sort_by, sort_column]
+    marks: [sort_column, sort_by]
     message: "sort_column picks the count of the frequency order; it is not used with sort_by levels or risk_diff."
   - fail: {value: "{hierarchy_sort_rd_no_ref}"}
-    args: [sort_by, ref_group]
+    marks: [sort_by, ref_group]
     message: "sort_by risk_diff orders the rows by the risk difference: write ref_group, the control group the difference is taken from."
   - fail: {value: "{hierarchy_events_worst}"}
-    args: [event_count, worst_var]
+    marks: [event_count, worst_var]
     message: "event_count and worst_var are two layouts of the columns; give one of them."
   - fail: {value: "{hierarchy_events_rd}"}
-    args: [event_count, ref_group]
+    marks: [event_count, ref_group]
     message: "event_count and ref_group (the risk difference) are two layouts of the columns; give one of them."
 data:
   - id: adsl_sub

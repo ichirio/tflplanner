@@ -41,7 +41,8 @@
 #'   text looks cut, never another sheet.
 #' @param overwrite `TRUE` to write over the requests already there; with
 #'   `add`, to ask again for a report asked for already (its request is
-#'   written anew).
+#'   written anew).  The files written over or taken away are copied to
+#'   `ai/.backup/<stamp>/` first.
 #' @param add `TRUE` to keep the requests already there and add these: the
 #'   new ones named after them (`ae-2` when `ae-1` is there, `figure-3`
 #'   ...), the index listing all of them, each request's `book` the
@@ -162,9 +163,6 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                              "pass `types` or `families` that pick them."), fn, nrow(shell$toc),
                       paste(types, collapse = " or ")))
   }
-  # 6-2-7-3 (3): instruction files of another version made again before
-  # the requests are made or added (one line names the backup)
-  .ai_kit_remake(study_dir)
   out_dir <- file.path(study_dir, dir)
   cf <- file.path(out_dir, "_contexts.rds")
   # add = TRUE: the requests there are kept, these added beside them
@@ -174,6 +172,7 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
     tflspec::.ard_stop(sprintf("%s: %s already holds requests; pass `overwrite = TRUE`, or `add = TRUE` to add these.",
                       fn, sQuote(dir, FALSE)))
   }
+  again <- character()
   if (length(old)) {
     # a report asked for already: stopped, or (overwrite) its request asked anew
     had <- unlist(lapply(old, `[[`, "ids"))
@@ -196,6 +195,14 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
                                "ask for them again."), fn, paste(again, collapse = ", "),
                         paste(in_req, collapse = ", ")))
     }
+  }
+  # (tfl_ai_prepare() asks for the stops above alone, first, so that nothing
+  # it writes is replaced before it is certain the requests can be written)
+  if (isTRUE(getOption("tflplanner.ai_requests_check"))) return(invisible(NULL))
+  # 6-2-7-3 (3): instruction files of another version made again before
+  # the requests are made or added (one line names the backup)
+  .ai_kit_remake(study_dir)
+  if (length(old)) {
     if (length(again)) {
       drop <- names(old)[vapply(old, function(o) any(o$ids %in% again), NA)]
       left <- setdiff(unlist(lapply(old[drop], `[[`, "ids")), again)
@@ -203,12 +210,17 @@ tfl_ai_write_requests <- function(study_dir, shell, adam, size = NULL,
         message(sprintf("%s: %s no longer asked for (their request %s is written anew).", fn,
                         paste(left, collapse = ", "), paste(drop, collapse = ", ")))
       }
+      .ai_requests_backup(study_dir, file.path(out_dir, paste0(drop, ".md")), fn)
       unlink(file.path(out_dir, paste0(drop, ".md")))
       old <- old[setdiff(names(old), drop)]
     }
   }
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-  if (!isTRUE(add)) unlink(list.files(out_dir, "[.]md$", full.names = TRUE))
+  if (!isTRUE(add)) {
+    gone <- list.files(out_dir, "[.]md$", full.names = TRUE)
+    .ai_requests_backup(study_dir, gone, fn)
+    unlink(gone)
+  }
   # the new requests named after those kept: ae-2 when ae-1 is there
   next_name <- function(family, taken) {
     k <- 1L
@@ -589,16 +601,17 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   parent <- sp$parent
   # the agent's drafts (ai/spec/outputs/<id>.yml) are the answers: each
   # request's become one answer in a folder of the check's own, read as an
-  # answer is; the drafts' `ai:` blocks (assumptions, confirm) are put back
-  # after
+  # answer is.  The check reads them: what it makes of an answer (its form,
+  # its column widths) goes into a folder of its own (`apart`), never into
+  # the draft, which stays as the agent or the person left it
   answers <- tempfile("tfl-ai-answers-")
-  dir.create(answers)
+  apart <- file.path(answers, "outputs")
+  dir.create(apart, recursive = TRUE)
   on.exit(unlink(answers, recursive = TRUE), add = TRUE)
   drafts <- .ai_drafts_to_answers(study_dir, ctxs, answers)
   blocks <- drafts$blocks
-  if (length(blocks)) on.exit(.ai_draft_blocks_restore(study_dir, blocks), add = TRUE)
   drafts_of <- function(ids) paste(sprintf("ai/spec/outputs/%s.yml", ids), collapse = ", ")
-  # (a study with the AI's drafts apart: the answers write them there)
+  # (a study with the AI's drafts apart: read there)
   area_opt <- .ai_area_options(study_dir)
   if (!is.null(area_opt)) on.exit(options(area_opt), add = TRUE)
   # each request's study folder is this one, wherever it was written (a
@@ -715,7 +728,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
       dir.create(file.path(study_dir, repairs), recursive = TRUE, showWarnings = FALSE)
       # each answer that needed a repair, once (tfl_ai_compare() counts them)
       .ai_repair_log(file.path(study_dir, repairs), nm, f)
-      tflspec::.ai_write_text(format(tfl_ai_repair_prompt(a, pr)),
+      tflspec::.ai_write_text(format(tfl_ai_repair_prompt(a, pr, ctxs[[nm]]$context)),
                      file.path(study_dir, repairs, paste0(nm, ".md")))
       step(nm, "repair",
            sprintf("paste %s into the agent's chat: it fixes %s; then check again",
@@ -746,7 +759,7 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
       }
       if (is.null(wrote)) {
         wrote <- tryCatch({
-          if (length(keep$outputs)) tfl_ai_unpack(keep, study_dir, overwrite = overwrite)
+          if (length(keep$outputs)) .ai_unpack_apart(keep, study_dir, overwrite, normalizePath(apart, winslash = "/"))
           NULL
         }, error = function(e) conditionMessage(e))
       }
@@ -956,6 +969,14 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
   cbind(request = request, rl, stringsAsFactors = FALSE)
 }
 
+# An answer's report files made in the folder `to` instead of the drafts',
+# its tables not built for their widths (the build makes its own, .ai_run())
+.ai_unpack_apart <- function(answer, study_dir, overwrite, to) {
+  old <- options(tflspec.outputs_dir = to)
+  on.exit(options(old), add = TRUE)
+  .ai_unpack_table(answer, study_dir, overwrite, widths = FALSE)
+}
+
 # A report's reason when another draft of its request has the error (the
 # request's drafts are written together: none is) -- a screen says it in its
 # own words (.ai_reason_words())
@@ -1074,7 +1095,8 @@ tfl_ai_collect_answers <- function(study_dir, requests = file.path("ai", "reques
 .ai_answer_overall <- function(a, language = "en") {
   for (i in seq_along(a$outputs)) {
     o <- a$outputs[[i]]
-    nz <- Filter(function(it) identical(it$fn, "normalize_ard"), o$content %||% list())
+    # (a report whose whole content is R, `content: !r '...'`, has no items)
+    nz <- Filter(function(it) is.list(it) && identical(it$fn, "normalize_ard"), if (is.list(o$content)) o$content else list())
     if (!length(nz) || is.null(nz[[1L]]$args$overall)) next
     an <- o$ard$analyses %||% list()
     hier <- which(vapply(an, function(x) {
@@ -1215,4 +1237,37 @@ print.tfl_ai_collected <- function(x, ...) {
     cat("\nAfter each fix, run tfl_ai_collect_answers() again: it reads every draft anew.\n")
   }
   invisible(obj)
+}
+
+# The request files a call writes over or takes away (`files`), as they are
+# now, copied to ai/.backup/<stamp>/ai/requests/ first: a person's own words in
+# them, and the requests of another workbook.  Never sent, nor named to an
+# agent.  A message names the folder
+.ai_requests_backup <- function(study_dir, files, fn) {
+  files <- files[file.exists(files)]
+  if (!length(files)) return(invisible(NULL))
+  stamp <- format(Sys.time(), "%Y%m%d-%H%M%S")
+  to <- file.path(study_dir, "ai", ".backup", stamp)
+  i <- 1L
+  while (dir.exists(to)) {
+    i <- i + 1L
+    to <- file.path(study_dir, "ai", ".backup", paste0(stamp, "-", i))
+  }
+  dir <- file.path(to, "ai", "requests")
+  dir.create(dir, recursive = TRUE, showWarnings = FALSE)
+  if (!all(file.copy(files, dir, copy.date = TRUE))) {
+    tflspec::.ard_stop(sprintf("%s: the requests there could not be kept in %s, so none was written over.", fn, dir))
+  }
+  message(sprintf("%s: the requests as they were are kept in %s/.", fn, .ai_check_rel(dir, study_dir) %||% dir))
+  invisible(to)
+}
+
+# The requests of a study (`r`: tfl_ai_requests()) that writing `new` (a dry
+# run's requests) in their place would take away: those with a report `new`
+# does not ask for
+.ai_requests_gone <- function(r, new) {
+  ids <- function(x) strsplit(x, ", *")
+  if (is.null(r) || !nrow(r)) return(character())
+  asked <- unlist(ids(new$outputs))
+  r$request[!vapply(ids(r$outputs), function(x) all(x %in% asked), NA)]
 }

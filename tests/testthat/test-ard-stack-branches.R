@@ -1,5 +1,5 @@
 branch_planner <- function() {
-  x <- new_planner()
+  x <- add_output(new_planner(), "T1")
   a <- data.frame(
     analysis_id = c("CONT", "CAT", "TOT", "SUBJ", "OTHERDS", "BYX", "STRX", "DENX", "NEWP"),
     label = NA_character_,

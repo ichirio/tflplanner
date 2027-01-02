@@ -25,9 +25,9 @@
 # is written in a form .first_error() reads in any language.
 # The child has the session's library paths first (.child_r_env()): what is
 # shown is made with the packages the session and an official run use.  Like
-# an official run's it reads no .Renviron again: what the user's says the
-# session has, and handed on; read there, one that names a profile or a
-# library would put it in the place of the session's.
+# an official run's it reads neither the user's .Rprofile nor .Renviron: a
+# preview shows what the run prints (4-1); what the .Renviron says the session
+# has, and handed on.
 .run_rscript <- function(script, wd, timeout, file = tempfile(fileext = ".R"),
                          warm = FALSE) {
   if (!is.null(script)) {
@@ -38,8 +38,8 @@
     r <- .pv_worker_run(file, wd, timeout)
     if (!is.null(r)) return(r)
   }
-  processx::run(file.path(R.home("bin"), "Rscript"), c("--no-environ", file),
-                wd = wd, env = .child_r_env(site_libs = TRUE, wd = wd), error_on_status = FALSE,
+  processx::run(file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", file),
+                wd = wd, env = .child_r_env(site_libs = TRUE), error_on_status = FALSE,
                 timeout = timeout, stderr_to_stdout = TRUE)
 }
 
@@ -110,11 +110,46 @@
 # The next step for a failure we recognise: `why` the reason
 # (.first_error()), `output` the run's output it came from (its marked
 # line says the error's class)
-.problem_hint <- function(why, output = why) {
+.problem_hint <- function(why, output = why, wd = NULL) {
   if (is.na(why)) return("")
   pkg <- .error_package(output)
   if (!is.na(pkg)) {
     return(sprintf(" Install it in the R that runs this app: install.packages(\"%s\").", pkg))
   }
-  ""
+  .profile_note(why, wd)
+}
+
+# A personal profile exists (R reads R_PROFILE_USER, else the folder's
+# .Rprofile, else the home's: only that the file is there is looked at, never
+# its content).  `home`: the place of ~ (a test names its own)
+.personal_profile <- function(wd = NULL, home = "~") {
+  f <- Sys.getenv("R_PROFILE_USER", NA_character_)
+  if (!is.na(f) && nzchar(f)) return(file.exists(path.expand(f)))
+  any(file.exists(path.expand(c(if (!is.null(wd)) file.path(wd, ".Rprofile"), file.path(home, ".Rprofile")))))
+}
+
+# An error that a personal profile can be the reason of: a function or an
+# object the program uses is not found (R's message in English or Japanese);
+# not a column, a file or a package
+.profile_can_be_reason <- function(error) {
+  e <- paste(error[!is.na(error)], collapse = " ")
+  grepl("could not find function", e, fixed = TRUE) ||
+    grepl("object '[^']*' not found", e) ||
+    grepl("\u95a2\u6570.*\u898b\u3064\u3051\u308b\u3053\u3068\u304c\u3067\u304d\u307e\u305b\u3093", e) ||
+    grepl("\u30aa\u30d6\u30b8\u30a7\u30af\u30c8.*\u304c\u3042\u308a\u307e\u305b\u3093", e)
+}
+
+# The one sentence a preview's error gets when a personal profile exists and
+# can be the reason: its R does not read it, as an official run's (4-1-1-2)
+.profile_note <- function(error, wd = NULL, home = "~") {
+  if (.profile_can_be_reason(error) && .personal_profile(wd, home)) {
+    paste0(" ", sprintf(tr("The R that runs a report's programs does not read your personal .Rprofile. Put the library() calls and functions it needs into the study's %s."),
+                        .study_user_path()))
+  } else ""
+}
+
+# `error` (a preview's, as the screen shows it) with that sentence after it
+.with_profile_note <- function(error, wd = NULL, home = "~") {
+  if (!length(error) || is.na(error[[1L]]) || !nzchar(error[[1L]])) return(error)
+  paste0(error, .profile_note(error, wd, home))
 }

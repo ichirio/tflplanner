@@ -31,9 +31,7 @@ filled).
 variable, and a key with no more than \code{max_levels} levels), its label
 when the ARD carries one, and a running \code{order} for the analysis
 variables.  Rows already there are kept; only their blank \code{levels} and
-\code{label} are filled.  \code{fill_tables()} fills the blank cells of the
-report's \code{tables} row: the column key, and the hierarchy (\code{rows},
-\code{label}, \code{sort}) or \code{group = variable}.
+\code{label} are filled.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing
@@ -43,9 +41,10 @@ setup_tflplanner(home = tempfile("tflplanner-home"))
 \donttest{
 if (requireNamespace("cards", quietly = TRUE)) {
   ard <- cards::ard_categorical(cards::ADSL, by = "ARM", variables = "AGEGR1")
-  x <- add_output(new_planner(), "T-14-1-1", type = "table")
+  x <- add_output(new_planner(series = "tflspec_v1"), "T-14-1-1", type = "table")
   x <- fill_variables(x, "T-14-1-1", ard_meta(ard))
-  x$sheets$variables[c("variable", "levels")]  # the levels, in the ARD's order
+  # the report's content, plan_levels() among it: the levels, in the ARD's order
+  str(x$spec$outputs[["T-14-1-1"]]$content)
 }
 }
 options(old)

@@ -13,14 +13,13 @@ skip_on_cran()
 
 setup_planner <- function() {
   p <- add_output(new_planner(), "DM")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                  where = "SAFFL == \"Y\""))
+  p <- set_ard_rows(p, "analyses", "", data.frame(
     output_id = c("DM", "DM"), analysis_id = c("BIGN", "AGE"),
     method = c("categorical", "continuous"), population_id = "SAF",
-    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE"))
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+    by = c(NA, "TRT01A"), variables = c("TRT01A", "AGE")))
   p
 }
 
@@ -66,6 +65,14 @@ old_setup <- function(s, part1, code, part3, edit = NULL, extra = NULL) {
   txt
 }
 
+# The setup program `f` run in `env` from the study's folder, as a program runs it; the
+# options it sets are put back as the test (`frame`) ends
+source_setup <- function(s, env, f, frame = parent.frame()) {
+  opts <- options()
+  withr::defer(.restore_options(opts), envir = frame)
+  withr::with_dir(s$path, sys.source(f, envir = env, toplevel.env = env))
+}
+
 test_that("a new study gets its three setup files; study_setup.R is generated", {
   local_home()
   s <- new_study("ABC-101", title = "A phase 2 study", phase = "2")
@@ -74,7 +81,7 @@ test_that("a new study gets its three setup files; study_setup.R is generated", 
   # the company's: the standard's library() lines, under a line saying when
   co <- readLines(company_file(s))
   expect_match(co[1L], "^# The company's code [(]programs/company_setup.R[)]")
-  expect_match(co[2L], paste0("0\\.1.* on ", format(Sys.Date())))
+  expect_match(co[2L], paste0("series tflspec_v1[)] on ", format(Sys.Date())))
   expect_true(all(c("library(cards)", "library(dplyr)", "library(rtfreporter)") %in% co))
   # the user's: comments only
   expect_true(all(grepl("^#|^$", readLines(user_file(s)))))
@@ -106,7 +113,7 @@ test_that("a new study gets its three setup files; study_setup.R is generated", 
   # it runs, and defines them
   give_data(s)
   e <- new.env()
-  withr::with_dir(s$path, sys.source(f, envir = e, toplevel.env = e))
+  source_setup(s, e, f)
   expect_identical(e$path_adam, file.path(".", "data/adam"))
   expect_identical(e$study_id, "ABC-101")
   expect_identical(e$study_title, "A phase 2 study")
@@ -129,7 +136,8 @@ test_that("the company's code and the user's run once per program run", {
   writeLines(c(count("n_user"), "study_title <- \"mine\""), user_file(s))
   give_data(s)
   e <- new.env()
-  src <- function() withr::with_dir(s$path, sys.source(f, envir = e, toplevel.env = e))
+  frame <- environment()
+  src <- function() source_setup(s, e, f, frame)
   # a program's run starts as a program starts (the lines after its
   # study.yml check) and ends as it ends (a report program's)
   prog <- .program_code(add_output(new_planner(), "T-1"), "T-1")
@@ -163,8 +171,8 @@ test_that("the company's code and the user's run once per program run", {
   eval(parse(text = run_end), e)
   expect_null(getOption("tflplanner.run"))
   e2 <- new.env()
-  withr::with_dir(s$path, sys.source(f, envir = e2, toplevel.env = e2))
-  withr::with_dir(s$path, sys.source(f, envir = e2, toplevel.env = e2))
+  source_setup(s, e2, f)
+  source_setup(s, e2, f)
   expect_identical(c(e2$n_company, e2$n_user), c(2, 2))
 })
 
@@ -191,7 +199,7 @@ test_that("saving writes study_setup.R again and never the company's or the user
   expect_false(dir.exists(file.path(s$path, "programs", ".edited")))
   give_data(s)
   e <- new.env()
-  withr::with_dir(s$path, sys.source(f, envir = e, toplevel.env = e))
+  source_setup(s, e, f)
   expect_identical(e$my_fun(1), 2)
   expect_identical(e$study_title, "Second")
 })
@@ -240,7 +248,7 @@ test_that("an old study_setup.R is split byte for byte, once", {
   # it runs: the user's function there
   give_data(s)
   e <- new.env()
-  withr::with_dir(s$path, sys.source(f, envir = e, toplevel.env = e))
+  source_setup(s, e, f)
   expect_identical(e$my_fun(1), 2)
   # saved again: nothing split, nothing written
   s <- save_study(s)
@@ -364,8 +372,6 @@ test_that("setup_code: read as written, indentation kept, checked", {
             "study_label <- \"{STUDY_ID}\"  ")
   r <- read_standards(write_std(code))$setup_code
   expect_identical(r$code, c(code[1:4], "", code[6]))
-  expect_identical(setup_code("ABC-1", list(setup_code = r))[6],
-                   "study_label <- \"ABC-1\"  ")
   # a workbook without the sheet keeps the built-in one
   s <- b
   s$setup_code <- NULL
@@ -381,16 +387,11 @@ test_that("setup_code: read as written, indentation kept, checked", {
   expect_error(setup_tflplanner(standards = write_std(c("library(cards)", q))),
                "curly quotes.*line\\(s\\) 2 \\(Excel row\\(s\\) 3\\)")
   expect_error(.check_setup_code("x <- \u2018a\u2019"), "straight quotes")
-  # installed, a new study's company_setup.R is a copy of them
+  # installed, a new study does not use them (its series' are its code:
+  # test-series-setup.R)
   suppressMessages(setup_tflplanner(standards = write_std(code)))
-  st <- new_study("ABC-105")
-  txt <- readLines(company_file(st))
-  expect_true("    formatC(x, digits = 2, format = \"f\")" %in% txt)
-  expect_true("study_label <- \"ABC-105\"  " %in% txt)
-  # the standards changing later: a finished study's company_setup.R stays
-  suppressMessages(setup_tflplanner(standards = write_std("library(dplyr)")))
-  st <- save_study(st)
-  expect_identical(readLines(company_file(st)), txt)
+  st <- suppressMessages(new_study("ABC-105"))
+  expect_false(any(grepl("study_label|formatC", readLines(company_file(st)))))
 })
 
 test_that("an existing study gets its setup files on its first save", {
@@ -469,7 +470,10 @@ test_that("a sample built by its programs records the setup, and goes stale with
   # (the ARD program records the three files: company, setup, user)
   expect_identical(.ard_recorded_setup(st), .study_setup_hash(s$path))
   expect_equal(ard_status(s)$state, "built")
+  # (a comment is no change of its code, a line of code is)
   add_to_part3(s, "# a comment of mine")
+  expect_equal(ard_status(s)$state, "built")
+  add_to_part3(s, "mine <- 1")
   expect_equal(ard_status(s)$state, "outdated")
   u <- update_study_ard(s, "DM")
   expect_equal(ard_status(s)$state, "built")
@@ -507,7 +511,7 @@ test_that("a study gets programs/study_helpers.R, which its setup sources", {
   withr::defer(suppressWarnings(rm(list = fns, envir = globalenv())))
   give_data(s)
   e <- new.env()
-  withr::with_dir(s$path, sys.source(setup_file(s), envir = e, toplevel.env = e))
+  source_setup(s, e, setup_file(s))
   for (fn in fns) {
     expect_true(is.function(get0(fn, e, inherits = FALSE)), label = fn)
     expect_null(get0(fn, globalenv(), inherits = FALSE), label = fn)
@@ -557,6 +561,12 @@ test_that("a change to study_setup.R's page section marks the reports outdated, 
   insert_after_line(sp, "# ==== ARD:", "options(digits = 5)")
   expect_false(identical(.study_setup_hash(s$path), ard_fp))
   expect_equal(ard_status(s)$state, "outdated")
+  # (one made with the file edited by hand is not: a run keeps that file
+  # while the SPEC is the same)
+  edited <- .read_ard_status(s)
+  edited$setup <- .study_setup_hash(s$path)
+  .write_ard_record(s, edited[c("output_id", "definition", "built", "rows", "error", "setup")])
+  expect_equal(ard_status(s)$state, "built")
   # a record of study_setup.R alone (made before): held to it alone
   old <- paste(unname(tools::md5sum(.study_setup_present(s$path))), collapse = "+")
   expect_false(.report_setup_changed(old, s$path))
@@ -606,8 +616,8 @@ test_that("the study's rounding is set once, in study_setup.R (tflspec#791)", {
     # adam_codes() reads `study` there; what it made is removed again)
     before <- ls(globalenv(), all.names = TRUE)
     withr::defer(rm(list = setdiff(ls(globalenv(), all.names = TRUE), before), envir = globalenv()))
+    source_setup(s, globalenv(), file.path(s$path, .study_setup_path()))
     withr::with_dir(s$path, {
-      sys.source(file.path(s$path, .study_setup_path()), envir = globalenv(), toplevel.env = globalenv())
       expect_true(is.data.frame(get0("adsl", globalenv())) || is.data.frame(study$adam$adsl))
     })
   }
@@ -654,7 +664,7 @@ test_that("the setup reads the datasets a report uses, not every dataset of the 
     }))
   }
   all <- read(tflspec::tfl_study_setup_code(p$spec$study))
-  now <- read(tflspec::tfl_study_setup_code(.study_rounding_source(p)))
+  now <- read(tflspec::tfl_study_setup_code(.setup_catalog_used(p$spec$study, p)))
   expect_true("adzz" %in% all)
   expect_false("adzz" %in% now)
   # the others as the catalog has them, ADSL first
@@ -690,7 +700,8 @@ test_that("a preview runs the study's setup first, as a program does (tflspec#10
   old <- options(tflspec.ard_sources = NULL, rtfreporter.tokens = NULL)
   withr::defer(options(old))
   e <- new.env()
-  opts <- withr::with_dir(s$path, .source_study_setup(e))
+  opts <- options()
+  withr::with_dir(s$path, .source_study_setup(e))
   # its helpers and checks where it ran, the run's options set
   for (fn in c("save_ard", "report_content", "report_data", "record_report")) {
     expect_true(is.function(get0(fn, e, inherits = FALSE)), label = fn)
@@ -707,4 +718,15 @@ test_that("a preview runs the study's setup first, as a program does (tflspec#10
   e2 <- new.env()
   withr::with_dir(tempdir(), .source_study_setup(e2))
   expect_length(ls(e2, all.names = TRUE), 0L)
+})
+
+test_that("a listing's preview whose study setup stops half way leaves the app's options as they were", {
+  local_home()
+  s <- sample_study_copy()
+  p <- file.path(s$path, .study_setup_path())
+  writeLines(c("options(tflspec.ard_sources = c(setup = 'x'), cards.round_type = 'zz')", "stop('half way')"), p)
+  before <- options("tflspec.ard_sources", "cards.round_type")
+  withr::defer(options(before))
+  expect_error(preview_listing(s, "16.2.7"), "half way")
+  expect_identical(options("tflspec.ard_sources", "cards.round_type"), before)
 })

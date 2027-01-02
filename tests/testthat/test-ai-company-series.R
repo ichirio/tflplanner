@@ -203,3 +203,44 @@ test_that("a company series' demographics template: the kit says to take only th
   p <- .ai_check_template(list(name = "co_test/t_dm_baseline", population = "SAF", by = "TRT01A"), "T-1", "table", d)
   expect_false(any(grepl("is not a template", p$problem, fixed = TRUE)))
 })
+
+test_that("the kit tells once where a denominator is chosen: the subjects tested a data row of its own, a laboratory shift the lab templates; the series' names", {
+  skip_if_not_installed("haven")
+  skip_if_not_installed("readxl")
+  say <- function(ins) {
+    at <- grep("For a percent of the", ins, fixed = TRUE)
+    expect_length(at, 1L)
+    paste(ins[at:(at + 5L)], collapse = " ")
+  }
+  run <- function(root, series) {
+    d <- file.path(root, "S")
+    co_adam(d, c("adsl", "adae", "adrs", "adlb", "adtte"))
+    suppressMessages(tfl_copy_templates(d, series = series))
+    suppressMessages(tfl_ai_study_init(d, adam = "adam", study_id = "CO-S"))
+    ex <- system.file("ai", "example", package = "tflplanner")
+    shell <- tfl_ai_read_shell(file.path(ex, "onco_toc_shell.xlsx"))
+    suppressMessages(tfl_ai_write_requests(unit = "toc", d, shell, tfl_ai_adam_summary(file.path(d, "adam"))))
+    .ai_instructions_spec(d)
+    d
+  }
+  # the shipped series
+  root <- withr::local_tempdir()
+  d <- run(root, "tflspec_v1")
+  ins <- readLines(file.path(d, "ai", "instructions-table.md"), encoding = "UTF-8")
+  s <- say(ins)
+  expect_match(s, "{id: lb_den, from: <the records>, distinct: [USUBJID, PARAMCD]}", fixed = TRUE)
+  expect_match(s, "tflspec_v1/t_lab_shift` or `tflspec_v1/t_lab_shift_grade`", fixed = TRUE)
+  lk <- .ai_templates_likely("Shift table of laboratory ALT, baseline to worst reference range", "table", study_dir = d)
+  expect_true(any(grepl("t_lab_shift", unlist(lk), fixed = TRUE)))
+  # a company's series: its own names, none of tflspec_v1's
+  root2 <- withr::local_tempdir()
+  withr::local_options(tflspec.series_dir = dirname(co_series(file.path(root2, "series"),
+                                                              rename = c(t_lab_shift = "co_lab_shift"))))
+  d2 <- run(root2, "co_test")
+  ins2 <- readLines(file.path(d2, "ai", "instructions-table.md"), encoding = "UTF-8")
+  s2 <- say(ins2)
+  expect_match(s2, "co_test/co_lab_shift` or `co_test/t_lab_shift_grade`", fixed = TRUE)
+  expect_false(grepl("tflspec_v1", s2, fixed = TRUE))
+  lk2 <- .ai_templates_likely("Shift table of laboratory ALT, baseline to worst reference range", "table", study_dir = d2)
+  expect_true(any(grepl("co_lab_shift", unlist(lk2), fixed = TRUE)))
+})

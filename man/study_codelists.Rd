@@ -23,7 +23,9 @@ reset_study_codelist(x, name)
 \item{values}{A data frame, a row a value in the order to show them:
 \code{value} as the data has it, and \code{label}, what it is shown as (none or
 blank: the value itself).  With a column \code{order} (as \code{\link[=read_codelist]{read_codelist()}}
-gives), its numbers are the order.}
+gives), its numbers are the order.  The columns \code{colour}, \code{fill},
+\code{shape} and \code{linetype} say how figures draw the value's group; without
+them the list's values keep the ones they have.}
 }
 \value{
 \code{study_codelists()}: a data frame, a row a list: \code{name};
@@ -32,7 +34,7 @@ when no define says it); \code{n}, how many values it has; \code{from}, where it
 comes from: \code{"series"} (as the series has it), \code{"changed"} (the
 series', written in the study), \code{"added"} (the study's own, no list of
 the series) or \code{"define"} (read only); \code{used_by}, the reports that name
-the list, and \code{own_list}, the reports with a list of their own for the
+the list or take it by their variable's name, and \code{own_list}, the reports with a list of their own for the
 variable (\code{" | "} between them; \code{NA}: none).
 \code{study_codelist()}: a data frame, a row a value in the list's order:
 \code{value}, \code{label}, and \code{in_series}, whether the series' list has the
@@ -58,7 +60,7 @@ A value or a list that a report picks by name
 (\verb{codelists: SEX: \{list: SEX, codes: [F]\}}) cannot be taken away: it
 stops and names the reports.  The data is not read here: a value the
 data has and the list has not stops the program of a report whose code
-list it is (\verb{\{list: SEX\}}), naming the variable and the value.
+list it is (\code{{list: SEX}}), naming the variable and the value.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

@@ -42,15 +42,25 @@
 # a report's data: that is rows (a list, not a map): NULL and none too
 .dcard_is_rows <- function(own) is.null(own) || (is.list(own) && !is.object(own) && is.null(names(own)))
 
+# a listing's `data:` as its model holds it: the map of the one data row it
+# prints, `{source: dataset, data: <id>}` -- the rows are its ARD's analysis_data
+.dcard_is_print_map <- function(d) {
+  is.list(d) && !is.object(d) && !is.null(names(d)) && all(names(d) %in% c("source", "data")) &&
+    identical(as.character(unlist(d[["source"]])), "dataset")
+}
+
 # A report's own data rows where its model keeps them -- its data: list and
 # its ARD's analysis_data (tflspec's reader puts a table's data: list
-# there, as its .data_rows() reads both); NULL for a report whose data: is a
-# map (the steps, a figure's data map), which has no rows
+# there, as its .data_rows() reads both; a listing's rows are there alone,
+# its data: the map of the row it prints); NULL for a report whose data: is
+# any other map (the steps, a figure's data map), which has no rows
 .dcard_own <- function(o) {
   d <- o[["data"]]
-  if (!.dcard_is_rows(d)) return(NULL)
   ad <- o[["ard"]][["analysis_data"]]
-  .dcard_once(c(d, if (is.list(ad) && !is.object(ad) && is.null(names(ad))) ad) %||% list())
+  ad <- if (is.list(ad) && !is.object(ad) && is.null(names(ad))) ad
+  if (.dcard_is_print_map(d)) return(.dcard_once(ad %||% list()))
+  if (!.dcard_is_rows(d)) return(NULL)
+  .dcard_once(c(d, ad) %||% list())
 }
 
 # entries once: a row by its id (the first), another entry as written
@@ -88,7 +98,8 @@
 # template's arguments (`params`, their names; NULL: not asked) is a name
 # inside its definition, no word of the screen: that field is blank.
 .dcard_tpl <- function(o, study, raw = NULL, params = NULL) {
-  bare <- .dcard_put_rows(o, NULL)
+  # (one that writes none is that report as it is)
+  bare <- if (is.null(o$data) && !length(o$ard$analysis_data)) o else .dcard_put_rows(o, NULL)
   res <- Filter(.dcard_is_row, .dcard_own(.tpl_resolve_kept(bare, study)) %||% list())
   raw <- Filter(.dcard_is_row, raw %||% list())
   # (each row keeps the template's text of it: attribute "raw")
@@ -212,7 +223,101 @@
   if (.is_unset(a) || .is_unset(b)) return(.is_unset(a) && .is_unset(b))
   ua <- unlist(a)
   ub <- unlist(b)
-  identical(as.character(ua), as.character(ub)) && identical(names(ua), names(ub))
+  # (entries with no name have none)
+  nm <- function(x) if (any(nzchar(names(x) %||% ""))) names(x)
+  identical(as.character(ua), as.character(ub)) && identical(nm(ua), nm(ub))
+}
+
+# ---- a key the model holds as ONE text and its table draws as a map --------
+# `derive:` (and `levels:`) are one text of pieces `NAME = R` joined by " | "
+# in the model (tflspec's reader); the table draws a map, a row a name.  The
+# text is split once, here, on the way in: its pieces by tflspec's
+# .split_bar(), each piece by R's own reader (parse() of `list(<piece>)`),
+# never by commas or patterns.  What does not read so -- a text that does
+# not parse, a name twice, a piece with no name -- is shown whole, as it is
+# (the table's one row with no name), and is never written back changed.
+
+# the keys whose table is a map (tfl_arg_defs(fn = "data")'s map<K,V>) and
+# the model holds as one text: `derive` and `levels` are split into their
+# entries; `join` (`join(data, X = Y, by = ...)`, a call the table's flat map
+# cannot hold) is shown whole
+.dcard_map_keys <- function() c("derive", "levels", "join")
+
+# piece `NAME = <R>` as list(name =, value =): the name as R reads it, the
+# value as it was written; NULL when it is not one
+.dcard_piece <- function(piece) {
+  ex <- tryCatch(parse(text = paste0("list(", piece, ")"), keep.source = TRUE), error = function(e) NULL)
+  if (length(ex) != 1L || !is.call(ex[[1L]]) || length(ex[[1L]]) != 2L) return(NULL)
+  name <- names(ex[[1L]])[2L]
+  if (is.null(name) || is.na(name) || !nzchar(name)) return(NULL)
+  pd <- utils::getParseData(ex)
+  top <- pd$id[pd$parent == 0L]
+  eq <- pd[pd$token == "EQ_SUB" & pd$parent %in% top, ]
+  if (nrow(eq) != 1L) return(NULL)
+  val <- pd[pd$token == "expr" & pd$parent %in% top &
+              (pd$line1 > eq$line1 | (pd$line1 == eq$line1 & pd$col1 > eq$col1)), ]
+  if (nrow(val) != 1L) return(NULL)
+  list(name = name, value = utils::getParseText(pd, val$id))
+}
+# a name as R writes it in `NAME = <R>`: bare, or in backticks
+.dcard_name_r <- function(n) paste(deparse(as.name(n), backtick = TRUE), collapse = "")
+
+# a text's pieces as a map name -> value text (NULL: it is not such a text)
+.dcard_pieces <- function(x) {
+  pieces <- lapply(tflspec::.split_bar(x), .dcard_piece)
+  nm <- vapply(pieces, function(p) p$name %||% NA_character_, "")
+  if (!length(pieces) || anyNA(nm) || anyDuplicated(nm)) return(NULL)
+  stats::setNames(lapply(pieces, `[[`, "value"), nm)
+}
+
+# a plain list of levels, `c("M", "F")` or one text: its values (NULL: other R)
+.dcard_levels_of <- function(txt) {
+  e <- tryCatch(str2lang(txt), error = function(e) NULL)
+  if (is.character(e) && length(e) == 1L) {
+    as.list(e)
+  } else if (is.call(e) && identical(e[[1L]], as.name("c")) && is.null(names(e)) && length(e) > 1L &&
+             all(vapply(as.list(e)[-1L], is.character, NA))) {
+    as.list(vapply(as.list(e)[-1L], identity, ""))
+  }
+}
+
+# The model's value of `key` as its table draws it: derive: a map of the
+# columns to their R (values `tfl_r`), levels: of the variables to their
+# values; a text that is not split as one entry with no name (the table's
+# one row with no name); any other value as it is
+.dcard_shown <- function(key, v) {
+  if (!key %in% .dcard_map_keys() || !is.character(v) || is.object(v) || length(v) != 1L ||
+      !is.null(names(v)) || is.na(v)) {
+    return(v)
+  }
+  if (!nzchar(trimws(v))) return(v)
+  # (shown whole: one row with no name, its text as R source, which the table
+  # draws without quotes)
+  whole <- list(tflspec::tfl_r(v))
+  names(whole) <- ""
+  if (identical(key, "join")) return(whole)
+  p <- .dcard_pieces(v)
+  if (is.null(p)) return(whole)
+  if (identical(key, "levels")) {
+    p <- lapply(p, .dcard_levels_of)
+    return(if (any(vapply(p, is.null, NA))) whole else p)
+  }
+  lapply(p, tflspec::tfl_r)
+}
+
+# ... and the table's map as the model's one text (a value that is no map
+# as it is): the names as R needs them, the pieces in order
+.dcard_text_of <- function(key, v) {
+  if (!key %in% c("derive", "levels") || !is.list(v) || is.object(v) || is.null(names(v)) || !all(nzchar(names(v)))) {
+    return(v)
+  }
+  val <- vapply(v, function(x) {
+    if (identical(key, "levels") && !inherits(x, "tfl_r")) {
+      return(paste(deparse(as.character(unlist(x))), collapse = ""))
+    }
+    as.character(unlist(unclass(x)))[1L]
+  }, "")
+  paste(sprintf("%s = %s", vapply(names(v), .dcard_name_r, ""), val), collapse = " | ")
 }
 
 # The report's data: with key `key` of row `row` (.dcard_rows()'s) set to
@@ -232,11 +337,12 @@
   if (!is.null(v) && !length(v)) v <- NULL
   # ("(none)" over nothing, or in a row of the report's own: no key)
   if (.is_unset(v) && (!tpl || is.null(row$tpl[[key]]))) v <- NULL
-  if (tpl && !is.null(v) && !.is_unset(v) && .dcard_same(v, row$tpl[[key]])) v <- NULL
+  if (tpl && !is.null(v) && !.is_unset(v) && .dcard_same(v, .dcard_shown(key, row$tpl[[key]]))) v <- NULL
   k <- .dcard_at(own, row$id)
   e <- if (is.na(k)) list(id = row$id) else own[[k]]
-  if (.dcard_same(e[[key]], v)) return(NULL)
-  e[key] <- list(v)
+  # (the table's map and the model's text are the same setting when it reads the same)
+  if (.dcard_same(.dcard_shown(key, e[[key]]), v)) return(NULL)
+  e[key] <- list(.dcard_text_of(key, v))
   if (is.null(v)) e[[key]] <- NULL
   if (tpl && !length(setdiff(names(e), "id"))) {
     return(if (is.na(k)) NULL else own[-k])
@@ -280,12 +386,7 @@
   ns <- function(f) get0(f, envir = asNamespace("tflspec"), inherits = FALSE)
   f <- ns(".tpl_def")
   def <- if (is.function(f)) tryCatch(f(template, study$dir), error = function(e) NULL)
-  full <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
-  root <- if (length(study$dir)) paste0(full(study$dir), "/")
-  under <- function(x) {
-    x <- full(x)
-    if (length(root) && startsWith(x, root)) substring(x, nchar(root) + 1L)
-  }
+  under <- function(x) .written_under(study, x)
   series <- sub("/.*$", "", template)
   of <- function(name) {
     if (length(name) != 1L || is.na(name)) return(NULL)
@@ -304,6 +405,13 @@
   }
   list(row = from, arg = function(a, key = "defaults") from(key, a),
        report = function(id) spec("outputs", paste0(id, ".yml")), study = spec)
+}
+# A file's path under the study's folder; NULL when it is not there
+.written_under <- function(study, file) {
+  full <- function(x) normalizePath(x, winslash = "/", mustWork = FALSE)
+  root <- if (length(study$dir)) paste0(full(study$dir), "/")
+  file <- full(file)
+  if (length(root) && startsWith(file, root)) substring(file, nchar(root) + 1L)
 }
 # ... said, for a badge's title
 .written_say <- function(file, lang = "en") if (length(file)) sprintf(tr("Written in %s", lang), file)
@@ -482,7 +590,7 @@
     idle <- is.null(a) && !is.null(r$over[[k]]) && k %in% .dcard_both_keys() && !.dcard_filled(r$tpl[[k]])
     tpl_hint <- if (tpl && !idle) .dcard_text(r$tpl[[k]])
     hint <- tpl_hint %||% .def_blank(d)
-    v <- if (identical(k, "id")) .dcard_name(r) else r$over[[k]]
+    v <- if (identical(k, "id")) .dcard_name(r) else .dcard_shown(k, r$over[[k]])
     help <- (if (identical(lang, "ja")) .dcard_one(d$help_ja)) %||%
       t(.dcard_one(d$help_en) %||% .dcard_one(d$description) %||% "")
     put_ui <- if (length(put)) shiny::div(class = "rp-dc-args ps-3", lapply(put, param_ui, label = NULL))

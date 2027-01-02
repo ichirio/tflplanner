@@ -2,8 +2,12 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_first_table <- function() {
+  # a copy or a new name, with its note of what an ID the TOC plans keeps
+  plan_said <- function(expr) {
+    withCallingHandlers(guarded(expr), tflplanner_plan_note = function(n) notify(.plan_note_text(n$notes, t)))
+  }
   shiny::observeEvent(input$copy, {
-    if (need_current()) ask_id(sprintf(t("Copy %s"), current()), "copy_ok",
+    if (need_current() && !leave_stop()) ask_id(sprintf(t("Copy %s"), current()), "copy_ok",
                                paste0(current(), "_2"))
   })
   shiny::observeEvent(input$copy_ok, {
@@ -11,23 +15,27 @@
     id <- trimws(input$modal_id)
     # (pressed twice: the second is the same copy again)
     if (identical(dlg_made$id, id)) return()
-    after_id_change(guarded(copy_output(rv$p, current(), id)), id)
+    after_id_change(plan_said(copy_output(rv$p, current(), id)), id)
   })
   shiny::observeEvent(input$rename, {
-    if (need_current()) ask_id(sprintf(t("Rename %s"), current()),
+    if (need_current() && !leave_stop()) ask_id(sprintf(t("Rename %s"), current()),
                                "rename_ok", current())
   })
   shiny::observeEvent(input$rename_ok, {
     if (!dlg_require(c(modal_id = t("Report ID (output_id)")))) return()
     id <- trimws(input$modal_id)
-    after_id_change(guarded(rename_output(rv$p, current(), id)), id)
+    was <- rv$p
+    from <- current()
+    p <- plan_said(rename_output(was, from, id))
+    if (!is.null(p) && !identical(from, id)) renamed_note(was, from)
+    after_id_change(p, id)
   })
   shiny::observeEvent(input$remove, {
-    if (!need_current()) return()
+    if (!need_current() || leave_stop()) return()
     readers <- .figs_reading_table(rv$p, current())
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Delete %s"), current()),
-      t("The report's rows are deleted from every sheet (on save; its program and outputs stay on disk)."),
+      t("Its definition, its ARD program and its line in the TOC go when you save. Its report program and outputs stay on disk."),
       if (length(readers)) shiny::p(class = "text-danger mt-2 mb-0",
         sprintf(t("%s print numbers from its ARD: they will have none until their step %s names another table."),
                 paste(readers, collapse = ", "), .step_no("ard"))),
@@ -36,29 +44,29 @@
         .btn("remove_ok", t("Delete"), class = "btn-danger"))))
   })
   shiny::observeEvent(input$remove_ok, {
-    rv$p <- remove_output(rv$p, current())
+    p <- guarded(remove_output(rv$p, current()))
+    if (!is.null(p)) rv$p <- p
     shiny::removeModal()
     bump()
   })
   move <- function(by) {
     id <- current()
     if (is.null(id)) return()
-    o <- rv$p$outputs
-    i <- which(o$output_id == id)
+    ids <- output_ids(rv$p)
+    i <- match(id, ids)
     j <- i + by
-    if (j < 1L || j > nrow(o)) return()
-    o[c(i, j), ] <- o[c(j, i), ]
-    rownames(o) <- NULL
-    rv$p$outputs <- o
+    if (is.na(i) || j < 1L || j > length(ids)) return()
+    ids[c(i, j)] <- ids[c(j, i)]
+    p <- guarded(.set_list_order(rv$p, ids))
+    if (!is.null(p)) rv$p <- p
   }
   shiny::observeEvent(input$up, move(-1L))
   shiny::observeEvent(input$down, move(1L))
   # the whole list in its ids' order, asked first (the order is the order
   # the reports are made in)
   shiny::observeEvent(input$sort_ids, {
-    o <- rv$p$outputs
-    to <- sort_outputs(rv$p)$outputs$output_id
-    moved <- sum(o$output_id != to)
+    ids <- output_ids(rv$p)
+    moved <- sum(ids != .natural_order(ids))
     if (!moved) {
       notify(t("The reports are in their ids' order already."))
       return()
@@ -66,14 +74,15 @@
     shiny::showModal(shiny::modalDialog(
       title = t("Sort the reports by ID?"),
       sprintf(t("%d of %d reports move: the list goes in its ids' order, by the numbers in the id (T-14-1-2 before T-14-1-10, T-14-0-1 before F-14-2-1), then its letters. The list's order is the order the reports are made in; the up and down arrows still move one."),
-              moved, nrow(o)),
+              moved, length(ids)),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
         .btn("sort_ids_ok", t("Sort"), class = "btn-primary"))))
   })
   shiny::observeEvent(input$sort_ids_ok, {
     shiny::removeModal()
-    rv$p <- sort_outputs(rv$p)
+    p <- guarded(sort_outputs(rv$p))
+    if (!is.null(p)) rv$p <- p
   })
 
   # -- data ----------------------------------------------------------------
@@ -136,7 +145,7 @@
     h <- input$hot_ard_datasets
     if (is.null(h$changes$changes) &&
         !h$changes$event %in% c("afterCreateRow", "afterRemoveRow")) return()
-    if (!identical(h$params$planner_key, ds_key())) return()
+    if (.grid_old(h, ds_key(), notify, t)) return()
     d <- read_grid(h)
     if (is.null(d)) return()
     d$size_kb <- d$where <- NULL
@@ -149,8 +158,8 @@
     }
     full <- ard_rows(rv$p, "datasets", "")
     shown <- ds_keys(full) %in% ds_shown$keys
-    guarded(rv$p <- set_ard_rows(rv$p, "datasets", "",
-                                 .datasets_put_back(full, d, data_pill(), shown)))
+    if (is.null(grid_write(rv$p <- set_ard_rows(
+      rv$p, "datasets", "", .datasets_put_back(full, d, data_pill(), shown))))) return()
     ds_shown$keys <- ds_keys(d)
     # a row typed whose file is not there: it leaves the list when the list
     # is drawn again (said once a row)
@@ -182,7 +191,7 @@
     f <- f[f$folder == lay[[data_pill()]] &
              tolower(tools::file_ext(f$file)) %in% .data_exts, , drop = FALSE]
     rel <- file.path(f$folder, f$file)
-    d <- rv$p$ard$datasets
+    d <- .study_rows(rv$p, "datasets")
     bare <- rel[!rel %in% d$path & !.dataset_name(f$file) %in% d$dataset]
     cl <- catalog_name_clashes(rv$p, data_files())
     cl <- cl[cl$dataset %in% .dataset_name(f$file), , drop = FALSE]

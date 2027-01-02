@@ -10,7 +10,7 @@ tfl_ai_adopted_diff(study_dir = ".", output_id = NULL)
 \item{study_dir}{The study folder.}
 
 \item{output_id}{The report; \code{NULL}, every report whose draft is newer
-than its adoption.}
+than its adoption, or whose study file was edited since.}
 }
 \value{
 A data frame, one row a value that differs: \code{output_id}, \code{where}

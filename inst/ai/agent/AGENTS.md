@@ -54,6 +54,7 @@ Do not look for other files: do not list or search the folders, and do not
 open a file not listed here (programs, other studies, anything else). The
 request has what you need: the shell's text and the variables
 (`ai/adam_summary.md`).
+Open nothing under `ai/.backup/`: old copies, for the person only.
 
 ## Every open point: three steps
 
@@ -615,6 +616,17 @@ a line.  In a batch the question is not asked: take "yes" and note it in
 
 A decision is never applied to other reports at the moment it is made.
 Each report judges it when it is processed.
+
+Where two lines speak of one matter, one holds: **a person's decision goes
+before a default, and of the person's the newest.**  A person's are
+`person`, `chat, ...`, `answer, ...` and `answered before, ...` (an answer to
+a question not asked in these words any more).  The date at the end of the
+source says when.  Without one, a `person` or `chat, ...` line was written by
+hand and goes before the answers on the same matter; an `answer, ...` or
+`answered before, ...` is older than one that has a date.
+Defaults are `default, ...` and, last of all, `default before, ...` (its
+question is not asked any more; the drafts so far were made with it).
+`replaced, ...` is an answer the person has changed since: do not use it.
 
 ## When you are stuck
 

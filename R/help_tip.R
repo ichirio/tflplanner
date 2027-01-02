@@ -88,9 +88,3 @@ pane_head <- function(title, text, class = "mb-1") {
 .rp-tip:hover, .rp-tip:focus { color: var(--bs-primary, #0d6efd); outline: none; }
 .tooltip-inner { max-width: 26rem; text-align: left; }
 "
-
-# a screen's or a part's help where it has no heading: "About this (i)"
-#' @noRd
-about_tip <- function(text, lang = "en") {
-  shiny::div(class = "small text-muted mb-1", with_tip(tr("About this", lang), text))
-}

@@ -58,9 +58,10 @@
     "## The study's code lists",
     "",
     if (length(cls)) {
-      c("The study keeps these lists, by name (spec/defaults.yml codelists:). No layer gives a",
-        "report a list (a pattern holds none); a draft names one where it uses it",
-        "(`!r study$codelists$SEX`), or writes its own `codelists:` for a variable it lists:",
+      c("The study keeps these lists, by name (spec/defaults.yml codelists:). A report that reads a",
+        "variable of the same name takes the list without naming it; a draft names one",
+        "(`!r study$codelists$SEX`) only to change what a variable takes, or writes its own",
+        "`codelists:` for a variable it lists:",
         "", paste0("- ", cls))
     } else "None.")
 }
@@ -144,8 +145,8 @@
 .ai_claude_md_text <- function() c(.ai_claude_md_marker, "@AGENTS.md")
 
 # ai/.claude/settings.json (Claude Code's project settings): the one command
-# the agent may run, the files it may write, no installs, no network, and no
-# file outside ai/
+# the agent may run, the files it may write, no installs, no network, no
+# file outside ai/ and none of ai/.backup/ (old copies, for the person only)
 .ai_claude_settings <- function() {
   list(permissions = list(
     allow = c("Bash(Rscript ../run.R *)",
@@ -154,7 +155,7 @@
               "Edit(progress.md)", "Write(progress.md)",
               "Edit(questions-end.md)", "Write(questions-end.md)"),
     deny = c("Bash(pip *)", "Bash(curl *)", "Bash(wget *)", "Bash(Rscript -e *)",
-             "Bash(R *)", "WebFetch", "WebSearch", "Read(../**)", "Edit(../**)"),
+             "Bash(R *)", "WebFetch", "WebSearch", "Read(../**)", "Edit(../**)", "Read(.backup/**)"),
     blockReadsOutsideWorkingDirectories = TRUE,
     blockWritesOutsideWorkingDirectories = TRUE))
 }

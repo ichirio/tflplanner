@@ -211,3 +211,171 @@ test_that("the company standard is copied into the study's, the chosen items onl
   expect_type(cc$continuous, "list")
   expect_true(length(cc$continuous) > 0L)
 })
+
+test_that("copying a company item writes the plan_cells card only: the rest of the style file is as it was", {
+  skip_on_cran()
+  p <- cells_sample()$planner
+  old <- .study_table_style(p)$text
+  # (the sample's series copy has the count's cell as `!series count_cell`, in flow style)
+  expect_true(any(grepl("!series count_cell", old, fixed = TRUE)))
+  co <- list(default = "{n:.0f} ({p:.1f%})")
+  q <- .spec_set_study_cells(p, .cells_company_apply(.cells_study(p), "default", co))
+  new <- .study_table_style(q)$text
+  expect_identical(.cells_study(q)$default, co$default)
+  # every line outside the card is the same, byte for byte
+  out <- function(x) { cd <- .cells_card_lines(x); x[-(cd$from:cd$to)] }
+  expect_identical(out(new), out(old))
+  # the item the copy did not touch keeps its `!series`
+  expect_true(any(grepl("!series count_cell", new, fixed = TRUE)))
+  expect_identical(.cells_study(q)$categorical, .cells_study(p)$categorical)
+  expect_false(identical(new, old))
+  # the copy undone: the old file
+  r <- .spec_set_study_cells(q, .cells_study(p))
+  expect_identical(.study_table_style(r)$text, old)
+  # a second item after the first, then both undone
+  q2 <- .spec_set_study_cells(q, utils::modifyList(.cells_study(q), list(na = "n/a")))
+  expect_identical(out(.study_table_style(q2)$text), out(old))
+  expect_identical(.cells_study(q2)$na, "n/a")
+  expect_identical(.cells_study(q2)$default, co$default)
+  expect_identical(.study_table_style(.spec_set_study_cells(q2, .cells_study(p)))$text, old)
+})
+
+test_that("a spec file with CRLF keeps it when the spec is written", {
+  root <- withr_tempdir(environment())
+  rel <- "spec/series/tflspec_v1/templates/style_table.yml"
+  other <- "spec/outputs/T-1.yml"
+  dir.create(file.path(root, dirname(rel)), recursive = TRUE)
+  dir.create(file.path(root, dirname(other)), recursive = TRUE)
+  writeBin(charToRaw("name: style_table\r\ncontent: []\r\n"), file.path(root, rel))
+  writeBin(charToRaw("id: T-1\r\n"), file.path(root, other))
+  p <- list(spec = list(text = stats::setNames(list(c("name: style_table", "content: [a]"), c("id: T-2")), c(rel, other))))
+  .spec_write(p, root)
+  expect_identical(readBin(file.path(root, rel), "raw", 100L), charToRaw("name: style_table\r\ncontent: [a]\r\n"))
+  # (a report's file keeps its own line end too: CRLF here; a file with LF stays LF)
+  expect_identical(readBin(file.path(root, other), "raw", 100L), charToRaw("id: T-2\r\n"))
+})
+
+test_that("the plan_cells card of a style file: no arguments, a flow content, the file's own indent, a comment", {
+  skip_on_cran()
+  p0 <- cells_sample()$planner
+  with_text <- function(lines) {
+    p <- p0
+    p$spec$text[[.study_table_style(p)$rel]] <- lines
+    p
+  }
+  text_of <- function(p) .study_table_style(p)$text
+  old <- text_of(p0)
+  # no arguments: the card is out of the file (as before), the rest as it was,
+  # and the arguments back give the old lines
+  q <- .spec_set_study_cells(p0, list())
+  expect_false(any(grepl("plan_cells", text_of(q), fixed = TRUE)))
+  expect_length(.cells_study(q), 0L)
+  cd <- .cells_card_lines(old)
+  expect_identical(text_of(q), old[-(cd$from:cd$to)])
+  expect_identical(text_of(.spec_set_study_cells(q, .cells_study(p0))), old)
+  # content: in flow form (no line of a card): written as before, the other card kept
+  flow <- c("name: style_table", "label: Standard table look",
+            "content: [{id: cells, plan_cells: {categorical: ['{n} ({p:.1f%})'], na: '-'}}, {id: stub, plan_stub: {name: row_label, heading: '', before: true}}]")
+  pf <- with_text(flow)
+  expect_identical(.cells_study(pf)$na, "-")
+  qf <- .spec_set_study_cells(pf, utils::modifyList(.cells_study(pf), list(na = "n/a")))
+  expect_identical(.cells_study(qf)$na, "n/a")
+  expect_true(any(grepl("plan_stub", text_of(qf), fixed = TRUE)))
+  # the cards at the file's own indent, a new card beside them
+  four <- c("name: style_table", "label: Standard table look", "content:",
+            "    - id: stub", "      plan_stub: {name: row_label, heading: '', before: true}",
+            "    # plan_cells: only a comment")
+  p4 <- with_text(four)
+  expect_length(.cells_study(p4), 0L)
+  q4 <- .spec_set_study_cells(p4, list(na = "-"))
+  expect_identical(.cells_study(q4)$na, "-")
+  expect_identical(text_of(q4)[1:5], four[1:5])
+  expect_true(any(grepl("^    - id: cells$", text_of(q4))))
+  # (the comment is not the card)
+  expect_null(.cells_card_lines(four))
+})
+
+test_that("a cell's condition stays when the format after it is changed", {
+  skip_on_cran()
+  p <- cells_sample()$planner
+  id <- "T-14-1-1"
+  zero <- tflspec::tfl_r("n == 0 ~ '0'")
+  cat_of <- function(q) .builder_args(builder_items(q, id), "plan_cells")$categorical
+  # (the study standard's own: the condition, then the format)
+  expect_identical(cat_of(p), list(zero, "{n} ({p:.1f%})"))
+  st <- builder_read(p, id)
+  # the format after the condition is the one the form shows
+  expect_identical(st[c("cat_format", "cat_own")], list(cat_format = "own", cat_own = "{n} ({p:.1f%})"))
+  # untouched: as it was
+  expect_identical(cat_of(builder_write(p, id, st, was = st)), cat_of(p))
+  own <- st
+  own$cat_format <- "own"
+  own$cat_own <- "{n} / {N}"
+  q <- builder_write(p, id, own, was = st)
+  expect_identical(cat_of(q), list(zero, "{n} / {N}"))
+  back <- builder_read(q, id)
+  expect_identical(back$cat_own, "{n} / {N}")
+  # one of the formats offered; one's own left blank: nothing is written
+  own$cat_format <- "n"
+  expect_identical(cat_of(builder_write(p, id, own, was = st)), list(zero, "{n:.0f}"))
+  own$cat_format <- "own"
+  own$cat_own <- NA_character_
+  expect_identical(cat_of(builder_write(p, id, own, was = st)), cat_of(p))
+})
+
+test_that("conditions of a cell are all kept, with a format after them or none", {
+  skip_on_cran()
+  p0 <- cells_sample()$planner
+  id <- "T-14-1-1"
+  zero <- tflspec::tfl_r("n == 0 ~ '0'")
+  few <- tflspec::tfl_r("n < 5 ~ '<5'")
+  cat_of <- function(q) .builder_args(builder_items(q, id), "plan_cells")$categorical
+  with_cells <- function(x) {
+    pc <- .builder_args(builder_items(p0, id), "plan_cells")
+    pc$categorical <- x
+    .builder_item_write(p0, id, "plan_cells", pc)
+  }
+  pick <- function(p, format, own = NA_character_) {
+    was <- st <- builder_read(p, id)
+    st$cat_format <- format
+    st$cat_own <- own
+    cat_of(builder_write(p, id, st, was = was))
+  }
+  # two conditions before the format
+  two <- with_cells(list(zero, few, "{n:.0f} ({p:.1f%})"))
+  expect_identical(builder_read(two, id)$cat_format, "npct")
+  expect_identical(pick(two, "n"), list(zero, few, "{n:.0f}"))
+  expect_identical(pick(two, "own", "{n} / {N}"), list(zero, few, "{n} / {N}"))
+  # conditions alone: a format chosen comes after them; none chosen, none written
+  for (x in list(list(zero, few), list(zero))) {
+    p <- with_cells(x)
+    st <- builder_read(p, id)
+    expect_identical(st$cat_format, "own")
+    expect_true(is.na(st$cat_own))
+    expect_equal(pick(p, "own"), cat_of(p))
+    expect_identical(pick(p, "nNpct"), c(x, "{n:.0f}/{N:.0f} ({p:.1f%})"))
+    expect_identical(pick(p, "own", "{n}"), c(x, "{n}"))
+  }
+  # (one condition, not in a list)
+  p <- with_cells(zero)
+  expect_identical(pick(p, "own", "{n}"), list(zero, "{n}"))
+  # (a condition that calls a function by its package: shown as R)
+  near <- tflspec::tfl_r("dplyr::near(n, 0) ~ '0'")
+  p <- with_cells(list(near, "{n:.0f}"))
+  expect_identical(pick(p, "own", "{n}"), list(near, "{n}"))
+  expect_identical(.cat_conds_text(.cat_chain(list(categorical = near))), "dplyr::near(n, 0) ~ '0'")
+  # the study's format chosen again: it stands as before, never `!unset`
+  st <- builder_read(p0, id)
+  chg <- st
+  chg$cat_format <- "own"
+  chg$cat_own <- "{n} / {N}"
+  p <- builder_write(p0, id, chg, was = st)
+  expect_false(identical(cat_of(p), cat_of(p0)))
+  p <- builder_write(p, id, st, was = chg)
+  expect_equal(cat_of(p), cat_of(p0))
+  # (`!unset` is no condition)
+  expect_null(.cat_chain(list(categorical = tflspec::tfl_unset())))
+  # what the card says
+  expect_identical(.cat_conds_text(.cat_chain(list(categorical = list(zero, few)))),
+                   "n == 0 \u2192 0; n < 5 \u2192 <5")
+})

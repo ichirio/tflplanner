@@ -45,6 +45,8 @@ test_that("a company's workbook changes what the app offers", {
     form = "", blank_as_missing = "")
   # (the catalog's min_n, tflspec#1248: none for this method)
   if ("min_n" %in% names(s$ard_methods)) m$min_n <- NA
+  # (and its makes: a company's own method says none)
+  if ("makes" %in% names(s$ard_methods)) m$makes <- NA
   s$ard_methods <- rbind(s$ard_methods, m)
   s$settings$value[s$settings$key == "subject_id"] <- "SUBJID"
   s$default_header$left[1] <- "ACME Pharma"
@@ -65,9 +67,8 @@ test_that("a company's workbook changes what the app offers", {
   # (the sheets hold reports only, tflspec#1078: the company's header is no
   # study row -- a study's header is its copy of its series' standard page)
   expect_identical(nrow(sheet_rows(st$planner, "header", NA)), 0L)
-  # each statistic's decimals: the study's, from the standards
-  d <- sheet_rows(st$planner, "digits", NA)
-  expect_equal(d$digits[d$statistic == "mean"], "2")
+  # each statistic's decimals are read from the standards, a study keeps no copy
+  expect_equal(.report_digits(st$planner, "T1")[["mean"]], 2L)
   # the protocol is a token, tflspec's from study.yml (no row of its own)
   expect_equal(study_token(st$planner, "STUDY_ID"), NA_character_)
   expect_equal(st$meta$study_id, "NEW-1")
@@ -80,10 +81,11 @@ test_that("a company's workbook changes what the app offers", {
   # the company standards'; an open study reads its copy, canon 12-09,
   # test-study-parts.R)
   .use_study(NULL)
-  st$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
+  st$planner <- add_output(st$planner, "T1")
+  st$planner <- set_ard_rows(st$planner, "analyses", "", data.frame(
     output_id = "T1", analysis_id = "AE", method = "ae_socpt",
     dataset = "ADAE", population_id = "SAF", by = "TRTA",
-    variables = "AEBODSYS | AEDECOD"), "analyses")
+    variables = "AEBODSYS | AEDECOD"))
   code <- .ard_spec_code(.ard_spec(st$planner$ard))
   expect_true(any(grepl("ard_stack_hierarchical(", code,
                         fixed = TRUE)))
@@ -128,11 +130,21 @@ test_that("a table without data code starts from the company's template", {
   expect_false(any(grepl("acme", data_lines(p, "T1"))))
 })
 
+test_that("a standards workbook's old sheet `figure_colors` stops and names `figure_colours` (SR0723)", {
+  skip_on_cran()
+  home_for_test()
+  f <- file.path(withr_tempdir(), "old.xlsx")
+  b <- .builtin_standards()
+  names(b)[names(b) == "figure_colours"] <- "figure_colors"
+  writexl::write_xlsx(b, f)
+  expect_error(read_standards(f), "old name of the colour table: name it `figure_colours`", fixed = TRUE)
+})
+
 test_that("the figure style is part of the company standards", {
   skip_on_cran()
   home_for_test()
   s <- company_standards()
-  for (sh in c("figure_settings", "figure_colors", "figure_markers")) {
+  for (sh in c("figure_settings", "figure_colours", "figure_markers")) {
     expect_true(nrow(s[[sh]]) > 0, label = sh)
   }
   code <- tflspec::tfl_fig_setup_code(.std_fig_style())
@@ -141,8 +153,8 @@ test_that("the figure style is part of the company standards", {
   # a company's colour reaches the helper script
   f <- file.path(withr_tempdir(), "acme.xlsx")
   b <- .builtin_standards()
-  b$figure_colors$colour[b$figure_colors$palette == "response" &
-                           b$figure_colors$value %in% "CR"] <- "#00AA00"
+  b$figure_colours$colour[b$figure_colours$palette == "response" &
+                           b$figure_colours$value %in% "CR"] <- "#00AA00"
   writexl::write_xlsx(b, f)
   suppressMessages(setup_tflplanner(standards = f))
   code <- tflspec::tfl_fig_setup_code(.std_fig_style())
@@ -189,7 +201,7 @@ first_columns <- list(
   ard_methods = c("method", "call", "kind", "defaults", "statistics", "note"),
   ard_statistics = c("statistic", "kind", "group", "label", "fmt", "fun", "note"),
   figure_settings = c("type", "key", "value", "note"),
-  figure_colors = c("palette", "value", "colour", "note"),
+  figure_colours = c("palette", "value", "colour", "note"),
   figure_markers = c("marker", "shape", "fill", "colour", "size", "note"),
   code_templates = c("name", "code", "note"),
   setup_code = c("code", "note"),
@@ -247,10 +259,11 @@ test_that("a workbook without blank_as_missing gets the series' value, as a cata
   on.exit(suppressMessages(setup_tflplanner(standards = "builtin")), add = TRUE)
   st <- new_study("OLD-1")
   .use_study(NULL)
-  st$planner$ard$analyses <- .normalize_ard_sheet(data.frame(
+  st$planner <- add_output(st$planner, "T1")
+  st$planner <- set_ard_rows(st$planner, "analyses", "", data.frame(
     output_id = "T1", analysis_id = "SEX", method = "categorical",
     dataset = "ADSL", population_id = "SAF", by = "TRT01A",
-    variables = "SEX"), "analyses")
+    variables = "SEX"))
   spec <- .ard_spec(st$planner$ard)
   code <- .ard_spec_code(spec)
   # tflspec's own catalog without the columns: the same program

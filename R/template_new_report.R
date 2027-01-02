@@ -13,13 +13,15 @@
   tflspec::tfl_report_params(o, study, params = params %||% .report_params(), sample = sample)
 }
 
-# ... added to the spec with its analysis set (`population`, NA: the one its
-# template's default is), written where the report's set lives, never in
+# ... added to the spec with its analysis set (`population`, NA: the one the
+# TOC plans for its id, else its template's default), written where the report's set lives, never in
 # `common:` (A2-T); a set the report has already is not written again
 .spec_add_template <- function(p, o, label = NA_character_, section = NA_character_,
                                population = NA_character_) {
   own <- tryCatch(tflspec::tfl_report_set(o, p$spec$study), error = function(e) NA_character_)
-  pop <- if (.is_blank(population)) own else population
+  # safe: only which populations there are is read
+  planned <- intersect(.toc_entries(p)[[o$id]]$population, .study_rows(p, "populations")$population_id)
+  pop <- if (!.is_blank(population)) population else if (length(planned)) planned else own
   # (the set in the report's file first, then the report added once: its
   # view is made from a whole report, never from one whose template still
   # lacks its set -- that half-made view warned of a TOC set and template
@@ -27,6 +29,73 @@
   if (!.is_blank(pop) && !identical(pop, own)) o <- .o_write_set(o, pop, p$spec$study)
   .spec_add_output(p, o, label = label, section = section,
                    population = if (.is_blank(pop)) NA_character_ else pop)
+}
+
+# What a report's template is changed from (2-4-8): its template, or -- a report
+# of style templates only, as the TOC brings them (2-4-8-2) -- no name and no
+# arguments.  NULL: a report whose template is not chosen here
+.tpl_from <- function(p, output_id) {
+  tp <- .tpl_of(p, output_id)
+  o <- p$spec$outputs[[output_id]]
+  if (!is.null(tp) || is.null(o) || .names_template(o, p$spec$study$dir)) return(tp)
+  list(name = NULL, args = list())
+}
+
+# The report without the rows its TOC's import wrote: those that carry its
+# analysis set, and a listing's dataset.  With any other row: as it is
+.o_without_toc_rows <- function(p, output_id) {
+  o <- p$spec$outputs[[output_id]]
+  if (!length(o$data) && !length(o$ard)) return(o)
+  bare <- o
+  bare["data"] <- bare["ard"] <- list(NULL)
+  q <- .spec_set_output(p, output_id, bare)
+  set <- .o_population(o, p$spec$study)
+  if (!is.na(set)) q <- .write_report_population(q, output_id, set)
+  if (identical(o$kind, "listing")) q <- .toc_listing_data(q, output_id)
+  made <- q$spec$outputs[[output_id]]
+  if (identical(o$data, made$data) && identical(o$ard, made$ard)) bare else o
+}
+
+# The styles a report without a template picked instead of its kind's usual
+# ones (a template brings its own page and look: they go with its choice)
+.styles_picked <- function(o) {
+  nm <- o$template$name
+  setdiff(paste0(sub("/.*$", "", nm), "/", strsplit(sub("^[^/]*/", "", nm), "+", fixed = TRUE)[[1L]]),
+          .usual_styles(o$kind, sub("/.*$", "", nm)))
+}
+
+# Has the report nothing to make it from yet: no template, and no data,
+# analysis or content of its own?
+.report_empty <- function(p, output_id) {
+  tp <- .tpl_from(p, output_id)
+  if (is.null(tp) || !is.null(tp$name) || length(p$spec$outputs[[output_id]]$content) ||
+      !is.null(.ard_import_of(p, output_id))) return(FALSE)
+  o <- .o_without_toc_rows(p, output_id)
+  !length(o$data) && !length(o$ard)
+}
+
+# A report of style templates only given the template `name` (2-4-8-2),
+# written as a new report of it is.  Its label, page, own rows and cards stay,
+# its analysis set too (2-4-8-3) and the dataset the TOC names for a listing;
+# beside footnotes of its own, the template's are left out, as the TOC's
+# import leaves them (2-1-3-1)
+.spec_choose_template <- function(p, output_id, name) {
+  o <- p$spec$outputs[[output_id]]
+  set <- .o_population(o, p$spec$study)
+  given <- list()
+  if (.report_empty(p, output_id)) {
+    if (identical(o$kind, "listing")) given$from <- .toc_dataset(p, output_id)
+    o <- .o_without_toc_rows(p, output_id)
+  }
+  o$template <- .new_template_output(output_id, o$kind, c(list(name = name), given), p$spec$study)$template
+  p <- if (is.na(set)) .spec_set_output(p, output_id, o) else {
+    .write_report_population(p, output_id, set, output = o)
+  }
+  own <- names(o$page$footnotes)
+  if (length(own)) for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
+    p <- .pgs_set_line(p, output_id, "footnotes", line, omit = TRUE)
+  }
+  p
 }
 
 #' Write all of a template report's arguments, or only those it changes
@@ -58,19 +127,9 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
     stop("No report '", output_id, "' in the study's spec.", call. = FALSE)
   }
   if (is.null(.tpl_of(x, output_id))) return(x)
-  x <- .spec_in_step(x)
   o <- x$spec$outputs[[output_id]]
   o2 <- tflspec::tfl_report_params(o, x$spec$study, params = params)
   if (identical(o2, o)) x else .spec_set_output(x, output_id, o2)
-}
-
-# The planner with the edits of its view in its spec: to read a report from
-# before it is written again
-.spec_in_step <- function(p) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
-  p
 }
 
 # Is a report's SPEC written in full?  It writes most of what the minimal form
@@ -92,63 +151,24 @@ set_report_params <- function(x, output_id, params = c("full", "minimal")) {
 
 # A new report written straight into the spec: its line in spec/toc.yml
 # (in the list's natural order, .natural_slot()) and its own file, the
-# view's rows made from them alone -- not add_output() and the bridge over
-# every report (#440: some 15 s for a study of 17 reports).  `output` a
+# view's rows made from them alone.  `output` a
 # tfl_output; `label`, `section`, `population` the toc line's.
 .spec_add_output <- function(p, output, label = NA_character_, section = NA_character_,
                              population = NA_character_) {
-  p <- .spec_ensure(p)
-  p <- .spec_sync(p, p$spec$meta)
-  attr(p, "changed") <- NULL
   id <- output$id
-  if (id %in% p$outputs$output_id) stop("Report '", id, "' is already on the list.", call. = FALSE)
-  toc <- p$spec$study$toc %||% list()
-  lines <- toc$outputs %||% list()
-  ids <- vapply(lines, function(e) as.character(e$id %||% ""), "")
-  entry <- list(id = id, kind = output$kind)
-  if (length(label) && !is.na(label) && nzchar(label)) entry$label <- label
-  if (length(section) && !is.na(section) && nzchar(section)) entry$section <- section
-  if (length(population) && !is.na(population) && nzchar(population)) entry$population <- population
-  k <- .natural_slot(ids, id)
-  lines <- append(lines, list(entry), after = k - 1L)
-  toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  p <- .spec_set_output(p, id, output)
-  # (the list in the toc's order, in the view and in the base alike)
-  ord <- function(o) {
-    o <- o[order(match(o$output_id, append(ids, id, after = k - 1L), nomatch = length(ids) + 2L),
-                 seq_len(nrow(o))), , drop = FALSE]
-    rownames(o) <- NULL
-    o
-  }
-  p$outputs <- ord(p$outputs)
-  if (!is.null(p$spec$base)) p$spec$base$outputs <- ord(p$spec$base$outputs)
-  p
+  .check_id_free(p, id)
+  e <- .toc_entries(p)
+  given <- Filter(function(v) length(v) && !is.na(v) && nzchar(v),
+                  list(label = label, section = section, population = population))
+  entry <- c(list(id = id, kind = output$kind), given)
+  p <- .spec_set_toc(p, .toc_entry_in(e, entry))
+  .spec_set_output(p, id, output)
 }
 
 # A report's analysis set in its spec/toc.yml line too (the TOC and the
 # header's <OUTPUT_POPULATION> read it): NA, none -- the line's taken out
 .spec_set_toc_population <- function(p, output_id, population = NA_character_) {
-  toc <- p$spec$study$toc
-  lines <- toc$outputs %||% list()
-  k <- match(output_id, vapply(lines, function(e) as.character(e$id %||% ""), ""))
-  if (is.na(k)) return(p)
+  if (!output_id %in% names(.toc_entries(p))) return(p)
   has <- length(population) && !is.na(population[1L]) && nzchar(population[1L])
-  if (identical(lines[[k]]$population, if (has) population[1L])) return(p)
-  lines[[k]]$population <- if (has) population[1L]
-  toc$outputs <- lines
-  p$spec$study$toc <- toc
-  rel <- tflspec::.study_path("toc")
-  f <- tempfile("tflplanner-toc", fileext = ".yml")
-  on.exit(unlink(f), add = TRUE)
-  tflspec::tfl_write_study_part(p$spec$study, "toc", f)
-  p$spec$text[[rel]] <- readLines(f, encoding = "UTF-8", warn = FALSE)
-  i <- match(output_id, p$outputs$output_id)
-  if (!is.na(i) && !is.null(p$outputs$population)) p$outputs$population[i] <- if (has) population[1L] else NA
-  p
+  .toc_key_put(p, "population", stats::setNames(list(if (has) population[1L]), output_id))
 }

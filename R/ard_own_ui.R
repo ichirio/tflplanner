@@ -19,7 +19,7 @@
 # the R files a study's ARD programs load (`source`, in that order), and
 # those in programs/ard/functions/ not loaded (yet); test files left out
 .study_fun_files <- function(study) {
-  st <- study$planner$ard$study
+  st <- .study_rows(study$planner, "study")
   k <- match("source", st$key)
   src <- if (is.na(k)) character() else .split_bar(st$value[k])
   src <- src[grepl("[.][Rr]$", src)]
@@ -296,6 +296,7 @@ try_ard_function <- function(study, name, dataset = NA_character_,
     list(problems = NULL, ard = NULL,
          error = if (isTRUE(px$timeout)) sprintf("It did not finish in %d seconds.", timeout)
                  else .first_error(px$stdout, none = "It could not be tried."))
+  res$error <- .with_profile_note(res$error, study$path)
   res$seconds <- round(as.numeric(difftime(Sys.time(), t0, units = "secs")), 1)
   file_now <- if (!is.na(own$study_file[k])) file.path(study$path, own$study_file[k]) else own$company_file[k]
   p <- res$problems
@@ -384,13 +385,13 @@ new_ard_function <- function(study, name, type = c("summary", "test", "free"),
   k <- d - 1L
   while (k >= 1L && grepl("^[[:space:]]*#", x[k])) k <- k - 1L
   x <- append(x, "# tflplanner-keywords: ", after = k)
-  writeLines(enc2utf8(x), file, useBytes = TRUE)
+  .write_lf(x, file)
   invisible(TRUE)
 }
 
 # the study key `source` with one more file
 .add_source <- function(study, rel) {
-  st <- study$planner$ard$study
+  st <- .study_rows(study$planner, "study")
   k <- match("source", st$key)
   have <- if (is.na(k)) character() else .split_bar(st$value[k])
   if (rel %in% have) return(study)
@@ -400,7 +401,7 @@ new_ard_function <- function(study, name, type = c("summary", "test", "free"),
     st$key[k] <- "source"
   }
   st$value[k] <- paste(c(have, rel), collapse = " | ")
-  study$planner$ard$study <- st
+  study$planner <- set_ard_rows(study$planner, "study", "", st)
   study
 }
 

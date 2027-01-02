@@ -191,7 +191,7 @@ test_that("tfl_ai_collect_answers(): report files that cannot be written: see_pr
   d <- cov_collect_study()
   res <- with_mocked_bindings(suppressMessages(tfl_ai_collect_answers(d)),
                               tfl_ai_check = cov_no_problem,
-                              tfl_ai_unpack = function(...) stop("the disk is full"),
+                              .ai_unpack_apart = function(...) stop("the disk is full"),
                               .package = "tflplanner")
   expect_identical(unname(res$next_kind), "see_problem")
   expect_true(all(res$reports$status == "error"))

@@ -21,7 +21,7 @@ test_that("the sample's YAML spec reads back to the same programs", {
   skip_on_cran()
   s <- yaml_sample()
   expect_true("spec/toc.yml" %in% .spec_files(s$path))
-  p <- .study_spec_keys(.planner_from_yaml(s$path))
+  p <- .planner_from_yaml(s$path)
   for (id in s$planner$outputs$output_id) {
     expect_identical(program_code(p, id), program_code(s$planner, id), info = id)
   }
@@ -48,7 +48,7 @@ test_that("a YAML study saves the files whose text changed, and keeps study.yml'
   }
   # one report's description changed: its file (and study.yml) written
   i <- match("T-14-1-1", s$planner$outputs$output_id)
-  s$planner$outputs$description[i] <- "Demographics (changed)"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[i], "Demographics (changed)")
   s <- suppressMessages(save_study(s, home = home))
   w <- basename(s$files$file[s$files$status == "written" &
                                grepl("\\.yml$", s$files$file)])

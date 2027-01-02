@@ -5,7 +5,7 @@
 pfull_planner <- function(left) {
   p <- new_planner()
   p <- add_output(p, "T1")
-  set_sheet_rows(p, "footer", NA, data.frame(line = "99", left = left))
+  .pgs_set_line(p, NA, "footer", "99", left = left)
 }
 
 test_that("the page sample fills {PROGRAM_FULL} with the program in the study folder", {

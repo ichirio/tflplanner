@@ -32,9 +32,23 @@ ai_ask_ui <- function(id, t = identity) {
 # The words for a try that failed: as those of a connection's test
 .ai_ask_error_words <- function(e, conn, t) {
   if (identical(e$stage, "gone")) return(t("The AI was being asked when the process ended: no reply was kept. It may have been billed. Ask again."))
-  if (identical(e$stage, "other")) return(paste(t("The question could not be sent:"), e$message))
+  if (identical(e$stage, "other")) return(paste(t("The question could not be sent:"), .error_view(e$message, t)))
+  if (identical(e$stage, "subject")) return(.error_view(e$message, t))
+  # (the study's connection gone since: where it stopped, and no more)
+  if (is.null(conn)) {
+    st <- if (!is.null(e$status)) paste0(" (HTTP ", e$status, ")") else ""
+    return(sprintf(t("Stopped at: %s%s."), .ai_settings_stage(e$stage %||% "http", t), st))
+  }
   where <- tryCatch(tfl_ai_api_key_where(conn$name), error = function(e) "none")
   .ai_settings_test_words(list(ok = FALSE, stage = e$stage, status = e$status, at = e$at), conn, where, t, msg = e$message)
+}
+
+# A reply on the screen: the app's own words in it, where the AI gave none or
+# was cut, in the app's language (the talk's file keeps the English)
+.ai_ask_reply_words <- function(reply, t) {
+  cut <- "(The reply reached the length limit and is cut.)"
+  if (endsWith(reply, cut)) return(paste0(substr(reply, 1L, nchar(reply) - nchar(cut)), t(cut)))
+  if (reply %in% c("(The AI refused to reply.)", "(The AI gave no text.)")) t(reply) else reply
 }
 
 # What a press sends, estimated: tokens only (6-6-5-1: no cost before a send)
@@ -46,7 +60,7 @@ ai_ask_ui <- function(id, t = identity) {
 # What a turn took, under its reply
 .ai_ask_cost_words <- function(x, t) {
   if (is.null(x$cost_usd)) return(t("Cost: unknown (no price for the model)"))
-  sprintf(t("Cost: %s USD"), formatC(x$cost_usd, format = "f", digits = if (x$cost_usd < 0.01) 4L else 2L))
+  sprintf(t("Cost: %s"), .ai_cost_text(x$cost_usd))
 }
 
 ai_ask_server <- function(id, path, request, question, on_answer, on_change = function() NULL, t = identity,
@@ -56,6 +70,8 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
     ns <- session$ns
     st <- shiny::reactiveVal(NULL)
     est <- shiny::reactiveVal(NULL)
+    unread <- shiny::reactiveVal(character())
+    summary <- shiny::reactiveVal(NULL)
     on <- shiny::reactiveVal(FALSE)
     obs <- list()
     dir <- function() shiny::isolate(if (is.function(path)) path() else path)
@@ -66,6 +82,8 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       })
     }
     fresh <- function() {
+      summary(.ai_summary_ready(dir()))
+      unread(tryCatch(.ai_subject_ids(dir())$unread, error = function(e) character()))
       est(tryCatch(tfl_ai_api_ask(dir(), key, dry_run = TRUE)$tokens, error = function(e) conditionMessage(e)))
     }
     obs$open <- shiny::observeEvent(input$open, {
@@ -73,7 +91,7 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       # (a question of one's own that was not answered: in the field again)
       e <- st()$error
       if (length(e$text) && !identical(e$text, .ai_api_ask_explain) && !nzchar(trimws(input$text %||% ""))) {
-        shiny::updateTextAreaInput(session, "text", value = e$text)
+        .text_unless_typed(session, "text", e$text)
       }
       if (is.null(est())) fresh()
       on(TRUE)
@@ -87,20 +105,17 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       shiny::isolate({
         n <- length(new$turns)
         if (is.null(new$error) && n && identical(new$turns[[n]]$text, .ai_ask_typed())) {
-          shiny::updateTextAreaInput(session, "text", value = "")
+          .text_unless_typed(session, "text", "")
         }
         st(new)
         fresh()
         on_change()
       })
     })
-    .ai_ask_typed <- function() {
-      x <- trimws(input$text %||% "")
-      if (nzchar(x)) .ai_gate(dir())(x, quoted = FALSE) else ""
-    }
+    .ai_ask_typed <- function() trimws(input$text %||% "")
     ask <- function(text) {
       tryCatch({
-        .ai_api_ask_start(dir(), key, text)
+        .ai_api_ask_start(dir(), key, text, unread_ok = unread())
         st(look())
       }, error = function(e) {
         x <- st() %||% look()
@@ -127,7 +142,7 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
         shiny::div(
           class = "mb-2",
           shiny::div(class = "small text-muted", if (identical(x$text, .ai_api_ask_explain)) t("Explain in more detail") else x$text),
-          shiny::div(class = "ai-ask-reply", style = "white-space: pre-wrap;", x$reply),
+          shiny::div(class = "ai-ask-reply", style = "white-space: pre-wrap;", .ai_ask_reply_words(x$reply, t)),
           if (length(x$answer)) shiny::div(
             class = "mt-1", shiny::tags$b(t("Suggested answer:")), " ", x$answer, " ",
             shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary",
@@ -145,18 +160,20 @@ ai_ask_server <- function(id, path, request, question, on_answer, on_change = fu
       }
       if (is.null(x$error)) return(NULL)
       conn <- tryCatch(tfl_ai_api_study_connection(dir()), error = function(e) NULL)
-      e <- x$error
-      if (is.null(conn)) e$stage <- if (identical(e$stage, "gone")) "gone" else "other"
-      shiny::div(class = "small text-danger mb-2", role = "alert", .ai_ask_error_words(e, conn, t))
+      shiny::div(class = "small text-danger mb-2", role = "alert", .ai_ask_error_words(x$error, conn, t))
     })
     output$go <- shiny::renderUI({
-      shiny::div(
+      # (nothing can be sent: why, and nothing to press)
+      if (!is.null(summary()$error)) return(.ai_summary_said(summary(), t))
+      shiny::tagList(.ai_summary_said(summary(), t), .ai_unread_said(unread(), t), shiny::div(
         class = "d-flex flex-wrap gap-2 align-items-center",
         .btn(ns("explain"), t("Explain in more detail"), class = "btn-sm btn-outline-primary",
              disabled = !is.null(st()$asking)),
-        shiny::span(class = "small text-muted", if (is.numeric(est())) .ai_ask_estimate_words(est(), t) else est()))
+        shiny::span(class = "small text-muted",
+                    if (is.numeric(est())) .ai_ask_estimate_words(est(), t) else if (!is.null(est())) .error_view(est(), t))))
     })
     output$own <- shiny::renderUI({
+      if (!is.null(summary()$error)) return(NULL)
       .btn(ns("send"), t("Ask your own question"), class = "btn-sm btn-outline-primary", disabled = !is.null(st()$asking))
     })
     list(stop = function() {

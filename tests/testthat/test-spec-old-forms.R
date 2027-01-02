@@ -63,9 +63,9 @@ test_that("a study.yml with no spec_version opens with the old-form stop, as fil
   expect_true(s3$spec$old_form)
   expect_identical(s3$spec$problems$file, "study.yml")
   expect_match(s3$spec$problems$message, "spec_version", fixed = TRUE)
-  expect_null(s3$planner$spec)
+  expect_true(s3$planner$spec$unread)
   # a save does not write over it: the stop reaches the user
-  expect_error(save_study(s3), class = "tflspec_old_form")
+  expect_error(save_study(s3), "spec_version", class = "tflplanner_spec_invalid")
   expect_false(any(startsWith(readLines(f), "spec_version:")))
 })
 

@@ -96,7 +96,7 @@ study_layout <- function() {
 }
 
 .study_yml_write <- function(lines, f) {
-  .save_write(f, writeLines(enc2utf8(as.character(lines)), f, useBytes = TRUE))
+  .save_write(f, .write_lf(lines, f))
   invisible(f)
 }
 
@@ -216,10 +216,8 @@ study_layout <- function() {
 
 # The keys a study decides for its specs: where the RTF files go and where
 # the programs are, both relative to the study folder.
-.study_spec_keys <- function(p) {
-  p$study[["output_path"]] <- study_layout()[["tfl"]]
-  p$study[["program_dir"]] <- study_layout()[["programs_tfl"]]
-  p
+.study_folders <- function() {
+  c(output_path = study_layout()[["tfl"]], program_dir = study_layout()[["programs_tfl"]])
 }
 
 #' Create, open, register and list studies
@@ -264,7 +262,13 @@ study_layout <- function() {
 #' @param planner An `tflplanner` to start from (e.g. an earlier study's
 #'   `open_study(...)$planner`); `NULL` starts from the company standards:
 #'   their study-default rows, analysis sets, data catalog and code lists
-#'   (`spec/defaults.yml` `codelists:`).
+#'   (`spec/defaults.yml` `codelists:`).  A study copied from one with a
+#'   folder takes that folder's own files too: the setup code
+#'   (`programs/company_setup.R`, `programs/study_user.R`), the ARD functions
+#'   and the R files those source, and what else its `spec/` holds; not its
+#'   data, imported ARDs, results and runs, nor the old states kept in
+#'   `spec/.backup/`.  A message names the reports that read an imported ARD
+#'   and the R files outside the study folder, which are not copied.
 #' @param root The folder the new study folder goes in; defaults to the
 #'   one set up with [setup_tflplanner()].
 #' @param study A registered study's id, or a study folder.
@@ -316,20 +320,24 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   # The company standards of this home, read once: the study defaults,
   # analysis sets, data catalog, code lists and review depth all theirs.
   std <- company_standards(home)
-  p <- .new_study_rounding(.study_spec_keys(planner %||% .standard_planner(study_id, std)), std)
-  # (the series the study is made with: the bridges before the folder is
-  # written copy it, .planner_series())
-  p$series <- series
-  # a study made from the company standards takes their tokens; its code
-  # lists are its copy of the series' (series.yml `codelists:`, which
-  # tflspec reads under the study's own): none written into defaults.yml
-  # (10-1-7, tflspec 5-3-12).  One made from a planner has that one's
-  if (is.null(planner)) {
-    sdir <- .copy_find(series)$path
-    p <- .std_tokens_into_spec(p, c(.meta_fields(meta)[.study_fields()],
-                                    created = meta$created), std = std,
-                               series = .series_options_tokens(sdir))
+  # (the study as its object at once: a new one from the company standards, its
+  # rounding, setup code, subject key, analysis sets, data catalog and tokens in
+  # it -- the series' tokens give a token the standards do not, so its words reach
+  # the new study too; a planner's study with its own rounding said, the code
+  # lists and the series being its copy of the series', series.yml `codelists:`,
+  # none written into defaults.yml, 10-1-7, tflspec 5-3-12)
+  fields <- c(.meta_fields(meta)[.study_fields()], created = meta$created)
+  p <- if (is.null(planner)) {
+    .standard_planner(study_id, std, fields, series = series,
+                      series_tokens = .series_options_tokens(.copy_find(series)$path))
+  } else {
+    .new_study_rounding(planner, std)
   }
+  p$spec <- .study_places(p$spec)
+  # (the series the study is made with, its folder not there yet: .planner_series())
+  p$series <- series
+  # (its setup code read now: a series with none stops here)
+  setup_code(study = src_series$dir, series = series)
   .make_dir(path)
   for (d in study_layout()) {
     dir.create(file.path(path, d), recursive = TRUE, showWarnings = FALSE)
@@ -339,6 +347,8 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   .write_meta(c(meta, list(spec_version = .tflspec_spec_version())), path)
   writeLines(.rproj, file.path(path, paste0(study_id, ".Rproj")))
   .study_series_copy(path, series, src_series$dir)
+  .study_own_files_copy(planner$spec$study$dir, path, study_id, p)
+  for (m in if (is.null(planner)) .home_setup_left(series, std) else .study_copy_left(planner)) message(m)
   s <- .new_study(path, .read_meta(path)[.study_fields()], p)
   s <- save_study(s, home = home)
   # the company's review depth of the AI agent into study.yml (the study's
@@ -349,7 +359,7 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
     if (!is.null(s$planner$spec$text[[rel]])) {
       s$planner$spec$text[[rel]] <- readLines(file.path(path, rel), encoding = "UTF-8", warn = FALSE)
     }
-    .write_state(s, home)
+    .write_state(s, home, history = FALSE)
   }
   invisible(s)
 }
@@ -383,11 +393,36 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 
 # The series a new study starts from, as a select: tflspec's series, the
 # first chosen (a study is made with one: there is no "none")
-.series_select_input <- function(id, t = identity, width = NULL) {
-  nm <- .series_names()
-  shiny::selectInput(id, with_tip(t("Template series"), t("The template series the study starts from: it is copied into the study (spec/series/), and its reports' templates and styles are that copy.")),
-                     choices = stats::setNames(nm, nm), selected = if (length(nm)) nm[[1L]],
-                     width = width)
+# `fixed`: the series the study gets whatever is chosen, shown and not to be
+# changed, with the reason `why` in the help
+.series_select_input <- function(id, t = identity, width = NULL, fixed = NULL, why = NULL) {
+  nm <- fixed %||% .series_names()
+  help <- t("The template series the study starts from: it is copied into the study (spec/series/), and its reports' templates and styles are that copy.")
+  w <- shiny::selectInput(id, with_tip(t("Template series"), paste(c(why, help), collapse = " ")),
+                          choices = stats::setNames(nm, nm), selected = if (length(nm)) nm[[1L]],
+                          selectize = is.null(fixed), width = width)
+  if (is.null(fixed)) w else htmltools::tagQuery(w)$find("select")$addAttrs(disabled = NA)$allTags()
+}
+
+# The New study dialog's series: a choice for an empty study and the AI
+# sample; the sample study's own; a copied study's, which `output$ns_series_copied`
+# (.series_copied_input()) shows
+.new_study_series_ui <- function(t = identity) {
+  shiny::tagList(
+    shiny::conditionalPanel("input.ns_from == 'empty' || input.ns_from == 'ai_sample'",
+                            .series_select_input("ns_series", t, width = "100%")),
+    shiny::conditionalPanel("input.ns_from == 'sample'",
+                            .series_select_input("ns_series_sample", t, width = "100%", fixed = .sample_series,
+                                                 why = t("The sample study is made with this series."))),
+    shiny::conditionalPanel("input.ns_from == 'study'", shiny::uiOutput("ns_series_copied")))
+}
+# (a study with no copy of a series: the new one's is chosen)
+.series_copied_input <- function(path, t = identity) {
+  have <- .study_series_in(path)
+  if (length(have)) {
+    .series_select_input("ns_series_kept", t, width = "100%", fixed = have,
+                         why = t("The new study gets the copied study's series, as it is there."))
+  } else .series_select_input("ns_series_src", t, width = "100%")
 }
 
 # The names of tflspec's template series (tflspec::tfl_series_list()), the
@@ -402,17 +437,34 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 # The study folder of a planner's study and the series it holds its own
 # copy of (spec/series/<series>/series.yml): list(dir, series); none for no
 # planner or a study with no copy (nor for a planner with no study folder,
-# whose spec's folder is the bridge's copy, .spec_view_dir())
+# whose spec's folder is the session's, .spec_view_dir())
 .study_series_copy_of <- function(planner) {
   dir <- planner$spec$study$dir
   if (!is.character(dir) || length(dir) != 1L || is.na(dir) || !dir.exists(dir) ||
       .spec_is_view_dir(dir)) {
     return(list(dir = NULL, series = character()))
   }
+  s <- .study_series_in(dir)
+  list(dir = if (length(s)) dir, series = s)
+}
+# ... of a study folder
+.study_series_in <- function(dir) {
   root <- .series_copy_root(dir)
   s <- if (dir.exists(root)) basename(list.dirs(root, recursive = FALSE)) else character()
-  s <- s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
-  list(dir = if (length(s)) dir, series = s)
+  s[file.exists(tflspec::.series_spec_file(file.path(root, s)))]
+}
+
+# A study uses one series: a folder with several (copied in by hand) is not
+# opened (`tflplanner_several_series`), nothing says which its reports use
+.check_one_series <- function(dir) {
+  s <- .study_series_in(dir)
+  if (length(s) > 1L) {
+    .stop_said(paste("The study folder %s has several template series: %s. A study uses one:",
+                     "leave the one its reports use in spec/series/, move the others out of the study,",
+                     "then open it again."),
+               dir, paste(s, collapse = ", "), class = "tflplanner_several_series")
+  }
+  invisible(s)
 }
 
 # A new study's copy of its series: the study copied from's copy as it is
@@ -435,6 +487,92 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
   invisible(tfl_copy_templates(path, series = series))
 }
 
+# What a study copied from (`from`: its folder) has of its own beside its
+# definition, into the new study (`to`, its id `id`): the files its setup
+# reads -- the company's and the user's setup code, its ARD functions, the R
+# files those source -- and what its SPEC folder holds that no save writes
+# (the levels read from its define, its assumptions).  Not its data, its
+# imported ARDs, its programs, results and runs: the first save writes the
+# programs.  Not the old states of its SPEC either (spec/.backup/,
+# spec/.rejected/).
+.study_own_files_copy <- function(from, to, id, planner) {
+  if (!is.character(from) || length(from) != 1L || is.na(from) || !dir.exists(from) ||
+      .spec_is_view_dir(from)) return(invisible(character()))
+  under <- function(dir) {
+    f <- list.files(file.path(from, dir), recursive = TRUE, all.files = TRUE)
+    if (length(f)) file.path(dir, f) else character()
+  }
+  there <- function(f) f[file.exists(file.path(from, f))]
+  setup <- there(c(.company_setup_path(), .study_user_path()))
+  # (a study_setup.R of before the three files: the new study's first save
+  # splits it, as the source's own would)
+  old <- there(.study_setup_path())
+  if (length(old) && .is_old_setup(file.path(from, old))) setup <- c(setup, old)
+  fun <- under(.study_fun_dir)
+  st <- .study_rows(planner, "study")
+  own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
+  code <- c(setup, fun[grepl("[.][Rr]$", fun)], there(own))
+  code <- unique(c(code, there(.sourced_files(from, file.path(from, code), code = planner$setup)$files)))
+  # (inside the study only: another folder's file is read where it is)
+  inside <- !grepl("^([/\\\\~]|[A-Za-z]:)", code) & !grepl("(^|[/\\\\])[.][.]([/\\\\]|$)", code)
+  generated <- c(.study_setup_path(), .study_helpers_path())
+  code <- setdiff(code[inside], setdiff(generated, setup))
+  spec <- study_layout()[["spec"]]
+  s <- under(spec)
+  part <- substring(s, nchar(spec) + 2L)
+  s <- s[!grepl(paste0("^(", tflspec::.study_file("outputs"), "|", tflspec::.study_file("series"), ")/"), part) &
+           !grepl("(^|/)[.](rejected|backup)/", part) &
+           !s %in% names(planner$spec$text)]
+  files <- unique(c(code, fun, s))
+  for (f in files) {
+    g <- file.path(to, f)
+    dir.create(dirname(g), recursive = TRUE, showWarnings = FALSE)
+    if (!isTRUE(file.copy(file.path(from, f), g, overwrite = TRUE, copy.date = TRUE))) {
+      stop("Could not copy the study's file ", f, ".", call. = FALSE)
+    }
+  }
+  # (the setup's banner names the study)
+  was <- planner$spec$study$study$study_id
+  for (f in intersect(setup, files)) {
+    g <- file.path(to, f)
+    x <- readLines(g, warn = FALSE, encoding = "UTF-8")
+    n <- which(!startsWith(x, "#"))[1L]
+    top <- seq_len(if (is.na(n)) length(x) else n - 1L)
+    y <- x
+    if (length(was)) y[top] <- gsub(was, id, x[top], fixed = TRUE)
+    if (!identical(x, y)) .write_bytes(.lines_text(y), g)
+  }
+  invisible(files)
+}
+
+# What a study copied from the study `src` needs and did not get, a text
+# each (`t`: the app's translator): the reports that read an imported ARD,
+# and the R files outside the study folder its setup code and ARD functions
+# read
+.study_copy_left <- function(src, t = identity) {
+  from <- src$spec$study$dir
+  if (!is.character(from) || length(from) != 1L || is.na(from) || !dir.exists(from) ||
+      .spec_is_view_dir(from)) return(character())
+  ids <- output_ids(src)
+  ard <- vapply(ids, function(id) .ard_import_of(src, id) %||% NA_character_, "")
+  ard <- ard[!is.na(ard)]
+  st <- .study_rows(src, "study")
+  own <- as.character(unlist(lapply(st$value[st$key %in% "source"], .split_bar)))
+  f <- .data_file(from, c(.company_setup_path(), .study_user_path(), own))
+  f <- c(f, list.files(file.path(from, .study_fun_dir), "[.][Rr]$", recursive = TRUE, full.names = TRUE))
+  read <- unique(c(own, .sourced_files(from, f[file.exists(f)], code = src$setup)$files))
+  # (a file of the source by its whole path too: the copy's code reads it there)
+  out <- read[.is_abs_path(read) | .data_outside(from, read)]
+  c(character(), if (length(ard)) {
+      sprintf(t("These reports read an ARD made elsewhere, which is not copied: %s. Take in this study's ARD under the same file name (\"ARDs taken in\", input/ard/)."),
+              paste0(names(ard), " (", ard, ")", collapse = ", "))
+    },
+    if (length(out)) {
+      sprintf(t("The setup code reads R files outside the study folder, which are not copied: %s. Check that the new study can read them and that they are right for it."),
+              paste(out, collapse = ", "))
+    })
+}
+
 # The form of the SPEC the installed tflspec reads and writes (study.yml's
 # `spec_version`: tflspec's own number, not one of tflplanner's)
 .tflspec_spec_version <- function() {
@@ -443,21 +581,36 @@ create_study <- function(study_id, series, title = NA, compound = NA, phase = NA
 
 .new_study <- function(path, meta, planner) {
   structure(list(path = normalizePath(path, "/", mustWork = FALSE),
-                 meta = meta, planner = .study_spec_keys(planner)),
+                 meta = meta, planner = planner),
             class = "rtfstudy")
 }
 
+# (the study's fields of its last save; its spec is its files',
+# put in after (.spec_attach(), .study_of_state()).  Till then, and when neither
+# they nor the copy kept of them read, an empty one marked
+# `unread`: neither saved nor kept as a draft.  `refused`: the ids of the reports whose
+# program could not be written at the last save)
 .study_from_state <- function(st) {
   meta <- lapply(stats::setNames(.study_fields(), .study_fields()), function(k)
     as.character(st$meta[[k]] %||% NA_character_))
-  s <- .new_study(st$path, meta, .planner_from_state(st))
-  # (the template reports' files as the last save wrote them, and the view
-  # they were saved with: what a write of the spec from this state puts
-  # back for a report the view has not changed, .spec_kept_texts())
-  s$spec_kept <- list(
-    text = lapply(st$spec_text %||% list(), function(e) list(file = as.character(e$file),
-                                                             lines = as.character(unlist(e$lines)))),
-    body = .planner_body(s$planner))
+  s <- .new_study(st$path, meta, .planner_with(.empty_spec()))
+  s$planner$spec$study$dir <- s$path
+  s$planner$spec$unread <- TRUE
+  s$planner <- .spec_of_fields(s$planner, meta)
+  s$refused <- as.character(unlist(st$refused))
+  s
+}
+
+# The study as its state has it, whatever its folder's files say now: with
+# the spec of the files' text it was saved with.  NULL: a state of an earlier
+# form, which has none
+.study_of_state <- function(st, root = st$path) {
+  if (!length(st$text)) return(NULL)
+  s <- .study_from_state(st)
+  s$path <- root
+  s$planner$spec <- .spec_from_text(st$text, root)
+  s$planner$spec$copy <- st$copy
+  s$planner <- .spec_of_fields(s$planner, s$meta)
   s
 }
 
@@ -487,10 +640,11 @@ open_study <- function(study, home = tflplanner_home()) {
   if (moved) st$path <- normalizePath(study, "/")
   # (a study opened by its ID: its folder's save that did not finish)
   if (!is_dir) .check_unfinished_save(st$path)
+  .check_one_series(st$path)
   # the definition files, compared with what was last written or read: a
   # file changed outside tflplanner is read and taken in (#274); a state of
   # an earlier version (no record, or an earlier form) reads them all once
-  s <- .adopt_spec(st, home, full = is.null(st$files) || .state_is_old(st))
+  s <- .adopt_spec(st, home, full = .reads_whole(st))
   if (moved && !identical(s$spec$status, "invalid")) .write_state(s, home)
   .spec_note(s)
   # a report's argument saved as R code text by an old card (rtfreporter#958)
@@ -498,15 +652,23 @@ open_study <- function(study, home = tflplanner_home()) {
   .set_config("last_study", id, home)
   # its programs as its setup has it (its folders' variables, its packages)
   .use_study(s$path)
-  # the variables' headings of an earlier form, the table's labels now
-  s$planner <- .move_heading_rows(s$planner)
   s
 }
+
+# Is a package OLDER now than the one the study was last opened with (`packages` of a spec: package, was,
+# now, older)?  Only then is "update the packages" the right advice for files nobody changed.
+.packages_older <- function(pk) NROW(pk) > 0L && any(pk$older %in% TRUE)
 
 # What open_study() and register_study() say at the console when the
 # definition files were changed outside tflplanner
 .spec_note <- function(s) {
   sp <- s$spec
+  if (identical(sp$status, "invalid") && isTRUE(s$planner$spec$unread)) {
+    if (.packages_older(sp$packages)) message("Update the packages (update_tflplanner()), start R again and open the study.")
+    return(message(.no_copy_words, "\n",
+                   paste0("  ", sp$problems$file, ": ", sp$problems$message, collapse = "\n"),
+                   if (!is.null(again <- .copy_again_text(sp$problems$file, s$path))) paste0("\n", again)))
+  }
   if (identical(sp$status, "adopted")) {
     message("The definition files were changed outside tflplanner; the ",
             "changes were loaded: ", paste(sp$files$file, collapse = ", "), ".")
@@ -515,6 +677,27 @@ open_study <- function(study, home = tflplanner_home()) {
             "tflspec no longer reads; the study is open as last saved and cannot ",
             "be saved until they are changed as each line says (then ",
             "reload_from_spec()):\n",
+            paste0("  ", sp$problems$file, ": ", sp$problems$message,
+                   collapse = "\n"),
+            if (!is.null(again <- .copy_again_text(sp$problems$file, s$path))) paste0("\n", again))
+  } else if (identical(sp$status, "invalid") && isTRUE(sp$not_changed)) {
+    pk <- sp$packages
+    # (updating is the advice only when a package is OLDER than the one the study was last opened with;
+    # else the files hold something this version does not read, and the reason says where and what to write)
+    message(if (.packages_older(pk))
+      paste0("The files below cannot be read with the packages installed now. ",
+             "Nobody changed them, and they stay as they are; the study is open ",
+             "as last saved and cannot be saved until this is put right. Update ",
+             "the packages (update_tflplanner()), start R again and open the study.\n")
+      else
+      paste0("The files below hold something this version does not read. ",
+             "Nobody changed them, and they stay as they are; the study is open ",
+             "as last saved and cannot be saved until this is put right. Change ",
+             "the files as each reason says (then reload_from_spec()); if a ",
+             "reason is not clear, show this message to the person who looks ",
+             "after tflplanner.\n"),
+            if (NROW(pk)) paste0("  ", pk$package, ": last opened with ", pk$was, ifelse(pk$older, ", now an older one: ", ", now "),
+                               pk$now, "\n", collapse = ""),
             paste0("  ", sp$problems$file, ": ", sp$problems$message,
                    collapse = "\n"))
   } else if (identical(sp$status, "invalid")) {

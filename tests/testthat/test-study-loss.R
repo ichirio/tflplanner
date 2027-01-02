@@ -77,11 +77,11 @@ test_that("a study whose data.yml names no dataset: the data folders and the dat
 test_that("unregistering a study whose folder is out of reach keeps its history and draft", {
   home <- sl_home()
   s <- suppressMessages(new_study("UL", planner = add_output(new_planner(), "DM", process_code = "x <- 1")))
-  s$planner$outputs$description[1] <- "second save"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "second save")
   s <- suppressMessages(save_study(s, home = home))
   hist <- list.files(file.path(.store_dir("UL", home), "history"))
   expect_true(length(hist) >= 1L)
-  s$planner$outputs$description[1] <- "not saved yet"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "not saved yet")
   .write_draft(s, home)
   moved <- paste0(s$path, "-moved")
   file.rename(s$path, moved)
@@ -91,7 +91,7 @@ test_that("unregistering a study whose folder is out of reach keeps its history 
   expect_identical(r$path, normalizePath(moved, "/"))
   # (registering may add the state it found)
   expect_identical(setdiff(hist, list.files(file.path(.store_dir("UL", home), "history"))), character())
-  expect_identical(.read_draft("UL", home)$planner$outputs$description[1], "not saved yet")
+  expect_identical(.read_draft("UL", home, r$path)$planner$outputs$description[1], "not saved yet")
   expect_false(dir.exists(.kept_home_dir("UL", home)))
 })
 
@@ -109,7 +109,7 @@ test_that("a save leaves the user's own programs in programs/ alone", {
   s <- suppressMessages(new_study("OP", planner = add_output(new_planner(), "DM", process_code = "x <- 1")))
   own <- file.path(s$path, "programs", c("make_ard.R", "autoexec_report.R", "DM.R"))
   for (f in own) writeLines("# mine", f)
-  s$planner$outputs$description[1] <- "changed"
+  s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "changed")
   suppressMessages(save_study(s, home = home))
   expect_true(all(file.exists(own)))
   expect_identical(unique(unlist(lapply(own, readLines))), "# mine")

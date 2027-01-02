@@ -49,7 +49,7 @@ test_that("tfl_ai_adopt(): a draft with a broken YAML is skipped, the others are
   expect_identical(dr$status, "skipped (error)")
 })
 
-test_that("tfl_ai_adopt(): a draft the last check marked error is skipped, a warning is adopted", {
+test_that("tfl_ai_adopt(): the check's record does not decide: a draft that reads is copied, (6-5-1-8)", {
   skip_on_cran()
   skip_if_not_installed("haven")
   s <- ae_study(withr::local_tempdir())
@@ -60,14 +60,8 @@ test_that("tfl_ai_adopt(): a draft the last check marked error is skipped, a war
   utils::write.csv(m, file.path(s$dir, "ai", "manifest.csv"), row.names = FALSE)
   # (the manifest is newer than the draft)
   Sys.setFileTime(file.path(s$dir, "ai", "manifest.csv"), Sys.time() + 5)
-  w <- s$ids[2L]
-  m$status[m$output_id == w] <- "warning"
-  utils::write.csv(m, file.path(s$dir, "ai", "manifest.csv"), row.names = FALSE)
-  Sys.setFileTime(file.path(s$dir, "ai", "manifest.csv"), Sys.time() + 5)
-  res <- suppressMessages(tfl_ai_adopt(s$dir, c(id, w)))
-  expect_identical(res$status[res$output_id == id], "skipped (error)")
-  expect_match(res$problem[res$output_id == id], "variable the data lacks")
-  expect_identical(res$status[res$output_id == w], "adopted")
+  res <- suppressMessages(tfl_ai_adopt(s$dir, id))
+  expect_identical(res$status, "adopted")
 })
 
 test_that("tfl_ai_adopt(): a good study file is not overwritten by a draft with an error", {

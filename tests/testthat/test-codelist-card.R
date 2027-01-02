@@ -26,10 +26,9 @@ card_study <- function(id) {
   p <- add_output(new_planner(), "T1", type = "table")
   p <- add_output(p, "L1", type = "listing")
   p <- add_output(p, "T2", type = "table")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  for (sh in names(p$ard)) p$ard[[sh]] <- .normalize_ard_sheet(p$ard[[sh]], sh)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
   p <- set_analysis_data(p, "T2", "adsl_saf", from = "ADSL", population_id = "SAF")
   p <- set_codelist(p, "T2", data.frame(variable = "SEX", value = "F", label = "Female"))
   p <- set_lf_rows(p, "listings", "L1", data.frame(type = "multiline", dataset = "ADSL"))
@@ -141,4 +140,38 @@ test_that("a template report's rows: its datasets, and what each keeps", {
   rows[[length(rows)]]$derive <- list(AESEV = "toupper(AESEV)")
   k <- .tpl_kept_data(rows, NULL, function(x) d[[x]])
   expect_false(any(vapply(k, function(x) "AESEV" %in% names(x), NA)))
+})
+
+test_that("the study's own list of a column the report reads holds, shown until the report writes its own (SR1546)", {
+  skip_on_cran()
+  local_home()
+  s <- card_study("CARD2")
+  writeLines(c("codelists:", "  SEX:", "    - {value: M, label: Study Male}", "    - {value: F, label: Study Female}"),
+             file.path(s$path, "spec", "defaults.yml"))
+  writeLines(c("id: T1", "kind: table", "template:", "  name: tflspec_v1/t_dm_baseline",
+               "  by: TRT01A", "  categorical: SEX", "label: Fictional table", "data:", "- id: adsl_sub", "  from: ADSL",
+               "  population: SAF"), file.path(s$path, "spec", "outputs", "T1.yml"))
+  s <- reload_from_spec(s)
+  held <- .codelist_held_lines(s$planner, "T1")
+  skip_if(!"SEX" %in% names(held), "this report reads no SEX column here")
+  expect_identical(held$SEX$text, "M → Study Male, F → Study Female")
+  expect_identical(held$SEX$rows$value, c("M", "F"))
+  shiny::testServer(server_for("CARD2"), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", step = "data", target = "T1")
+    h <- output$rep_cl$html
+    expect_match(h, "Study Male", fixed = TRUE)
+    expect_match(h, "rep_cl_own", fixed = TRUE)
+    # (writing it: the report's own list, the study's no longer held here)
+    session$setInputs(rep_cl_own = "SEX")
+    cl <- sheet_rows(shiny::isolate(rv$p), "codelists", "T1")
+    expect_identical(cl$value[cl$variable == "SEX"], c("M", "F"))
+    expect_identical(cl$label[cl$variable == "SEX"], c("Study Male", "Study Female"))
+    # (and in the report's object, where the list lives: the sheet is its view)
+    o <- .spec_output(shiny::isolate(rv$p), "T1")$codelists$SEX
+    expect_identical(vapply(o, function(r) r$value, ""), c("M", "F"))
+    expect_identical(vapply(o, function(r) r$label, ""), c("Study Male", "Study Female"))
+    expect_length(.codelist_held_lines(shiny::isolate(rv$p), "T1"), 0L)
+    expect_false(grepl("rep_cl_own", output$rep_cl$html, fixed = TRUE))
+  })
 })

@@ -1,5 +1,5 @@
 "en","ja"
-"The workbook or its sheets changed: press ""Read"" again to count the requests.","ブックかそのシートが変わりました。「読み取る」を押し直すと依頼の件数が更新されます。"
+"The workbook or its sheets changed: press ""Read and check"" again to count the requests.","ブックかそのシートが変わりました。「ドライラン」を押し直すと依頼の件数が更新されます。"
 "Choose the TOC / SHELL workbook first.","先に TOC / SHELL ブックを選んでください。"
 "No file %s.","ファイル %s がありません。"
 "The TOC / SHELL workbook is an .xlsx or .xlsm file.","TOC / SHELL ブックは .xlsx か .xlsm のファイルです。"

@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_trend.yml
 # Purpose: To draw an estimate and its limits over an ordered x, a line a
 # group (canon 12-11): the mean (95% CI) of a lab, a vital sign or an
@@ -515,7 +516,7 @@ content:
         when: "{use_colours}"
       - scale_fill_tfl: {palette: treatment, labels: !r "{legend_labels}"}
         when: "{tr_band_palette}"
-      - scale_fill_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
+      - scale_fill_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours, fill: true}}, labels: !r "{legend_labels}"}
         when: "{tr_band_colours}"
       - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
         when: "{tr_use_shapes}"

@@ -2,6 +2,12 @@
 # app_server()'s environment (.srv_part()); what it makes is copied back
 # there for the parts after it (.srv_keep()).
 .srv_ard_own <- function() {
+  # a report's ARD source put on its object: a report that takes its content from a
+  # template, or sits in a shared file, says why not (guarded()), the others go on
+  use_ard <- function(id, file) {
+    p <- guarded(use_imported_ard(rv$p, id, file))
+    if (!is.null(p)) rv$p <- p
+  }
 
   # ---- ARD functions of one's own ------------------------------------------
   # The company's and the study's side by side (a study's copy wins); one
@@ -199,7 +205,7 @@
               if (!.is_blank(u$variables[1L])) paste0("variables = ", .vars(u$variables[1L])),
               if (!.is_blank(u$args[1L])) u$args[1L]), collapse = ", ")
     } else "by = ARM, variables = AGE"
-    dch <- .an_data_choices(rv$p$ard$datasets$dataset, rv$p$ard$populations, now = data_now,
+    dch <- .an_data_choices(.study_rows(rv$p, "datasets")$dataset, .study_rows(rv$p, "populations"), now = data_now,
                              words = data_words_list(), counts = data_counts())
     ch <- c(stats::setNames("__cards__", t("cards' example data (cards::ADSL)")), dch[dch != ""])
     if (!nzchar(data_now)) data_now <- "__cards__"
@@ -234,7 +240,7 @@
       else if (!is.null(p) && nrow(p)) shiny::tags$table(
         class = "table table-sm small",
         shiny::tags$tbody(lapply(seq_len(nrow(p)), function(i) shiny::tags$tr(
-          shiny::tags$td(class = switch(p$level[i], error = "text-danger", warning = "text-warning", ""),
+          shiny::tags$td(class = switch(p$level[i], error = "text-danger", warning = "text-warning-emphasis", ""),
                          t(p$level[i])),
           shiny::tags$td(p$message[i])))))
       else shiny::div(class = "alert alert-success py-1 small",
@@ -339,7 +345,7 @@
     imp_ver()
     rv$p
     shiny::req(has_study())
-    .imports_view(ard_imports(rv$study), rv$p$sheets$report)
+    .imports_view(ard_imports(rv$study), rv$p$spec$outputs)
   })
   output$imp_list <- DT::renderDT({
     d <- imp_data()
@@ -465,7 +471,7 @@
     src <- if (nzchar(src)) src else NA_character_
     m <- imp_mode()
     res <- guarded(if (identical(m$mode, "replace")) {
-      used <- .imports_used_by(rv$p$sheets$report, m$file)
+      used <- .imports_used_by(rv$p$spec$outputs, m$file)
       c(replace_imported_ard(imp_study(), m$id, path, source = src,
                              name = basename(path), output_id = outs),
         list(moved = used))
@@ -484,7 +490,7 @@
       touched <- res$moved
     }
     if (!identical(m$mode, "replace") && isTRUE(input[[imp_id("use_it")]]) && !bad) {
-      for (id in outs) rv$p <- use_imported_ard(rv$p, id, res$row$file)
+      for (id in outs) use_ard(id, res$row$file)
       touched <- outs
     }
     if (length(touched)) imp_save(touched)
@@ -519,7 +525,7 @@
     if (identical(r$state, "removed")) {
       return(notify(t("This ARD was taken out: take it in again to use it."), "warning"))
     }
-    rv$p <- use_imported_ard(rv$p, current(), r$file)
+    use_ard(current(), r$file)
     imp_save(current())
     imp_ver(imp_ver() + 1L)
     notify(sprintf(t("%s now uses %s."), current(), r$file))
@@ -527,7 +533,7 @@
   shiny::observeEvent(input$imp_stop, {
     r <- imp_row()
     shiny::req(r)
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
     if (!length(used)) return(notify(t("No report uses it."), "message"))
     shiny::showModal(shiny::modalDialog(
       title = t("Stop using it?"),
@@ -539,15 +545,15 @@
     shiny::removeModal()
     r <- imp_row()
     shiny::req(r)
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
-    for (id in used) rv$p <- use_imported_ard(rv$p, id, NULL)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
+    for (id in used) use_ard(id, NULL)
     imp_save(used)
     imp_ver(imp_ver() + 1L)
   })
   shiny::observeEvent(input$imp_remove, {
     r <- imp_row()
     shiny::req(r)
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("Take out %s?"), r$import_id),
       t("The file and its record stay in input/ard/ (marked taken out), so what a report was made from is not forgotten."),
@@ -563,9 +569,9 @@
     r <- imp_row()
     shiny::req(r)
     if (is.null(guarded(remove_imported_ard(rv$study, r$import_id)))) return()
-    used <- .imports_used_by(rv$p$sheets$report, r$file)
+    used <- .imports_used_by(rv$p$spec$outputs, r$file)
     if (isTRUE(input$imp_remove_back) && length(used)) {
-      for (id in used) rv$p <- use_imported_ard(rv$p, id, NULL)
+      for (id in used) use_ard(id, NULL)
       imp_save(used)
     }
     imp_ver(imp_ver() + 1L)

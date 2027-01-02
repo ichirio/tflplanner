@@ -158,7 +158,8 @@ test_that("a study opened in the tab: step 1 filled from ai/step1.yml, a path go
     expect_identical(sent$adam_dir$value, abs("data", "adam"))
     expect_identical(sent$adam_spec$value, abs("docs", "define.xml"))
     expect_identical(sent$language$selected, "English")
-    expect_false(sent$templates$value)
+    # (6-3-3-4-1: the screen has no "templates" choice; a FALSE kept from before is not shown)
+    expect_null(sent$templates)
     expect_identical(sent$agent_reads$selected, "adam")
     expect_identical(sent$agent_max_reads$value, 7L)
     expect_identical(sent$toc_sheet$selected, "TOC")
@@ -190,7 +191,7 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
     adam <- normalizePath(adam, "/")
     session$setInputs(`ai-study_mode` = "open", `ai-toc_path` = toc, `ai-shell_paths` = "",
                       `ai-adam_dir` = adam, `ai-adam_spec` = "", `ai-toc_sheet` = "",
-                      `ai-language` = "Japanese", `ai-templates` = FALSE,
+                      `ai-language` = "Japanese",
                       `ai-agent_reads` = "workbook", `ai-agent_max_reads` = 4L)
     # (no ai/ folder yet: the dry run writes nothing into the study)
     session$setInputs(`ai-read` = 1L)
@@ -202,7 +203,7 @@ test_that("the dry run keeps step 1 in ai/step1.yml first; a study with no ai/ w
     expect_identical(y$toc, normalizePath(toc, "/"))
     expect_identical(y$adam, adam)
     expect_identical(y$language, "Japanese")
-    expect_false(y$templates)
+    expect_true(y$templates)  # (6-3-3-4-1: a request from the screen always has templates = TRUE)
     expect_identical(y$agent_reads, "workbook")
     expect_identical(y$agent_max_reads, 4L)
     txt <- readLines(file.path(s$path, "ai", "step1.yml"))
@@ -228,7 +229,7 @@ test_that("a new study: step 1 held until the requests are written, then kept in
     session$setInputs(`ai-study_mode` = "new", `ai-new_id` = "NEW-3", `ai-new_title` = "Three",
                       `ai-new_series` = test_series,
                       `ai-toc_path` = toc, `ai-shell_paths` = "", `ai-adam_dir` = adam,
-                      `ai-adam_spec` = "", `ai-language` = "English", `ai-templates` = TRUE,
+                      `ai-adam_spec` = "", `ai-language` = "English",
                       `ai-agent_reads` = "adam", `ai-agent_max_reads` = 2L, `ai-max_levels` = 15)
     session$setInputs(`ai-read` = 1)
     dir <- file.path(studies_root(), "NEW-3")
@@ -287,7 +288,7 @@ test_that("a study opened in the tab: step 1 filled from the ai/prepare.yml tfls
     expect_identical(sent$toc_path$value, normalizePath(p$toc, "/"))
     expect_identical(sent$adam_dir$value, normalizePath(p$adam, "/"))
     expect_identical(sent$language$selected, "Japanese")
-    expect_false(sent$templates$value)
+    expect_null(sent$templates)  # (6-3-3-4-1: a kept FALSE is not shown: no such choice on the screen)
     expect_identical(sent$agent_reads$selected, c("workbook", "adam"))
     expect_identical(sent$agent_max_reads$value, 6L)
     expect_match(output[["ai-step1_note"]]$html, "ai/prepare.yml", fixed = TRUE)
@@ -357,7 +358,7 @@ test_that("a rewrite of the requests starts from the filled fields (the file's v
     session$setInputs(`ai-study_mode` = "open", `ai-toc_path` = normalizePath(p$toc, "/"),
                       `ai-shell_paths` = "", `ai-adam_dir` = normalizePath(p$adam, "/"),
                       `ai-adam_spec` = "", `ai-toc_sheet` = "", `ai-language` = "English",
-                      `ai-templates` = TRUE, `ai-agent_reads` = "adam", `ai-agent_max_reads` = 9L)
+                      `ai-agent_reads` = "adam", `ai-agent_max_reads` = 9L)
     session$setInputs(`ai-read` = 1)
     session$setInputs(`ai-write` = 1)
     session$setInputs(`ai-write_ok` = 1)
@@ -391,4 +392,53 @@ test_that("both files there: the newer one fills step 1, a tie goes to ai/prepar
                    if (case == "dry run newer") "ai/step1.yml" else "ai/prepare.yml", fixed = TRUE)
     })
   }
+})
+
+# spec 6-2-3-4-3: the references' field
+test_that("6-2-3-4-3: with the computer's dialog the references have a button and no path box; the line under the list says what is read and where it goes", {
+  local_mocked_bindings(.ai_dialog_ok = function() TRUE)
+  html <- as.character(ai_ui("ai", "en"))
+  expect_true(grepl('id="ai-ref_browse"', html, fixed = TRUE))
+  expect_false(grepl('id="ai-ref_path"', html, fixed = TRUE))
+  expect_false(grepl("SAP.pdf", html, fixed = TRUE))
+  # the other paths stay, and show the chosen path
+  expect_true(grepl('id="ai-toc_path"', html, fixed = TRUE))
+  expect_true(grepl("Can be read: Word, PowerPoint, PDF", html, fixed = TRUE))
+  expect_true(grepl("Put in docs/, their text made in ai/docs/, when you press \"Write the requests\"", html, fixed = TRUE))
+  expect_true(grepl("officer", html, fixed = TRUE))  # (in the tooltip)
+  ja <- as.character(ai_ui("ai", "ja"))
+  expect_true(grepl("「依頼を書く」を押すと、docs/ に置き、そのテキストを ai/docs/ に作ります", ja, fixed = TRUE))
+  # no dialog (a server): the box stays, its placeholder names no single format
+  local_mocked_bindings(.ai_dialog_ok = function() FALSE)
+  html <- as.character(ai_ui("ai", "en"))
+  expect_true(grepl('id="ai-ref_path"', html, fixed = TRUE))
+  expect_false(grepl("SAP.pdf", html, fixed = TRUE))
+  expect_true(grepl("Can be read: Word, PowerPoint, PDF", html, fixed = TRUE))
+})
+
+test_that("6-2-3-4-3: what the study already has in ai/docs/ is in the list at once, not the text made from it", {
+  skip_if_not_installed("yaml")
+  local_home()
+  s <- new_study("KEP-5")
+  d <- file.path(s$path, "ai", "docs")
+  dir.create(d, recursive = TRUE)
+  writeLines("word", file.path(d, "sap.docx"))
+  writeLines("its text", file.path(d, "sap.md"))
+  writeLines("my notes", file.path(d, "notes.md"))
+  got <- basename(.ai_docs_in_study(s$path))
+  expect_setequal(got, c("sap.docx", "notes.md"))
+  expect_identical(.ai_docs_in_study(file.path(s$path, "no")), character())
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  shiny::testServer(server_for("KEP-5"), {
+    session$flushReact()
+    html <- output[["ai-ref_list"]]$html
+    expect_match(html, "sap.docx", fixed = TRUE)
+    expect_match(html, "notes.md", fixed = TRUE)
+    expect_false(grepl("sap.md", html, fixed = TRUE))
+    # the × takes it off the list; the file stays
+    session$setInputs(`ai-ref_remove` = list(id = normalizePath(file.path(d, "sap.docx"), "/"), n = 1))
+    expect_false(grepl("sap.docx", output[["ai-ref_list"]]$html, fixed = TRUE))
+    expect_true(file.exists(file.path(d, "sap.docx")))
+  })
 })

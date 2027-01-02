@@ -321,7 +321,7 @@ sections follow this order.
 | `data` (a table, a listing) | the report's datasets: a flat list of definitions (`id`, `from`, `population`, `subjects_in`, `where`, `add`, `derive`, `arrange`, `keep`, `distinct`, `then`, `code`: the `analysis_data` sheet's rows, `data_id` as `id`), in build order, named `<dataset>_sub` / `_den` / `_<noun>` (`adsl_sub`, `adae_sub`, `adlb_den`) -- §A.1.  `then` is R piped onto the end of the definition's data after all its other keys (and the code lists' levels), as written: the data is its first argument, a pipe of several steps is fine (`dplyr::mutate(...) |> dplyr::filter(...)`), and it may do anything R does; it is not written with `code` (an error: `code` makes the whole data).  A report on a template writes a definition of the template's id to change that definition: it is merged key by key, but its `where` is added to the template's condition (both hold), its `then` runs before the template's, and `!unset` takes the template's key away; a definition with `code` replaces the template's one whole (none of the template's `from`, `subjects_in`, `add`, `where`, `derive` stay).  For example, `tflspec_v1/t_shift` (a category at baseline by the same after it, `BNRIND` by `ANRIND` by default, a page a `PARAMCD`) computes no worst record: the shell's rule goes on the template's `rec_sub` as `where` and `then` (added to its own), for example "a subject with both Low and High after baseline counts as High": `data: [{id: rec_sub, where: !r 'PARAMCD %in% c("ALT", "HGB") & !ABLFL %in% "Y"', then: !r 'dplyr::arrange(match(ANRIND, c("HIGH", "LOW", "NORMAL"))) |> dplyr::distinct(USUBJID, PARAMCD, .keep_all = TRUE)'}]` (the order is the study's rule, worst first; one record a subject and parameter).  A subjects definition (`from: ADSL`, no `subjects_in`) without a `population` of its own has no analysis set: a report on `[<series>/page_standard, <series>/style_table]` writes it, a template's `population` argument gives it.  A table writes no `data: {source: ard}` (it always reads its ARD: that map stops) |
 | `analysis` | the list of the report's analyses (the `analyses` sheet's rows, `analysis_id` as `id`), each reading a data row by `data: <row id>`: no `dataset` and no `population` on an analysis, the set is on the row -- §A.1 |
 | `data` (a figure, or a listing's records) | the same data rows as a table's (a flat list: `id`, `from`, `population`, `subjects_in`, `where`, `add`, `join`, `derive`, `keep`, `levels`, `distinct`, `arrange`, `then`, `code`).  A figure on a template writes only the template's arguments, and a row of its own only when the template's rows do not do it.  A `data:` map (`{source: ..., steps: ...}`) is a check error.  a table's Rework is not written here: it is the first item of `content:`, `- rework: {steps: [...]}` (optional R after the content's `normalize_ard()` and before `table_plan()`: it starts from `data`, which is the object normalized by the `normalize_ard` item (`data <- ard` when there is none), and leaves `data`; a Rework that never names `data` is an error; `object: ard` names the ARD object; never under `data:`); a listing: the flat list of definitions (`- {id, from, population, where, arrange}`, the last one printed) |
-| `codelists` | the report's own, by variable, a list of `{value, label}` in the order printed (the `codelists` sheet); a nested count's inner value may say `under:` (its parent's value, for `complete_hierarchy()`).  No layer gives a report a list: the study's lists (`spec/defaults.yml` `codelists:`, by name) are named where used, in R: `plan_labels: {SEX: !r study$codelists$SEX}` (the template `tflspec_v1/t_summary` does so by default, its `value_labels`; a list the study has not got is left out) |
+| `codelists` | the report's own, by variable, a list of `{value, label}` in the order printed (the `codelists` sheet); a nested count's inner value may say `under:` (its parent's value, for `complete_hierarchy()`).  A variable the report defines neither here nor in a data row's `levels:` takes the study's list of its name (`spec/defaults.yml` `codelists:`): its order and labels; a value the list lacks comes after the listed ones.  A numeric variable takes none, and a series' lists are not taken by name.  A list can also be named where used, in R: `plan_labels: {SEX: !r study$codelists$SEX}` (the template `tflspec_v1/t_summary` does so by default, its `value_labels`; a list the study has not got is left out) |
 | `content` | the report, a list of items, each one call: `- plan_cells: {categorical: '{n} ({p:.1f%})'}`.  A table's items are rtfreporter's `normalize_ard()`, `table_plan()` and `plan_*()` verbs; a listing's `plan_listing()` (its columns `listing_col()` calls); a figure's the calls of its plot -- `ggplot`, `geom_*`, `scale_*`, `labs`, `theme` ..., and `rtfplot` last (§7.1).  Or `content: !r ...`, the report's own R |
 | `tokens` | the report's tokens, `{NAME: text}`, at the top of the report (before `page:`), the same layer as `tokens =` of `tfl_report()`, `tfl_report_code()`, `tfl_report_tokens()` and `tfl_check_spec()`; a name in both stops. It is read before study.yml's `tokens:` and the `STUDY_*` fields, then options.yml's. `page: tokens:` is an old form: move the map here. A template holds no tokens |
 | `page` | the document: `titles`, `footnotes`, `header`, `footer` (maps by line number: `'1': {center: Table 14.1.1}`), and rtfreporter's calls by name (`rtf_page: {orientation: landscape}`, `rtf_tables: {auto_section: true}`, `rtf_document: {watermark: DRAFT}`); where a table's page names print is better said in its content, `plan_paginate_group: {heading_at: section}` -- a page's `rtf_tables: {auto_section: }` given wins |
@@ -343,7 +343,8 @@ Write values as YAML: a list `[TRT01A, SEX]`, a map `{AGE: Age (years)}`,
 a number, `true` / `false`.  A condition is written bare
 (`where: SAFFL == "Y"`: names, numbers, strings, `== != < <= > >=`, `& | !`,
 `%in% c(...)`, `is.na()`, parentheses); `!r` marks R beyond that
-(`args: !r over_variables = TRUE`) and is kept for what only R can say;
+(`args: !r over_variables = TRUE`) and is kept for what only R can say.
+In `where`, write `{VAR: value}` or `{VAR: [v1, v2]}` for is / is one of (`~` for a blank, two variables mean both); everything else is `!r 'R condition'`.
 `{fn: rtf_border, args: {top: single}}` is a nested call; `!unset`
 removes what a layer below set. It reads in flow style too: `{b: !unset}`.
 
@@ -354,10 +355,10 @@ a report on A4 sets `paper_size` in its `page:`) and the look of its kind
 (`style_table.yml` and its cards, `style_figure.yml`),
 which the template extends side by side, then the template itself
 (`t_summary` ...).  `page` lines and a call's arguments merge by key
-along the chain and then the report's own; no layer gives a report a code
-list: the study's `codelists:` in `defaults.yml` are `study$codelists`, by
-name, which a report or a template names where it uses one, `!r
-study$codelists$SEX`.  In `content`, the report's items of one function
+along the chain and then the report's own.  A code list of the study's
+`codelists:` in `defaults.yml` goes to the variable of its name, unless the
+report defines that variable itself; `!r study$codelists$SEX` names one in
+R.  In `content`, the report's items of one function
 replace every item of that function below it, in the place the first had;
 a function only the report has goes after them.  The page is the chain's,
 then the report's own: the lines (by number), cells and call arguments it
@@ -714,11 +715,11 @@ tfl_ai_unpack(a, "study")                           # spec/outputs/<id>.yml, spe
   that change the numbers first -- read it too, as the defaults can differ
   from run to run.  It reads the request and the
   files it names only (`agent_reads = c("workbook", "adam")` and `docs =`
-  allow more; a document inside the study folder -- its `docs/` -- is read
-  where it is, one outside is copied into `ai/docs/`; a `.docx`, `.pptx`,
-  `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html` is written as
-  Markdown in `ai/docs/`, `tfl_ai_doc_text()`, and
-  the agent reads the text), runs nothing, installs nothing.  `define =` (a `define.xml`)
+  allow more; every document stands in the study's `docs/` -- one
+  outside is copied there -- and the agent reads its text in `ai/docs/`:
+  a `.docx`, `.pptx`, `.pdf`, workbook, `.csv` / `.tsv`, `.rtf` or `.html`
+  is written as Markdown there, `tfl_ai_doc_text()`; a `.md` or `.txt`
+  is copied), runs nothing, installs nothing.  `define =` (a `define.xml`)
   or `adam_spec =` (a Pinnacle 21 ADaM spec workbook) puts the study's
   code lists (in order, with decodes), digits and display formats --
   value level too, a lab parameter's AVAL -- into `ai/adam_summary.md`: the
@@ -922,7 +923,10 @@ tfl_ai_api_stop("study")              # stops the job going on
 tfl_ai_api_start("study", rest = TRUE)       # what the last job did not finish
 tfl_ai_api_questions("study")         # the questions the AI listed (it took its default)
 tfl_ai_api_ask("study", "Q3")          # ask the AI what a question means; tfl_ai_api_asks() lists what was asked
+tfl_ai_api_start("study", fix = "14.3.4.2", instruction = "...")   # one report at ERROR or WARNING mended, with your own words
 tfl_ai_api_start("study", answered = TRUE)   # after tfl_ai_api_answer(): the requests the answers change
+tfl_ai_api_rewritten("study")         # after a send: the changes made in the drafts before it that the new ones do not have
+tfl_ai_api_draft_back("study", "14.3.4.2")   # the draft before put back and checked; back = FALSE: the new one stays
 tfl_ai_api_run("study", dry_run = TRUE)      # nothing sent: the bodies and the estimate, in ai/api/logs/
 ```
 
@@ -1119,7 +1123,7 @@ back): rename the value or choose another separator.
 `tfl_ai_write_requests` `tfl_ai_collect_answers` `tfl_ai_adopt` `tfl_ai_adopted_diff` `tfl_ai_style_prompt` `tfl_ai_style_read` `tfl_ai_style_diff` `tfl_ai_style_adopt` `tfl_ai_reference_build` `tfl_rtf_style_scan` `tfl_rtf_style_tables` `tfl_ai_migrate` `tfl_ai_outputs` `tfl_ai_assumptions` `tfl_ai_study_init`
 `tfl_ai_prepare` `tfl_ai_prepare_settings` `tfl_ai_refresh_agents` `tfl_ai_sample_study` `tfl_ai_requests` `tfl_fill_widths` `tfl_ai_run` `tfl_ai_compare`
 
-**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_start` `tfl_ai_api_jobs` `tfl_ai_api_stop` `tfl_ai_api_questions` `tfl_ai_api_ask` `tfl_ai_api_asks` `tfl_ai_api_answer` `tfl_ai_api_resend_answered`
+**AI through the API (CUI; named connections, keys in the OS key store or the environment, never in a file):** `tfl_ai_api_connection_save` `tfl_ai_api_connections` `tfl_ai_api_connection_delete` `tfl_ai_api_connection_test` `tfl_ai_api_key_where` `tfl_ai_api_key_set` `tfl_ai_api_study_connection` `tfl_ai_api_study_connection_set` `tfl_ai_api_run` `tfl_ai_api_start` `tfl_ai_api_jobs` `tfl_ai_api_stop` `tfl_ai_api_questions` `tfl_ai_api_ask` `tfl_ai_api_asks` `tfl_ai_api_rewritten` `tfl_ai_api_draft_back` `tfl_ai_api_answer` `tfl_ai_api_answer_withdraw` `tfl_ai_api_resend_answered`
 
 On the API route, read the `!r` lines listed (`R CODE`) in each round's log, `ai/api/logs/<run>/<req>-round<n>-files.txt`, before adopting the drafts: that code ran in the check and runs again in the build.
 
@@ -1220,7 +1224,7 @@ cat(tfl_report_code(sp, content = "plan"), sep = "\n")
 - `method`: a keyword — `continuous`, `categorical`, `dichotomous`,
   `missing`, `hierarchical`, `max`, `subjects`, `total_n`, `proportion_ci`,
   `mean_ci`, `ttest`, `wilcox`, `chisq`, `fisher`, `cmh`, `prop_diff`,
-  `lsmeans`, `lsmeans_diff`, `km`, `logrank`, `abnormal`, `incidence_rate`,
+  `lsmeans`, `lsmeans_diff`, `adjusted_means`, `km`, `logrank`, `abnormal`, `incidence_rate`,
   `regression`, `anova`, `kruskal`, `paired_ttest`, `paired_wilcox`,
   `mcnemar`, `km_diff`, `hierarchical_count` (event counts),
   `onesample_ttest`, `onesample_wilcox`, `smd`, `poisson`, `oneway`, `aov`,

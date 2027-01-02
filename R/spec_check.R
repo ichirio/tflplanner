@@ -109,6 +109,7 @@
 .check_code_cells <- function(p, outputs = NULL, ard_file = .ard_json) {
   out <- .problem_rows(character(), character(), character(), character(),
                        character())
+  if (!is.null(outputs)) p <- .planner_of_reports(p, outputs)
   for (i in seq_len(nrow(.code_cells))) {
     cc <- .code_cells[i, ]
     d <- switch(cc$part,
@@ -117,10 +118,7 @@
                 lf = (p$lf %||% .empty_lf())[[cc$sheet]],
                 outputs = p$outputs)
     if (is.null(d) || !nrow(d) || !cc$column %in% names(d)) next
-    keep <- if (!is.null(outputs) && "output_id" %in% names(d)) {
-      is.na(d$output_id) | d$output_id %in% outputs
-    } else rep(TRUE, nrow(d))
-    for (r in which(keep)) {
+    for (r in seq_len(nrow(d))) {
       msg <- .parse_problem(d[[cc$column]][r], cc$kind)
       if (is.null(msg)) next
       sheet <- if (cc$part == "outputs") .planner_sheet else cc$sheet
@@ -217,12 +215,14 @@
 }
 
 # The programs of the reports `outputs` written (in memory) and parsed: the
-# report program, and the ARD program when the report makes an ARD
-.check_programs <- function(p, outputs, ard_file = .ard_json) {
+# report program, and the ARD program when the report makes an ARD.  `whole`:
+# the ARD definition of every report is read, of `outputs` alone else (only
+# they changed: another's fault is not theirs, the Check screen says it)
+.check_programs <- function(p, outputs, ard_file = .ard_json, whole = TRUE) {
   out <- .problem_rows(character(), character(), character(), character(),
                        character())
   spec <- NULL
-  a <- p$ard
+  a <- (if (whole) p else .planner_of_reports(p, outputs))$ard
   if (!is.null(a) && nrow(a$analyses)) {
     spec <- tryCatch(.ard_spec(a), error = function(e) {
       out <<- rbind(out, .problem_rows(.sheet_file("ard", "", ard_file), "", "", "",
@@ -234,7 +234,8 @@
   # (a figure whose items are only values and models has no ARD program)
   ard_ids <- if (is.null(spec)) character() else .ard_report_ids(p)
   for (id in intersect(outputs, output_ids(p))) {
-    code <- tryCatch(program_code(p, id), error = function(e) e)
+    # (kept: a save of the study as read writes this one)
+    code <- tryCatch(.program_code_last(p, id), error = function(e) e)
     if (inherits(code, "error")) {
       # (the report named in the message: the row and column are a cell's)
       out <- rbind(out, .problem_rows(.sheet_file("outputs", "", output_id = id), "", "", "",
@@ -246,7 +247,7 @@
         paste0(id, ": the report's program does not read as R: ", trimws(msg))))
     }
     if (!is.null(spec) && id %in% ard_ids) {
-      code <- tryCatch(ard_program_code(.with_figures(spec, p), id, codelists = .study_codelists(p)),
+      code <- tryCatch(ard_program_code(.with_figures(spec, p), id, codelists = .study_codelists(p, id)),
                        error = function(e) e)
       if (inherits(code, "error")) {
         out <- rbind(out, .problem_rows(.sheet_file("ard", "", ard_file, id), "analyses", "", "",
@@ -263,8 +264,8 @@
 }
 
 # All of it, for a study read from its files: R cells, figure designs, the
-# programs of `outputs` (NULL: every report)
-.check_spec <- function(s, outputs = NULL) {
+# programs of `outputs` (NULL: every report; `whole`: .check_programs()')
+.check_spec <- function(s, outputs = NULL, whole = TRUE) {
   p <- s$planner
   af <- attr(s, "ard_file") %||% .ard_json
   ids <- outputs %||% output_ids(p)
@@ -274,7 +275,7 @@
                                                    character(), character(),
                                                    character())),
                                 lapply(figs, function(f) .check_fig(f, .fig_list(p, f), p)))),
-               .check_programs(p, ids, af),
+               .check_programs(p, ids, af, whole),
                .check_fig_ards(s, ids))
   rownames(out) <- NULL
   unique(out)

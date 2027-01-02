@@ -1,0 +1,20 @@
+spec_version: 3
+id: 14.4.1
+kind: table
+label: Plasma Concentrations of Drug A by Nominal Time
+template:
+  name: tflspec_v1/t_pk_conc
+  by: TRT01A
+  param_var: PARAM
+  blq: !r BLQFL == "Y"
+data:
+  # the study's rule for a value below the limit of quantification in the summary statistics:
+  # 0 before the dose, missing after it (the listing prints BLQ for both)
+  - id: pc_sub
+    then: !r 'dplyr::mutate(AVAL = dplyr::if_else(BLQFL %in% "Y", dplyr::if_else(ATPTN <= 0, 0, NA_real_), AVAL))'
+page:
+  footnotes:
+    '1':
+      left: 'Pharmacokinetic Analysis Set: the subjects of the Safety Analysis Set who received Drug A.'
+    '2':
+      left: 'BLQ: below the limit of quantification (1.00 ng/mL). In the summary statistics a BLQ value before the dose counts as 0 and a BLQ value after the dose as missing.'

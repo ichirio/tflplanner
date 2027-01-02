@@ -1,0 +1,18 @@
+spec_version: 3
+id: 14.3.7
+kind: table
+label: Systolic Blood Pressure by Subject and Visit
+template:
+  name: tflspec_v1/t_listing_summary
+  population: SAF
+  from: ADVS
+  by: TRT01A
+  across: AVISIT
+  # the blood pressure is in whole numbers: mean and median one decimal more, SD two more
+  # (as 14.3.5; the series' own digits are for data with one decimal)
+  formats: {'N': 0, mean: 1, sd: 2, median: 1, min: 0, max: 0}
+  where: !r PARAMCD == "SYSBP" & AVISIT %in% c("BASELINE", "CYCLE 2 DAY 1", "CYCLE 4 DAY 1", "CYCLE 6 DAY 1", "CYCLE 9 DAY 1")
+data:
+  # the subjects in the order of their IDs
+  - id: rec_sub
+    then: !r 'dplyr::arrange(USUBJID)'

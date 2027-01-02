@@ -6,6 +6,9 @@
   # first those that look like treatments; variables of the method's kind
   output$ard_an_vars <- shiny::renderUI({
     st_drawn()
+    # (of the study, the ARD's definitions alone)
+    p_ard()
+    p <- shiny::isolate(rv$p)
     r <- st_row_now()
     hcall <- .ard_method_call(r$method, .std_ard_methods())
     # inside a stack: the parent's data; its groups are the parent's
@@ -18,9 +21,9 @@
       in_stack <- identical(pr$method, .stack_fn)
     }
     fd <- if (identical(st_role(shiny::isolate(st_row())), "inside"))
-      .an_data_split(.an_data_value_row(r), .adata_rows(rv$p, ard_target())) else form_data(r)
-    ds <- an_dataset(fd$dataset, fd$pop)
-    d <- if (!is.na(ds %||% NA)) an_data(ds)
+      .an_data_split(.an_data_value_row(r), .adata_rows(p, ard_target())) else form_data(r)
+    ds <- shiny::isolate(an_dataset(fd$dataset, fd$pop))
+    d <- if (!is.na(ds %||% NA)) shiny::isolate(an_data(ds))
     by_now <- shiny::isolate(input[[st_id("by")]]) %||% .split_bar(r$by)
     var_now <- shiny::isolate(input[[st_id("vars")]]) %||% .split_bar(r$variables)
     strata_now <- shiny::isolate(input[[st_id("strata")]]) %||%
@@ -87,7 +90,7 @@
           st_id("den"), with_tip(argl("Percentages of", "denominator",
                                       st_arg_default(r, "denominator")),
                                  t("What a % is of. The population: its subjects in the group (the column headers' N; an AE table: the SAF's N per arm). Within a row: the total of the row (the variable's level). Within a column: the total of the group. Of the whole table: all of it. The method's default: blank.")),
-          den_choices(den_now), den_now, width = "100%"))),
+          shiny::isolate(den_choices(den_now)), den_now, width = "100%"))),
       if (is.null(d)) shiny::p(
         class = "small text-muted",
         t("The data of this analysis cannot be read (no file in the data catalog): the choices are the row's own.")))
@@ -108,19 +111,10 @@
     kinds <- .stat_kinds(kind)
     if (identical(.std_ard_methods()$call[match(r$method, .std_ard_methods()$method)],
                   "(subjects)")) kinds <- "categorical"
-    cat <- .std_ard_statistics(kinds)
-    cat <- cat[!duplicated(cat$statistic), , drop = FALSE]
+    cat <- .stat_labels(kinds, t)
     have <- if (identical(r$method, r0$method)) .split_bar(r0$statistics) else
       character()
     extra <- setdiff(have, cat$statistic)
-    # the catalog's labels in the app's language ("stat-label:<label>" in
-    # the translations; as they are when there is none)
-    cat$label <- vapply(cat$label, function(l) {
-      if (is.na(l)) return(l)
-      k <- paste0("stat-label:", l)
-      v <- t(k)
-      if (identical(v, k)) l else v
-    }, "", USE.NAMES = FALSE)
     ch <- lapply(split(cat, factor(cat$group, levels = unique(cat$group))),
                  function(g) stats::setNames(as.list(g$statistic),
                                              paste0(g$statistic, " \u2014 ",
@@ -274,9 +268,11 @@
       }, NA)
       a$args[i] <- .stack_args(flags, g("args_other") %||% .stack_flags_of(r$args)$other)
       a$analysis_id[i] <- new_id
-      p <- rv$p
-      p$ard$analyses <- a
-      p <- stack_rename(p, r$output_id, r$analysis_id, new_id)
+      p <- st_put(r$output_id, function(p) {
+        p <- set_ard_rows(p, "analyses", r$output_id, a[a$output_id %in% r$output_id, , drop = FALSE])
+        stack_rename(p, r$output_id, r$analysis_id, new_id)
+      })
+      if (is.null(p)) return(invisible())
       # written, but the subjects per group are counted twice: said
       tw <- stack_n_twice(ard_rows(p, "analyses", r$output_id))
       k <- match(new_id, tw$analysis_id)
@@ -346,8 +342,8 @@
       own <- c("variables", "optional", "statistics", "strata", "denominator", "formats", "args")
       for (cn in intersect(own, names(a))) a[[cn]][i] <- NA
     }
-    p <- rv$p
-    p$ard$analyses <- a
+    p <- st_put(r$output_id, function(p) set_ard_rows(p, "analyses", r$output_id, a[a$output_id %in% r$output_id, , drop = FALSE]))
+    if (is.null(p)) return(invisible())
     st_say(NULL)
     if (st_write(p, new_id, redraw = to_stack || !identical(a$method[i], r$method)) && to_stack) {
       notify(sprintf(t("%s runs analyses together now: add them inside it."), new_id))
@@ -412,7 +408,9 @@
     a$formats[i] <- v$formats
     # what the code says now
     for (cn in c("args", "strata", "denominator")) a[[cn]][i] <- NA
-    rv$p$ard$analyses <- a
+    p <- guarded(set_ard_rows(rv$p, "analyses", v$output_id, a[a$output_id %in% v$output_id, , drop = FALSE]))
+    if (is.null(p)) return()
+    rv$p <- p
     shiny::removeModal()
     an_as_code(NULL)
     bump()
@@ -429,6 +427,7 @@
     k <- 1L
     while (paste0("A", k) %in% have) k <- k + 1L
     id <- paste0("A", k)
+    set <- NULL
     a0 <- shiny::isolate(st_rows())
     r <- if (!is.null(a0) && nrow(a0)) shiny::isolate(st_row()) else
       list(dataset = NA, population_id = NA, by = NA)
@@ -446,10 +445,8 @@
       own <- if (is.null(data)) .report_toc_data(rv$p, tg) else character()
       if (length(own)) data <- own[1L]
       if (is.null(data) && !is.na(rp)) {
-        q <- .ensure_pop_adata(rv$p, tg, rp)
-        data <- attr(q, "data_id")
-        attr(q, "data_id") <- attr(q, "added") <- NULL
-        rv$p$ard$analysis_data <- q$ard$analysis_data
+        set <- rp
+        data <- attr(.ensure_pop_adata(rv$p, tg, set), "data_id")
       }
     }
     if (!is.null(data)) {
@@ -459,7 +456,16 @@
       a$population_id[nrow(a)] <- r$population_id
     }
     a$by[nrow(a)] <- r$by
-    rv$p$ard$analyses <- a
+    p <- guarded(.ard_edit(rv$p, tg, function(p) {
+      # (the data of the report's set, made with the analysis)
+      if (!is.null(set)) {
+        p <- .ensure_pop_adata(p, tg, set)
+        attr(p, "data_id") <- attr(p, "added") <- NULL
+      }
+      set_ard_rows(p, "analyses", tg, a[a$output_id %in% tg, , drop = FALSE])
+    }))
+    if (is.null(p)) return()
+    rv$p <- p
     an_pick(id)
     bump()
   }
@@ -511,10 +517,10 @@
     if (is.null(a) || !nrow(a)) return(NULL)
     tryCatch(tflspec::tfl_ard_conditions(a), error = function(e) NULL)
   })
-  # an analysis's items of the review (its row of `analyses`): its errors,
-  # and what to check (the subjects per group counted twice among them)
+  # an analysis's items of the review's rules (its row of `analyses`): its
+  # errors, and what to check (the subjects per group counted twice among them)
   st_problems <- function(tg, id, level = "error") {
-    r <- review_now()
+    r <- report_review(tg)
     if (is.null(r) || !nrow(r)) return(character())
     k <- r$sheet == "analyses" & !is.na(r$output_id) & r$output_id == tg &
       r$row == id & r$level %in% level
@@ -581,15 +587,16 @@
     now <- report_population(rv$p, tg)
     if (identical(v, if (is.na(now)) "" else now)) return()
     p <- guarded(set_report_population(rv$p, tg, if (nzchar(v)) v else NA))
-    if (is.null(p)) return()
+    # (refused: the field shows the set the report has)
+    if (is.null(p)) return(bump())
     made <- attr(p, "made")
     left <- attr(p, "left")
-    attr(p, "made") <- attr(p, "left") <- NULL
+    attr(p, "made") <- attr(p, "left") <- attr(p, "left_of") <- NULL
     rv$p <- p
     bump()
     if (length(made)) notify(sprintf(t("%s made (save to keep it)."), paste(made, collapse = ", ")))
-    if (length(left)) notify(sprintf(t("%s left as it is: change it in the analysis data if it should follow the population."),
-                                     paste(left, collapse = ", ")), "warning")
+    if (length(left)) notify(sprintf(t("%s left as it is: change it in its analysis data or analysis if it should follow the population."),
+                                     paste(left, collapse = ", ")), "warning", duration = Inf)
   }
   shiny::observeEvent(input$ard_report_pop_pick_by, report_pop_pick(input$ard_report_pop_pick_by),
                       ignoreInit = TRUE)
@@ -598,7 +605,7 @@
     shiny::req(has_study(), tg)
     p <- rv$p
     ad <- .adata_rows(p, ard_target())
-    po <- p$ard$populations
+    po <- .study_rows(p, "populations")
     mine <- .adata_of_report(p, tg)
     n <- tryCatch(adata_counts(), error = function(e) character())
     w <- data_words_list()
@@ -701,10 +708,7 @@
       # study's others are on the Data tab
       shiny::div(
         class = "border rounded",
-        # a study of the old format: why its analysis data are not here
-        if (length(.old_format(rv$p)))
-          shiny::p(class = "small text-warning m-2", t(.old_format_line))
-        else if (!length(mine) && !length(auto))
+        if (!length(mine) && !length(auto))
           shiny::p(class = "small text-muted m-2", t("None yet: New analysis data makes one.")),
         lapply(mine, row_of),
         lapply(auto, auto_row)))
@@ -714,9 +718,7 @@
     shiny::tagList(
       shiny::h6(class = "mt-3 mb-1", with_tip(
         t("Analyses"),
-        t("The report's analyses. Each one's Data: one of the analysis data above; the denominator of a percent: chosen with it. ARD: the data of the analyses' results (the tables are made from it). Population: the subjects a percent is of (SAF ...)."))),
-      if (length(.old_format(rv$p)))
-        shiny::p(class = "small text-warning mb-1", t(.old_format_line)))
+        t("The report's analyses. Each one's Data: one of the analysis data above; the denominator of a percent: chosen with it. ARD: the data of the analyses' results (the tables are made from it). Population: the subjects a percent is of (SAF ...)."))))
   })
   .srv_keep(environment())
 }

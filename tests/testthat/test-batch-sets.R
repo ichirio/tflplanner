@@ -16,14 +16,14 @@ bs_planner <- function(ids = c("DM", "VS")) {
   p <- add_output(new_planner(), ids[1])
   p <- add_output(p, ids[2])
   p <- add_output(p, "L1", type = "listing", at = "end")
-  p$ard$datasets <- data.frame(dataset = "ADSL", path = "data/adam/adsl.rds")
-  p$ard$populations <- data.frame(population_id = "SAF", dataset = "ADSL",
-                                  where = "SAFFL == \"Y\"")
-  p$ard$analyses <- data.frame(
-    output_id = ids, analysis_id = c("AGE", "AGE"),
-    method = "continuous", population_id = "SAF", by = "TRT01A",
-    variables = "AGE")
-  for (s in names(p$ard)) p$ard[[s]] <- .normalize_ard_sheet(p$ard[[s]], s)
+  p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", path = "data/adam/adsl.rds"))
+  p <- set_ard_rows(p, "populations", "", data.frame(population_id = "SAF", dataset = "ADSL",
+                                                     where = "SAFFL == \"Y\""))
+  for (id in ids) {
+    p <- set_ard_rows(p, "analyses", id, data.frame(
+      analysis_id = "AGE", method = "continuous", population_id = "SAF", by = "TRT01A",
+      variables = "AGE"))
+  }
   p
 }
 
@@ -111,8 +111,7 @@ test_that("the runner takes an output id as a program name, and --exclude too", 
   bs_home()
   # DM's report has a program name of its own (t_dm), so the id is not a file name
   p <- bs_planner(c("DM", "VS"))
-  p$sheets$report <- rbind(p$sheets$report, NA)
-  p$sheets$report[nrow(p$sheets$report), c("output_id", "program")] <- c("DM", "t_dm")
+  p <- .set_toc_key(p, "program", c(DM = "t_dm"))
   s <- new_study("BN", planner = p)
   saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
   o <- open_study("BN")
@@ -170,11 +169,11 @@ test_that("the report list shows a report's report sets; they are made on the Ru
   p <- set_batch(bs_planner(), "Topline", "DM")
   new_study("B2", planner = p)
   # one report's names: checked, " | " between them, none NA
-  q <- .set_report_batches(p, "VS", c("Final", " Topline ", ""))
+  q <- .set_report_batches(p, list(VS = c("Final", " Topline ", "")))
   expect_identical(q$outputs$batches[q$outputs$output_id == "VS"], "Final | Topline")
   expect_identical(batch_sets(q)$Topline, c("DM", "VS"))
-  expect_true(is.na(.set_report_batches(q, "VS", character())$outputs$batches[2]))
-  expect_error(.set_report_batches(p, "VS", "Top/line"), "letters, digits")
+  expect_true(is.na(.set_report_batches(q, list(VS = character()))$outputs$batches[2]))
+  expect_error(.set_report_batches(p, list(VS = "Top/line")), "letters, digits")
   shiny::testServer(server_for("B2"), {
     rv <- session$userData$rv
     session$setInputs(nav = "outputs", target = "VS")
@@ -193,10 +192,9 @@ test_that("the report list shows a report's report sets; they are made on the Ru
 
 test_that("the data each program reads, by the data catalog", {
   p <- bs_planner()
-  p$ard$datasets <- .normalize_ard_sheet(data.frame(
-    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")),
-    "datasets")
-  p$lf$listings <- data.frame(output_id = "L1", dataset = "ADAE")
+  p <- set_ard_rows(p, "datasets", "", data.frame(
+    dataset = c("ADSL", "ADAE"), path = c("data/adam/adsl.rds", "data/adam/adae.rds")))
+  p <- set_lf_rows(p, "listings", "L1", data.frame(dataset = "ADAE"))
   p <- use_imported_ard(p, "VS", "vs_cro.rds")
   d <- .batch_data_files(p)
   expect_identical(d[["programs/ard/DM.R"]], "data/adam/adsl.rds")
@@ -439,8 +437,8 @@ test_that("the Runs tab has no preview buttons: an official run is the one way t
 
 test_that("only declared reads are needs: a quoted id in a report's code is not", {
   p <- bs_planner()
-  # L1's code reads DM's ARD file: not found out at the start
-  p <- set_step_code(p, "L1", "data", "data <- read_ard(\"DM\")")
+  # VS's code reads DM's ARD file: not found out at the start
+  p <- set_step_code(p, "VS", "data", "data <- read_ard(\"DM\")")
   n <- .batch_report_needs(p)
   # a report's own ARD (it has analyses); a listing with none reads none
   expect_identical(n, list(DM = "DM", VS = "VS"))
@@ -454,8 +452,8 @@ test_that("batch.R keeps the study's own analysis functions (key source) with th
   bs_home()
   p <- bs_planner()
   # a fictional function file, named by the study key `source`
-  p$ard$study <- rbind(p$ard$study, data.frame(
-    key = "source", value = "programs/ard/functions/ard_mine.R"))
+  p <- set_ard_rows(p, "study", "", rbind(p$ard$study, data.frame(
+    key = "source", value = "programs/ard/functions/ard_mine.R")))
   s <- new_study("BSRC", planner = p)
   fdir <- file.path(s$path, "programs", "ard", "functions")
   dir.create(fdir, recursive = TRUE, showWarnings = FALSE)
@@ -485,8 +483,8 @@ test_that("batch.R keeps the study's own analysis functions (key source) with th
 test_that("the study key source files are in the support list as the ARD programs source them", {
   p <- bs_planner()
   # a ./ start and backslashes are the path the code sources (tflspec's .path_code())
-  p$ard$study <- rbind(p$ard$study, data.frame(
-    key = "source", value = ".\\programs\\ard\\functions\\ard_a.R | ./programs/ard/functions/ard_b.R"))
+  p <- set_ard_rows(p, "study", "", rbind(p$ard$study, data.frame(
+    key = "source", value = ".\\programs\\ard\\functions\\ard_a.R | ./programs/ard/functions/ard_b.R")))
   expect_identical(.batch_own_sources(p$ard),
                    c("programs/ard/functions/ard_a.R", "programs/ard/functions/ard_b.R"))
   sup <- .batch_support(p$ard, tempfile())
@@ -502,8 +500,8 @@ test_that("every file the saved programs source() is in the batch's support list
   skip_on_cran()
   bs_home()
   p <- bs_planner()
-  p$ard$study <- rbind(p$ard$study, data.frame(
-    key = "source", value = "programs/ard/functions/ard_mine.R"))
+  p <- set_ard_rows(p, "study", "", rbind(p$ard$study, data.frame(
+    key = "source", value = "programs/ard/functions/ard_mine.R")))
   s <- new_study("BSRC2", planner = p)
   fdir <- file.path(s$path, "programs", "ard", "functions")
   dir.create(fdir, recursive = TRUE, showWarnings = FALSE)

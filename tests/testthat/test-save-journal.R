@@ -34,7 +34,9 @@ journal_saved_files <- function(root) {
 }
 
 # an R of its own that runs `what` ("save": a report added, one removed;
-# "open") and is killed at the point `step` (its `n`th time)
+# "open") and is killed at the point `step` (its `n`th time).  For "save" the
+# points are the save's own: what the open before it writes (the state, when
+# it reads the files again) is not counted
 journal_child <- function(home, id, what, step, n = 1L) {
   script <- tempfile(fileext = ".R")
   on.exit(unlink(script), add = TRUE)
@@ -42,9 +44,11 @@ journal_child <- function(home, id, what, step, n = 1L) {
     "a <- commandArgs(TRUE)",
     "options(tflplanner.home = a[1L], tflplanner.check_updates = FALSE)",
     "suppressMessages(library(tflplanner))",
+    "cat(\"PID\", Sys.getpid(), \"\\n\")",
     "hits <- 0L",
+    "counting <- a[3L] != \"save\"",
     "assignInNamespace(\".save_step\", function(name) {",
-    "  if (name != a[4L]) return(invisible())",
+    "  if (!counting || name != a[4L]) return(invisible())",
     "  hits <<- hits + 1L",
     "  if (hits >= as.integer(a[5L])) {",
     "    cat(\"CUT\\n\")",
@@ -60,15 +64,46 @@ journal_child <- function(home, id, what, step, n = 1L) {
     "  p <- s$planner",
     "  p <- add_output(p, \"T-NEW-1\", type = \"table\")",
     "  p <- remove_output(p, \"L-16-2-7\")",
-    "  s$planner <- tflplanner:::.spec_ensure(p)",
+    "  s$planner <- p",
+    "  counting <- TRUE",
     "  s <- suppressMessages(save_study(s))",
     "}",
     "cat(\"END\\n\")"), script)
   r <- processx::run(file.path(R.home("bin"), "Rscript"), c(script, home, id, what, step, n),
                      env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                      error_on_status = FALSE, stderr_to_stdout = TRUE)
+  # (Windows still has a process for a moment after it is ended: opened then,
+  # the study is rightly said to be being saved)
+  pid <- as.integer(sub("(?s)^.*PID ([0-9]+) .*$", "\\1", r$stdout, perl = TRUE))
+  for (i in 1:200) if (is.na(.proc_created(pid)) || .pid_zombie(pid)) break else Sys.sleep(0.05)
   r$stdout
 }
+
+test_that("an open cut while it writes the state leaves the study's files and the state as they were", {
+  skip_on_cran()
+  local_home()
+  home <- getOption("tflplanner.home")
+  suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
+  s <- suppressMessages(sample_study_copy(home))
+  id <- s$meta$study_id
+  root <- s$path
+  # (a state made by another build: the open reads the files and writes it)
+  state <- .state_file(id, home)
+  st <- .read_state(id, home)
+  st$made_by$tflplanner <- "0.0.0"
+  .write_lines_atomic(.json(st), state)
+  before <- journal_files(root)
+  was <- readBin(state, "raw", file.size(state))
+  out <- journal_child(home, id, "open", "state tmp")
+  expect_match(out, "CUT")
+  expect_identical(readBin(state, "raw", file.size(state)), was)
+  expect_identical(journal_files(root), before)
+  expect_false(file.exists(file.path(root, ".tflplanner-saving.rds")))
+  s <- suppressMessages(open_study(id))
+  expect_false(identical(s$spec$status, "invalid"))
+  expect_false(identical(.read_state(id, home)$made_by$tflplanner, "0.0.0"))
+  expect_identical(journal_files(root), before)
+})
 
 test_that("a save cut at any point is put back at the next open, or is the finished save", {
   skip_on_cran()
@@ -155,7 +190,7 @@ test_that("a save that stops with an error leaves no journal and the files as th
   journal <- file.path(s$path, ".tflplanner-saving.rds")
   state <- file.path(home, "state", s$meta$study_id, "state.json")
   edited <- s
-  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  edited$planner <- add_output(s$planner, "T-NEW-1", type = "table")
   before <- journal_files(s$path)
   local({
     local_mocked_bindings(.save_step = function(name) if (name == "setup") stop("stopped here"))
@@ -293,16 +328,16 @@ test_that("a save going on or not known to have ended stops; an ended one is put
   # an R started from the app waits for a save going on
   job <- arm()
   writeBin(job$files[["study.yml"]], yml)
-  expect_error(.open_when_saved(id, secs = 0), class = "tflplanner_save_unfinished")
+  expect_error(.wait_saved(s$path, secs = 0), class = "tflplanner_save_unfinished")
   local({
-    local_mocked_bindings(open_study = function(path) {
-      if (file.exists(journal)) {
-        unlink(journal)
-        stop(.unfinished_condition(s$path, list(state = "running", job = job)))
-      }
-      "opened"
+    asked <- 0L
+    local_mocked_bindings(.check_unfinished_save = function(root) {
+      asked <<- asked + 1L
+      if (asked == 1L) stop(.unfinished_condition(root, list(state = "running", job = job)))
+      unlink(journal)
     })
-    expect_identical(.open_when_saved(id), "opened")
+    expect_null(.wait_saved(s$path))
+    expect_identical(asked, 2L)
   })
 
   # a save that changes nothing writes its number in the state too
@@ -356,7 +391,7 @@ test_that("a save names the file it cannot write, and writes over none it cannot
   s <- suppressMessages(sample_study_copy(home))
   journal <- file.path(s$path, ".tflplanner-saving.rds")
   edited <- s
-  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  edited$planner <- add_output(s$planner, "T-NEW-1", type = "table")
   toc <- file.path(s$path, "spec/toc.yml")
   Sys.chmod(toc, "444")
   on.exit(Sys.chmod(toc, "644"), add = TRUE)
@@ -388,7 +423,7 @@ test_that("a save whose journal is taken away stops and leaves the files as they
   journal <- file.path(s$path, ".tflplanner-saving.rds")
   state <- file.path(home, "state", s$meta$study_id, "state.json")
   edited <- s
-  edited$planner <- .spec_ensure(add_output(s$planner, "T-NEW-1", type = "table"))
+  edited$planner <- add_output(s$planner, "T-NEW-1", type = "table")
   before <- journal_files(s$path)
   was <- unname(tools::md5sum(state))
   # another session puts the files back after the first program is written

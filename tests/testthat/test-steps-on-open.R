@@ -11,10 +11,11 @@ late_study <- function(home) {
 }
 late_keep <- "<!--rp-keep--><!--rp-due-->"
 late_parts <- c(content = "tpl_card", data = "tpl_card_data", ard = "tpl_card_ard", page = "tpl_card_page")
-# every step drawn once, as the page asks for them, the content step open
-late_open <- function(session, step = "content") {
-  session$setInputs(target = "T-LATE", nav = "make", step = step, content_nav = "content")
-  for (i in 1:3) session$setInputs(tpl_step_next = list(id = "T-LATE", n = i))
+# every step opened once, the content step last
+late_all <- function(session) for (s in c("data", "ard", "page", "content")) session$setInputs(step = s)
+late_open <- function(session) {
+  session$setInputs(target = "T-LATE", nav = "make", step = "content", content_nav = "content")
+  late_all(session)
 }
 
 test_that("an edit draws the open step's card; another step, opened at once, shows the edit", {
@@ -60,7 +61,7 @@ test_that("a save with the other steps never opened writes the edit; a discard s
   withr::local_options(tflplanner.steps_late = TRUE)
   suppressMessages(shiny::testServer(function(input, output, session) app_server(input, output, session, s), {
     rv <- session$userData$rv
-    # (no step but the open one is ever asked for)
+    # (no step but the open one is made)
     session$setInputs(target = "T-LATE", nav = "make", step = "content", content_nav = "content")
     card <- function(part) paste(as.character(output[[late_parts[[part]]]]$html), collapse = "")
     expect_match(card("data"), "Loading ...", fixed = TRUE)
@@ -70,7 +71,7 @@ test_that("a save with the other steps never opened writes the edit; a discard s
     expect_true(any(grepl("Kept", readLines(f, warn = FALSE), fixed = TRUE)))
     # the other steps drawn, one more edit, then the change thrown away from
     # another step
-    for (i in 1:3) session$setInputs(tpl_step_next = list(id = "T-LATE", n = i))
+    late_all(session)
     session$setInputs(tpl_tflspec_v1_t_shift__empty_text = "Not kept")
     session$setInputs(step = "data")
     session$setInputs(discard = 1)

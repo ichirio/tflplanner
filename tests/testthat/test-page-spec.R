@@ -30,10 +30,11 @@ test_that("a value comes from the report or a definition of its template's chain
   expect_identical(a$from, "def:compact")
   expect_identical(a$value, 0.5)
   expect_identical(.pgs_arg(sp, "L-16-2-7", "rtf_page", "orientation")$from, "own")
-  # (the report's body line, then page_standard's last line)
+  # (the report's body line, then page_standard's two last lines: the program
+  # line and the book page's slot, the standard footer's two lines are the user's decision)
   d <- .pgs_lines(sp, "T-14-3-1", "footer")
-  expect_identical(d$line, c("1", "last:1"))
-  expect_identical(d$from, c("own", "def:page_standard"))
+  expect_identical(d$line, c("1", "last:1", "last:2"))
+  expect_identical(d$from, c("own", "def:page_standard", "def:page_standard"))
   d <- .pgs_lines(sp, "T-14-1-1", "header")
   expect_identical(d$line, paste0("first:", 1:6))
   expect_identical(unique(d$from), "def:page_standard")
@@ -42,7 +43,7 @@ test_that("a value comes from the report or a definition of its template's chain
   # writes every value)
   expect_identical(names(.pgs_layers(sp, "@tflspec_v1/page_small")), "own")
   expect_identical(.pgs_arg(sp, "@tflspec_v1/page_small", "rtf_page", "margin_left_in")$from, "own")
-  expect_identical(.pgs_lines(sp, "@tflspec_v1/page_small", "footer")$from, "own")
+  expect_identical(.pgs_lines(sp, "@tflspec_v1/page_small", "footer")$from, c("own", "own"))
   # (NA: the study's page, page_standard)
   expect_identical(names(.pgs_layers(sp, NA_character_)), "own")
   expect_identical(.pgs_lines(sp, NA_character_, "header")$from, rep("own", 6L))
@@ -121,7 +122,7 @@ test_that("a code report chooses its page style (its look kept); a template repo
   expect_error(.pgs_set_style(p, "T-14-1-1", "no_such_style"), "No style")
   expect_error(.pgs_set_style(p, "T-14-1-1", "style_table"), "No style style_table")
   # a report whose template is a layout, not a style, takes the layout's style
-  r <- .spec_ensure(p)
+  r <- p
   o <- r$spec$outputs[["T-14-1-1"]]
   o$template <- list(name = "tflspec_v1/t_summary")
   r$spec$outputs[["T-14-1-1"]] <- o
@@ -139,7 +140,7 @@ test_that("an argument written into the report's file only, and back; the same a
   expect_true(any(grepl("orientation = \"portrait\"", program_code(q, "T-14-1-1"), fixed = TRUE)))
   r <- .pgs_set_arg(q, "T-14-1-1", "rtf_page", "orientation", NULL)
   expect_identical(texts_changed(p, r), character())
-  expect_identical(.planner_body(r), .planner_body(p))
+  expect_true(.same_planner(r, p))
   expect_identical(program_code(r, "T-14-1-1"), program_code(p, "T-14-1-1"))
   # compact's 0.5 typed: nothing
   expect_identical(texts_changed(p, .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_left_in",
@@ -293,7 +294,7 @@ test_that("a series' style: read from the study's copy, a code report chooses it
   on.exit(options(old), add = TRUE)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "studies")))
   s <- suppressMessages(sample_study_copy(home))
-  p <- .spec_ensure(s$planner)
+  p <- s$planner
   tpl <- file.path(s$path, "spec", "series", "tflspec_v1", "templates")
   # (the study's copy is read, no reread: a page the study gives its copy)
   f <- file.path(tpl, "page_small.yml")
@@ -309,7 +310,7 @@ test_that("a series' style: read from the study's copy, a code report chooses it
 })
 
 test_that("the paper card: paper, orientation, font, size; then the four margins (screen order)", {
-  p <- .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  p <- .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
   sp <- .pgs_spec(p)
   h <- as.character(.page_paper_ui(sp, NA_character_, function(x) x))
   at <- function(a) regexpr(sprintf('data-arg="%s"', a), h, fixed = TRUE)
@@ -370,4 +371,59 @@ test_that("rtfreporter's values to insert are said in Japanese", {
   d <- d[nzchar(d$description), , drop = FALSE]
   s <- .strings()
   expect_identical(setdiff(d$description, s$en[nzchar(s$ja)]), character())
+})
+
+test_that("3-14-2-1: each value says the file it is written in; 3-13-2-1: the layer below a report's own value is read under it", {
+  skip_on_cran()
+  p <- page_sample()
+  sp <- .pgs_spec(p)
+  f <- .pgs_files(sp, "T-14-3-1")
+  dir <- sp$study$dir
+  expect_identical(names(f), c("own", "def:compact", "def:page_standard", "study"))
+  expect_true(all(file.exists(file.path(dir, unlist(f)))))
+  expect_match(f$own, "outputs/T-14-3-1.yml", fixed = TRUE)
+  expect_match(f[["def:page_standard"]], "page_standard.yml", fixed = TRUE)
+  # a definition's own form: its own file
+  expect_match(.pgs_files(sp, "@tflspec_v1/page_small")$own, "page_small.yml", fixed = TRUE)
+  h <- as.character(.page_form_ui(p, "T-14-3-1", identity))
+  expect_match(h, sprintf("title=\"Written in %s\"", f[["def:compact"]]), fixed = TRUE)
+  below <- function(h) {
+    h <- gsub("\n *", "", h)
+    regmatches(h, gregexpr("<div class=\"pg-below\">.*?</div>", h, perl = TRUE))[[1L]]
+  }
+  # an argument: compact's 0.5 stays in sight under the report's 0.7
+  n0 <- length(below(h))
+  q <- .pgs_set_arg(p, "T-14-3-1", "rtf_page", "margin_left_in", 0.7)
+  b <- below(as.character(.page_form_ui(q, "T-14-3-1", identity)))
+  expect_length(b, n0 + 1L)
+  expect_true(any(grepl("compact", b, fixed = TRUE) & grepl(">0.5</span>", b, fixed = TRUE)))
+  # a line of the header, and one left out
+  q <- .pgs_set_line(p, "T-14-1-1", "header", "first:1", left = "Another company")
+  b <- below(as.character(.page_form_ui(q, "T-14-1-1", identity)))
+  expect_true(any(grepl("page_standard", b, fixed = TRUE) & grepl("{COMPANY}", b, fixed = TRUE)))
+  # nothing below a value only the report has
+  expect_null(.pg_below(NA_character_, "x", NA, identity))
+})
+
+test_that("a line's own row height stays when its text is changed", {
+  skip_on_cran()
+  local_home()
+  suppressMessages(.create_sample01(run = FALSE))
+  id <- "T-14-1-1"
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  f <- file.path(s$path, "spec", "outputs", paste0(id, ".yml"))
+  y <- readLines(f)
+  at <- grep("left: SD = Standard Deviation.", y, fixed = TRUE)
+  y <- append(y, "      row_height_twips: 400", at)
+  writeLines(y, f)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  s$planner <- set_page_line(s$planner, id, "footer", "1", left = "SD, changed")
+  suppressMessages(save_study(s))
+  y[at] <- "      left: SD, changed"
+  expect_identical(readLines(f), y)
+  # (reverted: the line is gone whole, as before)
+  s <- suppressMessages(open_study("SAMPLE-01"))
+  s$planner <- set_page_line(s$planner, id, "footer", "1", how = "drop")
+  suppressMessages(save_study(s))
+  expect_false(any(grepl("row_height_twips", readLines(f))))
 })

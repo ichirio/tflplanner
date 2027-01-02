@@ -41,12 +41,16 @@
                                          allowColEdit = FALSE)
     suppressWarnings(rhandsontable::hot_col(h, "value", readOnly = TRUE))
   })
+  vcl_edits <- .grid_own_edits()
   shiny::observeEvent(input$b_vcl_hot, {
     h <- input$b_vcl_hot
     if (is.null(h$changes$changes)) return()
-    if (!identical(h$params$planner_key, vcl_key())) return()
+    # (a second edit, of the grid the first one was made in: the form drawn
+    # since has not said its values yet, the report has them)
+    again <- vcl_edits$next_of(h, rv$p, bform$id) && !identical(h$params$planner_key, vcl_key())
+    if (!again && .grid_old(h, vcl_key(), notify, t)) return()
     d <- read_grid(h)
-    st <- shiny::isolate(bstate())
+    st <- if (again) builder_read(rv$p, bform$id, bform$meta) else shiny::isolate(bstate())
     if (is.null(d) || is.null(st)) return()
     d <- as.data.frame(d, stringsAsFactors = FALSE)
     o <- suppressWarnings(as.numeric(d$order))
@@ -60,6 +64,7 @@
     p2 <- guarded(builder_write(rv$p, bform$id, st, was = bform$last))
     shiny::req(!is.null(p2))
     rv$p <- p2
+    vcl_edits$took(h, p2, bform$id)
     rv$bver <- rv$bver + 1L
   })
   # plan_cells() by variable (#454): the table on the plan_cells() card,
@@ -328,12 +333,11 @@
   }
 
   # A table with no definition yet (made without the first-table form, an
-  # older study, a workbook read in): what the builder shows is written to
-  # the sheets once, so the preview has a table to show.  A table with no
-  # row of its own in the tables sheet yet also gets, once, the cards the
-  # ARD tells the values of, on: its Total column (rows over all
-  # subjects), its factors' order, its labels -- then it has its own row,
-  # and what the user switches off later stays off.
+  # older study): what the builder shows is written into the report once, so
+  # the preview has a table to show.  A table with no card of its own yet
+  # also gets, once, the cards the ARD tells the values of, on: its Total
+  # column (rows over all subjects), its factors' order, its labels -- then
+  # it has its own cards, and what the user switches off later stays off.
   # (not ignoreInit: the first form may be drawn in the flush that makes
   # this observer, and its draw must count)
   shiny::observeEvent(bform_drawn(), {
@@ -346,11 +350,8 @@
       bform$fresh <- FALSE
       return()
     }
-    tb <- sheet_rows(rv$p, "tables", id)
-    inh <- inherited_rows(rv$p, "tables", id)
-    has_cols <- (nrow(tb) && !is.na(tb$cols[1L])) ||
-      (nrow(inh) && !is.na(inh$cols[1L]))
-    # (fresh: no row of its own when the form was drawn -- the form's own
+    has_cols <- length(unlist(.builder_args(builder_items(rv$p, id, bform$meta), "table_plan")$cols)) > 0L
+    # (fresh: no definition of its own when the form was drawn -- the form's own
     # first write may have made one since)
     fresh <- isTRUE(bform$fresh)
     bform$fresh <- FALSE
@@ -431,7 +432,7 @@
     if (is.null(p2)) return()
     rv$p <- p2
     bump()
-    do_preview(id)
+    preview_by_itself(id)
   })
 
   # a column variable's levels in order: as the definition has them, else
@@ -468,19 +469,10 @@
   # (the report's own, else the study's defaults': the card's switch is on
   # for either, and drawing it writes nothing)
   total_now <- function(p0, id) {
-    tb <- sheet_rows(p0, "tables", id)
-    inh <- inherited_rows(p0, "tables", id)
-    val <- function(col) {
-      a <- if (nrow(tb)) tb[[col]][1L] %||% NA else NA
-      if (is.na(a) && nrow(inh)) a <- inh[[col]][1L] %||% NA
-      a
-    }
-    total <- val("total")
-    on <- !is.na(total)
-    list(on = on,
-         label = if (on) total else NA_character_,
-         position = if (on && identical(val("total_position"), "first"))
-           "first" else "last")
+    items <- builder_items(p0, id)
+    label <- .total_label(items)
+    list(on = !is.na(label), label = label,
+         position = if (identical(.builder_args(items, "plan_total")$position, "first")) "first" else "last")
   }
   shiny::observe(builder_guard({
     bform_drawn()
@@ -512,7 +504,7 @@
         sprintf(t("No analysis of this report is grouped by %s: the ARD has no overall rows to show."), ks[1L]))
       else if (now$on) shiny::div(
         class = "small text-muted",
-        sprintf(t("%d analyses are run over all subjects too: Update preview makes the ARD again."), runs))))
+        sprintf(t("%d analyses are run over all subjects too: Trial run makes the ARD again."), runs))))
   }))
   shiny::observe(builder_guard({
     bform_drawn()

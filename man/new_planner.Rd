@@ -4,11 +4,16 @@
 \alias{new_planner}
 \title{A new, empty study definition}
 \usage{
-new_planner(study = NULL)
+new_planner(study = NULL, series = getOption("tflplanner.series"))
 }
 \arguments{
 \item{study}{Named study keys (\code{rounding}, \code{output_path},
 \code{program_dir}, \code{treatment}, \code{sd_missing}).}
+
+\item{series}{The template series of the study, one of
+\code{\link[tflspec:tfl_series_list]{tflspec::tfl_series_list()}}'s names (such as \code{"tflspec_v1"}): a report
+added without a template takes its page and look from it.  Default: the
+option \code{tflplanner.series}; with none, no report can be added.}
 }
 \value{
 An \code{tflplanner} object.
@@ -17,7 +22,7 @@ An \code{tflplanner} object.
 A new, empty study definition
 }
 \examples{
-p <- new_planner(c(rounding = "sas"))
+p <- new_planner(c(rounding = "sas"), series = "tflspec_v1")
 p <- add_output(p, "DM", description = "Demographics")
 p
 }

@@ -6,7 +6,7 @@
 tpl_prm <- function(...) utils::modifyList(list(name = "x"), list(...))
 
 tpl_sample_planner <- function() {
-  .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
 }
 
 tpl_demog_output <- function(id = "T-99") {
@@ -65,6 +65,19 @@ test_that("a series' templates are listed by kind, \"<series>/<template>\", with
   expect_identical(.tpl_desc_of("demo_v1/km", x), "KM curves")
   expect_identical(.tpl_desc_of("demog", x), "")
   expect_identical(.tpl_desc_of("no/such", x), "")
+  # one asked for alone: its file is the only one read, and again when it changes
+  read <- character()
+  head <- .tpl_series_head
+  local_mocked_bindings(.tpl_series_lister = function() lister2, .tpl_series_head = function(name, ...) {
+    read <<- c(read, name)
+    head(name, ...)
+  })
+  expect_identical(.tpl_desc_of("demo_v1/km"), "KM curves")
+  expect_identical(.tpl_desc_of("no/such"), "")
+  expect_identical(read, "demo_v1/km")
+  w("km.yml", c("template: km", "label: Survival", "content:", "  - km_curves: {}"))
+  Sys.setFileTime(file.path(d, "demo_v1", "templates", "km.yml"), Sys.time() + 5)
+  expect_identical(.tpl_desc_of("demo_v1/km"), "Survival")
   # (no series, or a tflspec without them: none)
   expect_identical(nrow(.tpl_series_templates(NULL)), 0L)
   expect_identical(nrow(.tpl_series_templates(function() stop("no"))), 0L)

@@ -315,7 +315,14 @@ test_that("the check process's environment drops the secrets' variables", {
   env <- c(ANTHROPIC_API_KEY = "a", AWS_SECRET_ACCESS_KEY = "b", CLAUDE_CODE_X = "c", FOO_API_KEY = "d",
            GITHUB_TOKEN = "e", MY_SECRET_THING = "f", R_KEYRING_BACKEND = "g", HOME = "/h", PATH = "/p")
   out <- .ai_api_child_env(env)
-  expect_identical(setdiff(names(out), "R_LIBS"), c("HOME", "PATH"))
+  # (the variables that keep the session's libraries under a site profile, and the guard's: paths, "false"/"say",
+  # the session's packages and the language; named, nothing looser)
+  mine <- c("R_PROFILE", "TFLPLANNER_LIBS", "TFLPLANNER_SITE_LIBS", "TFLPLANNER_SITE_PROFILE",
+            "TFLPLANNER_SESSION_PKGS", "TFLPLANNER_GUARD", "TFLPLANNER_GUARD_FILE", "TFLPLANNER_GUARD_LANG")
+  expect_setequal(names(out), c("R_LIBS", mine, "HOME", "PATH"))
+  expect_identical(unname(out[["TFLPLANNER_SITE_LIBS"]]), "false")
+  expect_identical(unname(out[["TFLPLANNER_GUARD"]]), "say")
+  expect_false(any(grepl("[\r\n]", out[intersect(c("R_LIBS", mine), names(out))])))
 })
 
 test_that("6-6-6-4: decisions.md is merged: request 1's decision is in request 2's first message, both kept", {
@@ -390,7 +397,7 @@ test_that("6-6-1-7: an interrupt during the check: the round's row is in run.csv
   d <- api_study()
   local_api_run_home()
   local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
-  local_mocked_bindings(.ai_api_check = function(study_dir, request) {
+  local_mocked_bindings(.ai_api_check = function(study_dir, request, ...) {
     stop(structure(class = c("interrupt", "condition"), list(message = "", call = NULL)))
   })
   res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))
@@ -411,7 +418,7 @@ test_that("6-6-1-13: an error that is not the API's stops that request only; the
   local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]]))),
                       `ae-1` = list(api_reply(draft_reply("T-14-3-1", api_study_cache$good[["T-14-3-1"]])))))
   real <- .ai_api_write_files
-  local_mocked_bindings(.ai_api_write_files = function(study_dir, files, ids) {
+  local_mocked_bindings(.ai_api_write_files = function(study_dir, files, ids, ...) {
     if ("T-14-1-1" %in% ids) stop("cannot open file 'x.yml': Permission denied")
     real(study_dir, files, ids)
   })
@@ -434,7 +441,7 @@ test_that("6-6-1-13: a time-out is its own stage: the reply may have been billed
   withr::local_options(tflplanner.ai_api_transport = function(connection, body) {
     list(status = NA_integer_, error = "Timeout was reached", timeout = TRUE)
   })
-  e <- tryCatch(.ai_api_send("claude", list(model = "x")), error = function(e) e)
+  e <- tryCatch(.ai_api_send("claude", list(model = "x"), NULL), error = function(e) e)
   expect_identical(e$stage, "timeout")
   expect_match(conditionMessage(e), "billed", fixed = TRUE)
   expect_no_match(conditionMessage(e), "no network", fixed = TRUE)
@@ -474,7 +481,7 @@ test_that("a failure on the PC is not sent back as a repair: the request stops",
   d <- api_study()
   local_api_run_home()
   seen <- local_api_mock(list(`demographics-1` = list(api_reply(draft_reply("T-14-1-1", api_study_cache$good[["T-14-1-1"]])))))
-  local_mocked_bindings(.ai_api_check = function(study_dir, request) {
+  local_mocked_bindings(.ai_api_check = function(study_dir, request, ...) {
     list(res = simpleError("the study could not be read: study.yml: bad indentation"), warnings = character())
   })
   res <- suppressMessages(tfl_ai_api_run(d, requests = "demographics-1", connection = "claude"))

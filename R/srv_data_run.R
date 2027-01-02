@@ -28,7 +28,7 @@
   # the Data tab opened: the files that have no row get one (once a study)
   data_seen <- shiny::reactiveVal("")
   shiny::observeEvent(list(input$nav, study_open()), {
-    if (!identical(input$nav, "data") || !has_study()) return()
+    if (!identical(input$nav, "study_data") || !has_study()) return()
     id <- rv$study$meta$study_id
     if (identical(data_seen(), id)) return()
     data_seen(id)
@@ -75,15 +75,52 @@
   })
 
   # -- results -------------------------------------------------------------
+  # Were the programs' states worked out with this install?  Looked at once
+  # for a study opened, behind its list, or by the Runs tab when it is first.
+  # When not, an R process of its own works them out; TRUE while it does
+  runs_look <- new.env(parent = emptyenv())
+  # `tab`: for the Runs tab's list, which does not wait when the programs saved
+  # are the definition's
+  runs_wait <- function(tab = FALSE) {
+    dir <- shiny::isolate(rv$study$path)
+    p <- shiny::isolate(rv$p)
+    if (!identical(runs_look$dir, dir)) {
+      runs_look$dir <- dir
+      runs_look$cold <- !.runs_state_warm()
+      runs_look$started <- FALSE
+      runs_look$saved <- NULL
+    }
+    if (tab && runs_look$cold && is.null(runs_look$saved)) runs_look$saved <- .runs_state_saved(p, dir)
+    # (from the start for a study with figures, whose setup file a save writes
+    # with what their programs use, or with ARDs, whose programs the report
+    # list's marks ask for; else when the list asks and the saved ones do not tell)
+    if (runs_look$cold && !runs_look$started && (length(.fig_setup_ids(p)) || length(.ard_report_ids(p)) || isFALSE(runs_look$saved))) {
+      runs_look$started <- TRUE
+      .runs_state_bg_start(shiny::isolate(current_study()))
+    }
+    !(tab && isTRUE(runs_look$saved)) && .runs_state_bg_running(dir)
+  }
+  # (left while it waits -- the study closed, another opened --: the ring goes
+  # with it; the list of the one open now says its own)
+  shiny::observeEvent(rv$study$path, {
+    if (isTRUE(runs_look$wait) && !identical(runs_look$dir, rv$study$path)) {
+      session$sendCustomMessage("rp-runs-wait", FALSE)
+      runs_look$wait <- FALSE
+    }
+  }, ignoreNULL = FALSE, ignoreInit = TRUE, priority = 10)
   status <- shiny::reactive({
     rv$status_ver
     runs_ver()
     input$status_refresh
     shiny::req(has_study())
-    # (the programs' states being worked out in the background: this list
-    # and its log wait, saying so; the rest of the app does not, 8-7-7)
-    if (.runs_state_bg_running(rv$study$path)) {
-      shiny::invalidateLater(1500)
+    # (the programs' states being worked out in the background: this tab has
+    # the ring and takes no click till they stand; the rest of the app does
+    # not wait, 8-7-7)
+    wait <- runs_wait(tab = TRUE)
+    if (!identical(wait, runs_look$wait)) session$sendCustomMessage("rp-runs-wait", wait)
+    runs_look$wait <- wait
+    if (wait) {
+      shiny::invalidateLater(500)
       shiny::validate(shiny::need(FALSE, t(
         "Working out the programs' states (the first open after an install), in the background...")))
     }
@@ -106,7 +143,7 @@
                                    paste0(" (", t("edited by hand"), ")"), "")),
       stringsAsFactors = FALSE)
     names(v) <- t(c("Report ID (output_id)", "Type", "State", "When", "Why", "Program"))
-    v$.key <- .report_search_keys(shiny::isolate(picker_rows()), d$output_id)
+    v$.key <- .report_search_keys(.report_facts_kept(shiny::isolate(rv$p)), d$output_id)
     DT::formatStyle(
       .dt(v, selection = "multiple", escape = -(4:5),
           columnDefs = list(list(visible = FALSE, targets = ncol(v) - 1L)),
@@ -119,8 +156,9 @@
   # program for it
   shiny::observeEvent(input$status_open, {
     if (!isTRUE(app_local())) return()
-    d <- status()
-    f <- d$rtf_path[match(input$status_open, d$output_id)]
+    id <- input$status_open
+    if (!has_study() || !id %in% output_ids(rv$p)) return()
+    f <- .run_rtf(current_study(), id)
     if (is.na(f) || !file.exists(f)) {
       return(notify(sprintf(t("The run's file of %s is no longer there: %s"), input$status_open,
                             if (is.na(f)) "-" else f), "warning"))
@@ -142,19 +180,31 @@
     log_from("status")
     DT::selectRows(DT::dataTableProxy("batches"), NULL)
   })
+  # the run chosen in the list, by its name: a row's number is another run's
+  # once a new one is there (`runs_drawn`: the runs as the table has them)
+  runs_drawn <- NULL
+  run_chosen <- shiny::reactiveVal(NULL)
+  shiny::observeEvent(input$batches_rows_selected, {
+    i <- input$batches_rows_selected
+    run_chosen(if (length(i)) (runs_drawn %||% batches()$batch)[i[1L]])
+  }, ignoreNULL = FALSE, ignoreInit = TRUE, priority = 1000)
+  run_row <- function() {
+    i <- match(run_chosen() %||% NA, batches()$batch)
+    i[!is.na(i)]
+  }
   shiny::observeEvent(input$batches_rows_selected, {
     log_from("batches")
     DT::selectRows(DT::dataTableProxy("status"), NULL)
   })
   # (whose log it is: the run folder's, or the report's)
   output$log_title <- shiny::renderText({
-    bi <- input$batches_rows_selected
+    bi <- run_row()
     of <- if (length(bi) && log_from() == "batches") batches()$batch[bi] else
       utils::tail(selected_status()$output_id, 1L)
     if (length(of)) sprintf(t("Log: %s"), of[1L]) else t("Log")
   })
   output$log <- shiny::renderText({
-    bi <- input$batches_rows_selected
+    bi <- run_row()
     if (length(bi) && log_from() == "batches") {
       b <- batches()[bi, , drop = FALSE]
       info <- file.path(b$path, "batch.txt")
@@ -188,21 +238,48 @@
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
     if (dirty() && !do_save()) return()
     parts <- if (identical(parts, "all")) c("ard", "tfl") else parts
-    # the runner that can leave reports out (a study saved by an earlier
-    # tflplanner has an older one)
-    if ((length(exclude) || length(set) || isTRUE(data)) &&
-        is.null(guarded(.save_batch_programs(rv$p, rv$study$path)))) {
-      return()
-    }
     before <- list_batches(rv$study)$batch
-    px <- guarded(try_study(run_batch(rv$study, parts, code = code, data = isTRUE(data),
-                                      exclude = exclude, batch = set, wait = FALSE)))
+    # the programs written again before the run, or edited by hand (5-2-11,
+    # 5-2-11-1): said now, and with the run's end
+    said <- NULL
+    px <- guarded(tryCatch(
+      withCallingHandlers(
+        try_study(run_batch(rv$study, parts, code = code, data = isTRUE(data),
+                            exclude = exclude, batch = set, wait = FALSE)),
+        tflplanner_programs = function(m) {
+          said <<- .run_programs_text(m, t, ui = TRUE)
+          invokeRestart("muffleMessage")
+        }),
+      tflplanner_programs_unknown = function(e) {
+        notify(.run_programs_text(e, t, ui = TRUE), "error")
+        NULL
+      },
+      tflplanner_programs_unwritten = function(e) {
+        notify(sprintf(t(.run_programs_unwritten[["ui"]]), paste(e$files, collapse = ", "),
+                       .error_view(e$why, t)), "error")
+        NULL
+      },
+      # (the files changed since the study was opened: the save's dialog)
+      tflplanner_spec_changed = function(e) {
+        do_save()
+        NULL
+      },
+      # (its files not read: what is wrong in them)
+      tflplanner_spec_invalid = function(e) {
+        spec_modal()
+        NULL
+      }))
     if (is.null(px)) return()
+    # (what the combine dialog will ask of this run's SPEC, made behind meanwhile)
+    if ("tfl" %in% parts) guarded(.spec_titles_ahead(rv$study$path))
+    rv$job_programs <- said
     # the batch folder of this run: the one that was not there before (the
     # runs table says it is running, and the end says how it went)
     rv$job_batches_before <- before
     rv$job_path <- rv$study$path
     rv$job <- px
+    rv$run_why <- NULL
+    rv$job_out <- .run_out_file(rv$study$meta$study_id)
     rv$job_kind <- "official"
     rv$job_study <- rv$study$meta$study_id
     # (the parts that are there only: no blank where none is)
@@ -219,7 +296,7 @@
   # out (its ARD program and its report program)
   batch_ids <- shiny::reactive({
     shiny::req(has_study())
-    rv$p$outputs$output_id
+    output_ids(rv$p)
   })
   # the report list's ticks, for the study open: `drawn` the reports listed,
   # `unticked` those left out (what is kept when the list is drawn again: a
@@ -378,7 +455,9 @@
   shiny::observeEvent(input$batch_delete_ok, {
     s <- chosen_set()
     shiny::removeModal()
-    rv$p <- remove_batch(rv$p, s)
+    p <- guarded(remove_batch(rv$p, s))
+    if (is.null(p)) return()
+    rv$p <- p
     bump()
     shiny::updateSelectInput(session, "batch_set", selected = ".all")
   })
@@ -579,9 +658,10 @@
     names(v) <- t(c("Run folder", "Started", "Runs", "State",
                     "Code", "Data", "Left out", "Report set", "Download (ZIP)"))
     # the row chosen stays chosen while a running one's time is drawn again
-    sel <- shiny::isolate(input$batches_rows_selected)
+    sel <- shiny::isolate(run_row())
+    runs_drawn <<- d$batch
     DT::datatable(v, rownames = FALSE, escape = FALSE,
-                  selection = list(mode = "single", selected = sel),
+                  selection = list(mode = "single", selected = if (length(sel)) sel),
                   options = list(dom = "t", paging = FALSE, ordering = FALSE,
                                  scrollX = TRUE,
                                  language = list(emptyTable = t("No official run yet."))))
@@ -687,17 +767,28 @@
   # chosen in the list (else the newest that made reports).  Its reports in
   # two lists (.combine_panes()): at first all it made well chosen, in the
   # report number's order; the user takes some out, adds or moves them.  A
-  # cover, the TOC and the book's page number if asked.  The run's list is
-  # worked out in an R process of its own and kept (seconds for 200 reports);
-  # the combining too (8-7-7), said when done, with a link to open the file.
+  # cover, the TOC and the book's page number if asked.  What the run's SPEC
+  # says of its reports is kept since the run started (.spec_titles_ahead());
+  # when it is not, it is worked out in an R process of its own, waited for in
+  # the dialog.  The combining too is one (8-7-7), said when done, with a link
+  # to open the file.
   combine_mine <- shiny::reactiveVal(character())
   combine_done <- shiny::reactiveVal(NULL)
-  # the dialog's run and its list (NULL while it is worked out: `key`)
+  # the dialog's run (`batch`, its folder `dir`) and its list, `rows` (NULL while
+  # the process `key` works out what the SPEC in the folder `from` says)
   cmb <- shiny::reactiveVal(NULL)
+  cmb_look <- function(batch, dir) {
+    s <- current_study()
+    got <- .combine_titles(s, dir, get = .spec_titles_kept)
+    x <- list(batch = batch, dir = dir, from = got$dir)
+    if (!.spec_titles_known(got)) return(c(x, key = .spec_titles_ahead(got$dir)))
+    if (is.null(got$rows)) stop(got$problem, call. = FALSE)
+    c(x, list(rows = .combine_rows(s, dir, got)))
+  }
   shiny::observeEvent(input$batch_combine, {
     d <- batches()
     ok <- d$what %in% c("report", "all") & d$kind %in% "run" & d$state %in% c("done", "failed")
-    i <- input$batches_rows_selected
+    i <- run_row()
     b <- if (length(i)) d$batch[i[1L]] else d$batch[ok][1L]
     if (is.na(b)) return(notify(t("No official run that made reports yet: make one, then combine its reports."),
                                 "warning"))
@@ -706,20 +797,25 @@
       return(notify(sprintf(t("%s cannot be combined: choose an official run that made reports and has ended."), b),
                     "warning"))
     }
-    s <- current_study()
-    stamp <- .combine_rows_stamp(s, b)
-    rows <- .combine_rows_cached(s, b)
-    key <- if (is.null(rows)) guarded(.combine_bg_start(s, b, mode = "rows"))
-    if (is.null(rows) && is.null(key)) return()
-    if (!is.null(rows) && !any(rows$state == "ok")) {
+    x <- guarded(cmb_look(b, d$path[k]))
+    if (is.null(x)) return()
+    if (!is.null(x$rows) && !any(x$rows$state == "ok")) {
       return(notify(sprintf(t("%s made no RTF that can be combined."), b), "warning"))
     }
-    cmb(list(batch = b, rows = rows, key = key, stamp = stamp))
+    cmb(x)
     m <- shiny::modalDialog(
       title = with_tip(sprintf(t("Combine the reports of %s"), b),
                        t("The run's RTFs in one RTF, in the right list's order: runs/<run>/output/combined.rtf (written over if there), noted in the run's batch.txt. At first every report the run made well is on the right, in the order of the report numbers. A report the run did not make, or whose program failed, cannot be chosen.")),
       size = "xl", easyClose = TRUE,
-      shiny::uiOutput("batch_combine_list"),
+      shiny::tags$style(.combine_css),
+      # (the lists there: with the dialog, in one go)
+      if (is.null(x$rows)) {
+        shiny::tagList(
+          shiny::tagAppendAttributes(shiny::uiOutput("batch_combine_list"), class = "rp-cmb-room"),
+          shiny::tags$script(paste(
+            "$('#shiny-modal').one('hide.bs.modal', function() {",
+            "Shiny.setInputValue('batch_combine_closed', Date.now(), {priority: 'event'}); });")))
+      } else shiny::div(class = "rp-cmb-room", cmb_lists(x$rows)),
       # (the options in one row, each field beside its tick with its own
       # label, shown only when ticked: in sight with the lists at 800 px; the
       # cover's four fields two rows of their own)
@@ -745,48 +841,54 @@
           .combine_field("batch_combine_cover_version", t("Cover's version"), "", "100%"))),
       footer = shiny::tagList(
         shiny::modalButton(t("Cancel")),
+        # (pressed only when the lists are there: output$batch_combine_list takes `disabled` off)
         shiny::tags$button(id = "batch_combine_ok", type = "button", class = "btn btn-primary",
+                           disabled = if (is.null(x$rows)) NA,
                            onclick = "window.rpCmb && rpCmb.ok()", t("Combine"))))
     # (the options and the buttons stay in sight: the body scrolls, not the page)
     shiny::showModal(htmltools::tagQuery(m)$find(".modal-dialog")$addClass("modal-dialog-scrollable")$allTags())
   })
-  # the run's list, worked out in its own R process: taken when it ends
+  # (closed before its lists came: what is worked out is kept for the next time)
+  shiny::observeEvent(input$batch_combine_closed, cmb(NULL))
+  # what the run's SPEC says, worked out in its own R process: taken when it ends
   shiny::observe({
     x <- cmb()
-    if (is.null(x) || !is.null(x$rows) || is.null(x$key)) return()
-    res <- .combine_bg_result(x$key)
-    if (is.null(res)) return(shiny::invalidateLater(400))
-    if (!is.null(res$error)) {
+    if (is.null(x) || !is.null(x$rows)) return()
+    if (.combine_bg_busy(x$key)) return(shiny::invalidateLater(200))
+    now <- guarded({
+      why <- .combine_bg_result(x$key)$error
+      if (!is.null(why)) stop(why, call. = FALSE)
+      y <- cmb_look(x$batch, x$dir)
+      # (a second process only for another folder: the study's SPEC, the run's did not read)
+      if (!is.null(y$key) && identical(y$from, x$from)) {
+        stop("The titles of the reports were worked out, but not found in ", tflplanner_home(), call. = FALSE)
+      }
+      y
+    })
+    if (is.null(now$key) && !any(now$rows$state == "ok")) {
       shiny::removeModal()
-      cmb(NULL)
-      return(notify(res$error, "error"))
+      if (!is.null(now)) notify(sprintf(t("%s made no RTF that can be combined."), x$batch), "warning")
+      now <- NULL
     }
-    s <- current_study()
-    .combine_rows_keep(s, x$batch, res$rows, x$stamp)
-    if (!any(res$rows$state == "ok")) {
-      shiny::removeModal()
-      cmb(NULL)
-      return(notify(sprintf(t("%s made no RTF that can be combined."), x$batch), "warning"))
-    }
-    x$rows <- res$rows
-    cmb(x)
+    cmb(now)
   })
+  cmb_lists <- function(rows) {
+    shiny::tagList(
+      if (identical(attr(rows, "spec"), "study")) shiny::div(
+        class = "alert alert-warning py-1 px-2 small mb-2",
+        t("This run has no copy of its SPEC that can be read: the titles and numbers are those of the study's SPEC as it is now.")),
+      .combine_panes(rows, sets = batch_sets(rv$p), t = t))
+  }
   output$batch_combine_list <- shiny::renderUI({
     x <- cmb()
     if (is.null(x)) return(NULL)
     if (is.null(x$rows)) {
-      return(shiny::div(class = "d-flex flex-column align-items-center justify-content-center",
-                        style = "height: 27vh;",
+      return(shiny::div(class = "d-flex flex-column align-items-center justify-content-center h-100",
                         shiny::div(class = "spinner-border text-secondary", role = "status"),
                         shiny::div(class = "small text-muted mt-2", t("Reading the run's reports..."))))
     }
-    o <- rv$p$outputs
-    shiny::tagList(
-      if (identical(attr(x$rows, "spec"), "study")) shiny::div(
-        class = "alert alert-warning py-1 px-2 small mb-2",
-        t("This run has no copy of its SPEC that can be read: the titles and numbers are those of the study's SPEC as it is now.")),
-      .combine_panes(x$rows, sets = batch_sets(rv$p),
-                     sections = stats::setNames(as.character(o$section), o$output_id), t = t))
+    shiny::tagList(cmb_lists(x$rows),
+                   shiny::tags$script("document.getElementById('batch_combine_ok').disabled = false;"))
   })
   shiny::observeEvent(input$batch_combine_ids, {
     x <- cmb()
@@ -831,10 +933,10 @@
       }
       combine_done(res)
       shiny::showNotification(shiny::tagList(
-        sprintf(t("The reports of %s are combined: %d reports in %s."), res$batch,
-                NROW(res$included), basename(res$file)),
+        paste(c(sprintf(t("The reports of %s are combined: %d reports in %s."), res$batch,
+                        NROW(res$included), basename(res$file)), .left_out_text(res$not_run, t)), collapse = " "),
         if (isTRUE(app_local())) shiny::tags$div(shiny::actionLink("batch_combined_open", t("Open it")))),
-        type = "message", duration = 20, id = "batch_combined")
+        type = if (length(res$not_run)) "warning" else "message", duration = 20, id = "batch_combined")
     }
     shiny::isolate(combine_mine(left))
     if (length(left)) shiny::invalidateLater(1000)
@@ -848,7 +950,7 @@
   shiny::observeEvent(input$batch_compare, {
     d <- batches()
     if (nrow(d) < 2L) return(notify(t("Two official runs are needed to compare."), "warning"))
-    i <- input$batches_rows_selected
+    i <- run_row()
     # the run chosen; else the newest that ended
     ended <- which(d$state %in% c("done", "failed"))
     b <- d$batch[if (length(i)) i[1L] else if (length(ended)) ended[1L] else 1L]
@@ -931,7 +1033,7 @@
   shiny::observeEvent(input$batch_open, {
     if (!isTRUE(app_local())) return()
     d <- batches()
-    i <- input$batches_rows_selected
+    i <- run_row()
     if (!length(i)) {
       .open_folder(file.path(rv$study$path, study_layout()[["runs"]]))
     } else .open_folder(d$path[i])
@@ -1014,13 +1116,15 @@
                                        units = "secs"))
         # (in the list's words: its reports and their ARDs, not programs)
         n <- .run_counts(b$path)
-        notify(said(if (b$state == "done") {
+        left_out <- .run_left_out(b$path)
+        notify(said(paste(c(if (b$state == "done") {
           sprintf(t("The official run is done: %d reports and %d ARDs without error (%s, %s)."),
                   n$reports, n$ards, took, b$batch)
         } else {
           sprintf(t("The official run ended with errors: %d of %d programs failed (%s, %s)."),
                   b$errors, b$programs, took, b$batch)
-        }), if (b$state == "done") "message" else "warning")
+        }, .left_out_text(left_out, t)), collapse = " ")),
+        if (b$state == "done" && !length(left_out)) "message" else "warning")
         # (what the programs warned of: issues.csv, not only a count in batch.txt)
         w <- n$warnings
         if (nrow(w)) {
@@ -1029,11 +1133,27 @@
                  "warning")
         }
       } else {
-        notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else
-                         t("Finished with errors: %s"), rv$job_what),
-               if (identical(rc, 0L)) "message" else "warning")
+        # (an official run that ended before its run folder: its output says why, in a box
+        # on this page until closed or the next run starts; the guard's sentence is in it)
+        out <- rv$job_out
+        lines <- if (!is.null(out) && file.exists(out)) tryCatch(readLines(out, warn = FALSE, encoding = "UTF-8"),
+                                                                error = function(e) character())
+        if (!identical(rc, 0L) && length(lines) && identical(rv$job_kind, "official")) {
+          rv$run_why <- list(why = .run_ended_why(lines, t), study = rv$job_study)
+          shiny::removeNotification("tflplanner-child-guard")
+        } else {
+          # (an official run that made no run folder and said nothing was not started)
+          not_started <- identical(rv$job_kind, "official") && is.numeric(rc) && !is.na(rc) && rc != 0L
+          notify(sprintf(if (identical(rc, 0L)) t("Finished: %s") else if (not_started)
+                           t("The run was not started (no run folder was made): %s") else
+                           t("Finished with errors: %s"), rv$job_what),
+                 if (identical(rc, 0L)) "message" else "warning")
+        }
       }
+      if (length(rv$job_programs)) notify(said(paste(rv$job_programs, collapse = " ")), "warning")
+      rv$job_programs <- NULL
       rv$job_batches_before <- NULL
+      rv$job_out <- NULL
       rv$job <- NULL
       rv$job_kind <- NULL
       rv$job_study <- NULL
@@ -1042,11 +1162,13 @@
       rv$ard_ver <- rv$ard_ver + 1L
     })
   })
+  shiny::observeEvent(input$run_why_close, rv$run_why <- NULL)
   output$job <- shiny::renderUI({
-    if (is.null(rv$job)) return(NULL)
+    if (is.null(rv$job)) return(if (!is.null(rv$run_why) && identical(rv$run_why$study, rv$study$meta$study_id)) .run_ended_why_ui(rv$run_why$why, "run_why_close"))
     shiny::div(class = "alert alert-info py-2 small my-2",
                shiny::span(class = "spinner-border spinner-border-sm me-2"),
-               sprintf(t("Running %s ..."), rv$job_what))
+               sprintf(t("Running %s ..."), rv$job_what),
+               lapply(rv$job_programs, shiny::div))
   })
   # a study opened with its official run going on (started before this
   # app, or by another): the app follows it as one it started
@@ -1058,6 +1180,7 @@
     if (is.null(rec)) return()
     rv$job_batches_before <- strsplit(rec$before %||% "", "|", fixed = TRUE)[[1L]]
     rv$job <- .attach_run(rec)
+    rv$job_out <- if (!is.null(rec$out) && !is.na(rec$out) && nzchar(rec$out)) rec$out
     rv$job_kind <- "official"
     rv$job_study <- rec$study_id
     rv$job_path <- rec$path

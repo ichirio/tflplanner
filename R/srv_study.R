@@ -8,7 +8,7 @@
 # The ids of the toasts about the open study: taken away when the study
 # changes, so a toast does not cover the next study's steps
 .study_note_ids <- c("study_note_data_yml", "study_note_deparsed", "study_note_levels",
-                     "study_note_old_format", "study_note_headings", "tpl_args_missing")
+                     "study_note_headings", "tpl_args_missing")
 .drop_study_notes <- function() {
   for (i in .study_note_ids) shiny::removeNotification(i)
   invisible(NULL)
@@ -22,8 +22,8 @@
   rv <- .app_values(
     study = NULL, p = NULL, saved = NULL, meta = NULL, saved_meta = NULL,
     ver = 0L, want = NULL, job = NULL, job_what = NULL, status_ver = 0L,
-    studies_ver = 0L, ard_ver = 0L, save_ver = 0L, spec = NULL,
-    spec_merge = NULL, adopting = FALSE)
+    studies_ver = 0L, ard_ver = 0L, press_ver = 0L, save_ver = 0L, spec = NULL,
+    spec_merge = NULL, adopting = FALSE, draft_waits = FALSE)
   bump <- function() rv$ver <- rv$ver + 1L
   # an ARD method's name and note as the user reads them: the translation
   # kept by the app under "method:<name>" / "method-note:<name>", else
@@ -100,6 +100,13 @@
     }
     d
   }
+  # A grid's edit written: refused, the grids show what the study holds at
+  # once, never the value that was not taken
+  grid_write <- function(expr) {
+    v <- guarded(expr)
+    if (is.null(v)) grids_drawn(grids_drawn() + 1L)
+    v
+  }
   # whether a study is open: what changes is the answer, not each copy of
   # the study a save makes (as a reactive(), a save made every output that
   # asks -- most of them -- be drawn again)
@@ -123,10 +130,24 @@
   }
   # what the ARD definitions (and their state) are made from
   p_ard <- p_part(function(p) list(p$ard, p$sheets$codelists, p$setup, p$study))
+  # Is a step of Make a report on the screen?  (A session without the page's
+  # tabs: all of them.)  What only that step shows waits for it
+  step_open <- function(step) {
+    if (is.null(input$nav)) return(TRUE)
+    identical(input$nav, "make") && identical(input$step, step)
+  }
   # the study open (its folder and id), not each copy of it a save makes
   study_open <- shiny::reactiveVal(NULL)
   shiny::observe(study_open(list(rv$study$path, rv$study$meta$study_id)),
                  priority = 10000)
+  # What an output with fields a person edits is drawn for: .send_if_new()'s
+  # `drawn_for`.  The page's copy may hold what the person typed; after
+  # another report or study, the study read again, an undo or a discard it
+  # is sent again though equal to the last one
+  page_marker <- function() {
+    list(current(), study_open(), rv$study, rv$discard_ver, input$series_undo,
+         input$b_card_undo, input$open_discard, input$draft_discard)
+  }
   # What a session keeps by report ID is the open study's: the same ID in
   # another study is another report, so all of it goes when the study changes
   # (made by the parts after this one, there by the time this runs)
@@ -145,13 +166,14 @@
     tpl_fig_made(NULL)
     lf_pv(NULL)
     adata_close()
+    renamed$was <- list()
     batch_list_reset()
   }, ignoreInit = TRUE, priority = 9000)
   # what the report list shows: the reports, their analyses, listings,
-  # figures, report rows and titles
-  p_list <- p_part(function(p) list(p$outputs, p$ard, p$lf, p$fig_designs,
-                                    p$sheets$report, p$sheets$titles, p$sheets$tokens,
-                                    p$study))
+  # figures, titles and whether their content is code (not a table's cell)
+  p_list <- p_part(function(p) list(
+    p$outputs, p$ard, p$lf, p$fig_designs, p$spec$study,
+    lapply(p$spec$outputs, function(o) list(o[names(o) != "content"], inherits(o$content, "tfl_r")))))
   # A new table's first drawing in the builder (#417): the description the
   # builder shows is put in the planner -- the preview's, the next edit's
   # -- but held: until something is changed it is no change (not saved, no
@@ -159,9 +181,12 @@
   held <- shiny::reactiveValues(p = NULL, before = NULL)
   unheld <- function(p) if (!is.null(held$p) && identical(p, held$p)) held$before else p
   dirty <- shiny::reactive({
-    has_study() && (!identical(unheld(rv$p), rv$saved) ||
-                       !identical(rv$meta, rv$saved_meta))
+    has_study() && .unsaved(list(planner = unheld(rv$p), meta = rv$meta),
+                            list(planner = rv$saved, meta = rv$saved_meta))
   })
+  # (for the buttons and the mark that say it: drawn again when the answer is
+  # another one, not at every edit)
+  unsaved_now <- .changed_only(dirty)
   # for shiny::testServer(), which sees only the session
   session$userData$rv <- rv
   session$userData$grids_drawn <- grids_drawn
@@ -169,7 +194,62 @@
   session$userData$has_study <- has_study
   # unsaved changes: the page asks before it is left, and a draft keeps
   # them (written once the edits pause) until they are saved or discarded
-  shiny::observe(session$sendCustomMessage("tflplanner-dirty", isTRUE(dirty())))
+  # (the answers typed in the AI tab's questions and not saved are asked
+  # about too: they are in no draft)
+  shiny::observe(session$sendCustomMessage("tflplanner-dirty", isTRUE(dirty()) || ai_unsaved() > 0L ||
+                                             length(leaving_loses()) > 0L))
+  # What is typed on the screen, in no part of the study yet, and gone when its
+  # form is left: a sentence each (none: nothing).  dirty() is not told of it:
+  # only the questions asked before somebody leaves, and the save's notice, are
+  leaving_loses <- shiny::reactive(as.character(tryCatch(typed_unfinished(), error = function(e) NULL)))
+  session$userData$leaving_loses <- leaving_loses
+  leaving_words <- function(l = shiny::isolate(leaving_loses()), then = t("If you go on, what you typed there is gone.")) {
+    if (length(l)) paste(c(l, then), collapse = if (identical(lang, "ja")) "" else " ")
+  }
+  # (beside a Save button: that the save does not take it along)
+  leaving_note <- function(saves = TRUE) {
+    if (length(shiny::isolate(leaving_loses()))) shiny::div(
+      class = "alert alert-warning py-2 small mt-2 mb-0",
+      if (saves) leaving_words(then = t("Even if you save, what you typed there is gone when you go on.")) else leaving_words())
+  }
+  # `go()` once it may go: at once with nothing unfinished, else asked
+  leaving <- new.env(parent = emptyenv())
+  leave_ask <- function(go) {
+    if (!length(shiny::isolate(leaving_loses()))) return(go())
+    leaving$go <- go
+    leave_modal(.btn("leave_go", t("Open without saving"), class = "btn-outline-danger"))
+  }
+  leave_modal <- function(..., cancel = shiny::modalButton(t("Cancel"))) {
+    shiny::showModal(shiny::modalDialog(
+      title = sprintf(t("%s has changes that are not saved"), shiny::isolate(rv$study$meta$study_id)),
+      leaving_words(), footer = shiny::tagList(cancel, ...), easyClose = FALSE))
+  }
+  shiny::observeEvent(input$leave_go, {
+    shiny::removeModal()
+    go <- leaving$go
+    leaving$go <- NULL
+    typed_drop()
+    if (is.function(go)) go()
+  })
+  # (where another study, language or import would take the screen: said, and
+  # nothing done)
+  leave_stop <- function() {
+    if (!length(shiny::isolate(leaving_loses()))) return(FALSE)
+    notify(leaving_words(then = t("Finish it or cancel it first.")), "warning")
+    TRUE
+  }
+  # the answers to the AI's questions typed and not saved (0: none, no AI
+  # tab); `ai_unsaved_stop()` says so where a study would take the place of
+  # the open one
+  ai_unsaved <- function() {
+    n <- tryCatch(session$userData$ai$api_questions$unsaved(), error = function(e) 0L)
+    if (length(n) == 1L && !is.na(n)) n else 0L
+  }
+  ai_unsaved_stop <- function() {
+    n <- shiny::isolate(ai_unsaved())
+    if (n) notify(sprintf(t("%d answers typed in the AI tab (step 3) are not saved. Save them or empty them first."), n), "warning")
+    n > 0L
+  }
   draft_due <- shiny::debounce(shiny::reactive(list(dirty(), rv$p, rv$meta)),
                                2000)
   shiny::observe({
@@ -177,7 +257,15 @@
     shiny::isolate({
       # (while the dialog of a change made outside the app is up, the
       # draft waits: it is offered once that is decided)
-      if (!has_study() || !is.null(rv$draft) || isTRUE(rv$adopting)) return()
+      # (so while a draft's conflict with the files is asked about)
+      if (!has_study() || !is.null(rv$draft) || !is.null(rv$spec_merge) || isTRUE(rv$adopting)) return()
+      # (a draft of before waits for the files to read: it stays until it can
+      # be asked about.  An edit made meanwhile is a draft of its own, the
+      # one before put aside and named)
+      if (isTRUE(rv$draft_waits)) {
+        if (!unsaved) return()
+        draft_aside()
+      }
       # (a draft not written is said, never the session's end)
       tryCatch(if (unsaved) .write_draft(current_study()) else .drop_draft(rv$study$meta$study_id),
                error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
@@ -197,23 +285,27 @@
   # -- the study ---------------------------------------------------------
   # The definition files were changed outside the app (spec/, study.yml):
   # the same screen as an import asks which parts to take in.  The files
-  # as they are go to spec/.backup/ if any part is left out.
+  # as they are go to spec/.backup/ if any part is left out.  Nothing to
+  # choose when the last save does not say what the files were: said why.
   adopt_modal <- function(s) {
     rv$adopting <- TRUE
     sp <- s$spec
-    was <- list(planner = sp$was$planner, meta = sp$was$meta)
-    sm <- tryCatch(.part_summary(was, s, sp$parts), error = function(e)
-      rep("", length(sp$parts)))
+    files <- if (NROW(sp$files)) shiny::p(class = "small text-muted mb-2", paste(sp$files$file, collapse = ", "))
+    title <- t("The definition files were changed outside the app")
+    if (is.null(sp$was)) {
+      return(shiny::showModal(shiny::modalDialog(
+        title = title, shiny::p(t(sp$no_was)), files, size = "l", easyClose = FALSE,
+        footer = .btn("adopt_ok", t("Close"), class = "btn-primary"))))
+    }
+    choices <- .adopt_choices(s)
     shiny::showModal(shiny::modalDialog(
-      title = t("The definition files were changed outside the app"),
+      title = title,
       shiny::p(class = "small mb-1",
                t("spec/ or study.yml is not as the app saved it. Choose the parts to take in; the rest stay as the study was.")),
-      if (!is.null(sp$files) && nrow(sp$files)) shiny::p(
-        class = "small text-muted mb-2",
-        paste(sp$files$file, collapse = ", ")),
+      files,
+      if (any(.is_series_file(sp$files$file))) shiny::p(class = "small", t(.copy_read_msg)),
       shiny::checkboxGroupInput("adopt_parts", t("Parts that differ (take in the ones checked): the study's \u2192 the files'"),
-                                stats::setNames(sp$parts, paste0(.part_labels(sp$parts), ": ", sm)),
-                                selected = sp$parts, width = "100%"),
+                                choices, selected = unname(choices), width = "100%"),
       shiny::p(class = "small text-muted",
                t("The files as they are now are kept in spec/.backup/<date>-<time>/ if a part is left out. To change the definition, export it, edit the copy and import it back (Import definition files).")),
       size = "l", easyClose = FALSE,
@@ -226,11 +318,11 @@
     rv$adopting <- FALSE
     shiny::removeModal()
     out <- guarded(try_study(.apply_adoption(s, take)))
-    if (is.null(out)) return()
+    if (is.null(out)) return(offer_draft(rv$study))
     say_save_notes(s$path)
     if (!identical(out, s)) {
       rv$study <- out
-      rv$p <- rv$saved <- .study_spec_keys(out$planner)
+      rv$p <- rv$saved <- out$planner
       rv$meta <- rv$saved_meta <- out$meta[.study_fields()]
       rv$spec <- out$spec
       rv$status_ver <- rv$status_ver + 1L
@@ -238,7 +330,7 @@
       rv$studies_ver <- rv$studies_ver + 1L
       bump()
       notify(sprintf(t("Taken in: %s. The files before are in %s."),
-                     if (length(take)) paste(.part_labels(take), collapse = ", ") else "-",
+                     if (length(out$spec$parts)) .part_names(out$spec$parts) else "-",
                      sub(paste0("^", out$path, "/"), "", out$backup)))
     } else {
       rv$spec <- s$spec
@@ -246,13 +338,17 @@
     }
     offer_draft(rv$study)
   }
-  shiny::observeEvent(input$adopt_ok, adopt_done(input$adopt_parts %||% character()))
+  shiny::observeEvent(input$adopt_ok, adopt_done(
+    if (is.null(rv$study$spec$was)) rv$study$spec$parts else input$adopt_parts %||% character()))
   shiny::observeEvent(input$adopt_leave, adopt_done(character()))
   # No study open (unregistered, or none to start with): the app's study
   # and the programs' code context cleared, in this one place (#680)
   close_study <- function() {
     .drop_study_notes()
     rv$study <- rv$p <- rv$saved <- rv$meta <- rv$saved_meta <- NULL
+    # (no report is open without its study: what reads it before current_now()
+    # is asked would stop, and the session with it)
+    current(NULL)
     .use_study(NULL)
     bump()
   }
@@ -272,11 +368,26 @@
       NULL
     })
   }
+  # A report the server chooses: a study opened (its first), one added or
+  # copied.  It is the one chosen (target(), current()) from here on, not from
+  # when the page has it back: what the page's chooser still says till then --
+  # nothing yet, the report before (`was`) -- is no choice (#440)
+  tgt_sent <- shiny::reactiveVal(NULL)
+  report_choose <- function(id) {
+    rv$want <- id
+    was <- shiny::isolate(input$target)
+    tgt_sent(if (length(id) == 1L && !is.na(id) && !identical(id, was)) list(id = id, was = was))
+  }
+  # (while the study has it)
+  tgt_pick <- function() {
+    id <- tgt_sent()$id
+    if (!is.null(id) && !is.null(rv$p) && id %in% output_ids(rv$p)) id
+  }
   set_study <- function(s) {
     rv$adopting <- FALSE
+    rv$draft_waits <- FALSE
     .drop_study_notes()
     say_save_notes(s$path)
-    s$planner <- .study_spec_keys(s$planner)
     rv$study <- s
     # its programs as its setup has it (a study registered or made here
     # too, not only one opened: #680)
@@ -308,30 +419,10 @@
     if (lv$notice) shiny::showNotification(t(.adam_levels_dropped_msg), type = "warning",
                                             duration = .note_secs, id = "study_note_levels")
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
-    # (its programs' states worked out in the background when the record of
-    # their checksums is cold -- a new install, #1204 -- from the study as
-    # this session has it now: the record's keys are this session's)
-    # (current_study() is not defined yet when the first study is set)
-    .runs_state_bg_start(local({
-      cs <- rv$study
-      cs$planner <- rv$p
-      cs$meta[.study_fields()] <- rv$meta
-      cs
-    }))
-    rv$want <- output_ids(s$planner)[1L]
+    report_choose(output_ids(s$planner)[1L])
     bump()
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
-    # a study of the old format: said once
-    if (length(.old_format(s$planner))) {
-      shiny::showNotification(t(.old_format_msg), type = "warning",
-                              duration = .note_secs, id = "study_note_old_format")
-    }
-    # the variables' headings moved from the code lists: said once
-    if (!is.null(attr(s$planner, "moved_headings"))) {
-      shiny::showNotification(sprintf(t(.moved_headings_msg), .step_no("content")), type = "message",
-                              duration = .note_secs, id = "study_note_headings")
-    }
     # the definition files changed outside tflplanner (#274): taken in, or
     # not readable (the study open as last saved, no save until resolved)
     rv$spec <- s$spec
@@ -340,6 +431,8 @@
       adopt_modal(s)
       return(invisible())
     } else if (identical(s$spec$status, "invalid")) {
+      # (a draft is put on the files, which do not read: it waits for them)
+      rv$draft_waits <- file.exists(.draft_file(s$meta$study_id))
       spec_modal()
       return(invisible())
     }
@@ -355,7 +448,7 @@
     heads <- c("File", "Key", "Problem")
     shiny::tags$table(
       class = "table table-sm small",
-      shiny::tags$thead(shiny::tags$tr(lapply(t(heads), shiny::tags$th))),
+      shiny::tags$thead(shiny::tags$tr(lapply(t(heads), shiny::tags$th, class = "text-nowrap"))),
       shiny::tags$tbody(lapply(seq_len(nrow(pr)), function(i) shiny::tags$tr(
         class = if (identical(pr$severity[i], "warning")) "table-warning",
         shiny::tags$td(shiny::code(pr$file[i])),
@@ -364,13 +457,68 @@
                                        style = "white-space: pre-wrap;",
                                        pr$message[i]))))))
   }
+  # does a file of the study's copy of its series not read (what the renewal can mend)?
+  # (worked out once for what the reading said: it reads the whole copy)
+  renewable_copy <- shiny::reactive({
+    pr <- rv$spec$problems
+    path <- rv$study$path
+    !is.null(path) && !is.null(pr) &&
+      isTRUE(tryCatch(any(.series_renewable(.series_renew_plan(path, pr))), error = function(e) FALSE))
+  })
+  open_renew <- function() {
+    shiny::req(has_study())
+    if (isTRUE(dirty())) return(notify(t("There are unsaved changes. Save first."), "warning"))
+    shiny::removeModal()
+    if (!renew_offer(rv$study$path, rv$spec$problems, reload = TRUE)) spec_modal()
+  }
+  open_figure <- function() {
+    shiny::req(has_study())
+    shiny::removeModal()
+    if (!figure_offer(rv$study$path)) spec_modal()
+  }
+  shiny::observeEvent(input$spec_figure, open_figure())
+  shiny::observeEvent(input$spec_figure_m, open_figure())
+  shiny::observeEvent(input$spec_renew, open_renew())
+  shiny::observeEvent(input$spec_renew_m, open_renew())
   # (an old form of the SPEC, which this tflspec no longer reads: changed by
   # hand as each line says, then read again; the last save is of the old
   # form too, so overwriting the files with it is not offered).  A button
   # names what happens when it is pressed.
+  # The files written back from the last save: the button, or why it is none
+  write_back <- function(sfx, class = "btn-outline-danger") {
+    why <- .no_write_back(.read_state(shiny::isolate(rv$study$meta$study_id)))
+    list(why = if (!is.null(why)) shiny::p(class = "small", t(why)),
+         btn = if (is.null(why)) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"), class = class))
+  }
   spec_problems_ui <- function(sp, sfx = "") {
     pr <- sp$problems
     old <- isTRUE(sp$old_form)
+    # (nothing is shown of the study: neither its files nor a copy reads)
+    none <- if (identical(sp$status, "invalid") && isTRUE(rv$study$planner$spec$unread)) shiny::p(t(.no_copy_words))
+    # (no file changed: the last save is no better than the files)
+    new_packages <- isTRUE(sp$not_changed) && !old
+    if (new_packages) {
+      pk <- sp$packages
+      # (a reason once, with its files: a template is many reports')
+      by <- split(pr$file, factor(pr$message, unique(pr$message)))
+      # (updating is the advice only when a package is OLDER than the study was last opened with)
+      older <- .packages_older(pk)
+      return(shiny::tagList(
+        none %||% if (older) shiny::p(t("The files below cannot be read with the packages installed now. Nobody changed them: the packages are not the ones the study was last opened with. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right."))
+        else shiny::p(t("The files below hold something this version does not read. Nobody changed them: they are as they were when the study was last saved. The reason beside each file says where it is and what is wrong. The files stay as they are, and the study is open as it was last saved. It cannot be saved until this is put right.")),
+        if (older) shiny::p(shiny::strong(t("Update the packages, start R again and open the study. If the files still cannot be read, show this message to the person who looks after tflplanner.")))
+        else shiny::p(shiny::strong(t("Change the files as each reason says, then press \"Read the files again\". If a reason is not clear, show this message to the person who looks after tflplanner."))),
+        if (NROW(pk)) shiny::tags$ul(class = "small", lapply(seq_len(nrow(pk)), function(i)
+          shiny::tags$li(sprintf(if (pk$older[i]) t("%s: last opened with %s, now an older one: %s") else t("%s: last opened with %s, now %s"),
+                                 pk$package[i], pk$was[i], pk$now[i])))),
+        shiny::tags$table(
+          class = "table table-sm small",
+          shiny::tags$thead(shiny::tags$tr(lapply(t(c("File", "Reason")), shiny::tags$th))),
+          shiny::tags$tbody(lapply(seq_along(by), function(i) shiny::tags$tr(
+            shiny::tags$td(lapply(by[[i]], function(f) shiny::div(shiny::code(f)))),
+            shiny::tags$td(style = "white-space: pre-wrap;", names(by)[i]))))),
+        .btn(paste0("spec_reload", sfx), t("Read the files again"), class = "btn-sm btn-outline-secondary")))
+    }
     # (study.yml's keys it does not take: the study open without them,
     # .spec_said_keys(); saved, the file keeps them as they are)
     if (!identical(sp$status, "invalid") && isTRUE(sp$keys)) {
@@ -381,20 +529,32 @@
           .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
                class = "btn-sm btn-primary"))))
     }
+    # (with nothing shown, why no copy was kept; never the button)
+    back <- if (!old) write_back(sfx, "btn-sm btn-outline-danger")
+    if (!is.null(none)) back$btn <- NULL
     shiny::tagList(
-      shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
-        t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.")),
+      none %||% shiny::p(if (old) t("The definition files are of an older form of the SPEC, which this tflspec no longer reads. The study is open as it was last saved. Change the files as each line below says, then read them again. Until then the study cannot be saved.") else
+        if (is.null(back$why)) t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again, or overwrite the files with the last save. Until then the study cannot be saved.") else
+        t("The definition files were changed outside tflplanner but could not be read. The study is open as it was last saved. Fix the files and read them again. Until then the study cannot be saved.")),
+      back$why,
+      if (old && renewable_copy()) shiny::p(shiny::strong(t("The files under spec/series/ are the study's copy of the templates: do not change them by hand, renew the copy with the button below. Change only the other files."))),
       spec_problems_table(pr),
       shiny::div(class = "d-flex flex-wrap gap-2",
+        # (a copy of the series older than this version: the renewal, as the register dialog offers it)
+        if (old && renewable_copy()) .btn(paste0("spec_renew", sfx), t("Renew the copy of the series"),
+                                          class = "btn-sm btn-primary"),
+        if (old && !is.null(rv$study$path) && nrow(tryCatch(.figure_old_form(rv$study$path), error = function(e) NULL) %||% data.frame()))
+          .btn(paste0("spec_figure", sfx), t("Show the lines for the reports' figures"), class = "btn-sm btn-primary"),
         .btn(paste0("spec_reload", sfx), t("Read the fixed files again"),
              class = "btn-sm btn-primary"),
-        if (!old) .btn(paste0("spec_writeback", sfx), t("Overwrite the files with the last save"),
-                       class = "btn-sm btn-outline-danger")))
+        back$btn))
   }
   spec_modal <- function() {
     shiny::showModal(shiny::modalDialog(
       title = t("The definition files do not read"),
-      spec_problems_ui(rv$spec, "_m"), size = "l", easyClose = TRUE,
+      spec_problems_ui(rv$spec, "_m"),
+      if (isTRUE(rv$draft_waits)) shiny::p(class = "mt-3 mb-0", t("The changes not saved the last time this study was open are kept. The app asks about them once the files can be read.")),
+      size = "l", easyClose = TRUE,
       footer = shiny::modalButton(t("Close"))))
   }
   # what changed outside tflplanner, and what was taken in
@@ -410,7 +570,7 @@
                                            ifelse(is.na(f$size_was[i]), "-", f$size_was[i]),
                                            ifelse(is.na(f$size_now[i]), "-", f$size_now[i])))))),
       if (length(sp$parts)) shiny::div(paste0(
-        t("Parts"), ": ", paste(.part_labels(sp$parts), collapse = ", "))),
+        t("Parts"), ": ", .part_names(sp$parts))),
       if (length(sp$outputs)) shiny::div(paste0(
         t("Reports"), ": ", paste(sp$outputs, collapse = ", "))))
   }
@@ -435,7 +595,7 @@
         shiny::div(class = "small",
                    # (an import's parts are files; a change of the folder taken in partly, sheets)
                    paste0(if (all(grepl("[.]ya?ml$", sp$parts) | sp$parts == .series_part)) t("Files") else t("Parts"),
-                          ": ", paste(.part_labels(sp$parts), collapse = ", "))),
+                          ": ", .part_names(sp$parts))),
         if (length(sp$outputs)) shiny::div(class = "small",
           paste0(t("Reports"), ": ", paste(sp$outputs, collapse = ", "))),
         shiny::div(class = "small",
@@ -444,8 +604,15 @@
     keys
   })
   # a draft left by a session that did not save: take it back, or drop it
+  # (one that waits, where something else takes its place)
+  draft_aside <- function() {
+    rv$draft_waits <- FALSE
+    notify(sprintf(t("The changes not saved the last time are kept in %s."),
+                   .keep_draft_aside(rv$study$meta$study_id)), "warning")
+  }
   offer_draft <- function(s) {
-    d <- .read_draft(s$meta$study_id)
+    rv$draft_waits <- FALSE
+    d <- .read_draft(s$meta$study_id, root = s$path)
     if (is.null(d)) return(invisible())
     if (!is.null(attr(d, "unread"))) {
       kept <- .keep_draft_aside(s$meta$study_id)
@@ -453,35 +620,21 @@
                      .error_view(attr(d, "unread"), t), kept), "error")
       return(invisible())
     }
-    # the definition files were taken in on this open: the draft was made
-    # against the study before, merged part by part with the files' (#274)
-    if (identical(s$spec$status, "adopted") && !is.null(s$spec$was)) {
-      # (its reports' spec -- a template, its arguments -- merged as
-      # Reload's is; the draft's style edits -- the Page dialog's, not a
-      # part -- after the merge: review of #980, L4)
-      edits <- d$planner$style_edits
-      base <- s
-      base$planner <- s$spec$was$planner
-      base$meta <- s$spec$was$meta
-      # (the study before is its view alone: a report whose file nobody
-      # changed outside is as it was, the others' spec before is not known)
-      base$planner$spec <- s$planner$spec
-      other <- names(s$planner$spec$where)[!s$planner$spec$where %in% s$spec$files$file]
-      base$planner$spec$outputs <- s$planner$spec$outputs[other]
-      m <- .merge_parts(base, d, s)
-      if (length(m$conflicts)) {
-        files <- m$study
-        mine <- files
-        for (k in m$conflicts) mine <- .set_study_part(mine, k, .study_parts(d)[[k]])
-        mine <- .keep_mine_outputs(mine, d, files, m$conflicts)
-        ask_conflict(m$conflicts, files, mine, draft = TRUE)
-        return(invisible())
-      }
-      d <- m$study
-      if (length(edits)) d$planner$style_edits <- edits
+    # the study it was made from was read anew on an open since: the files
+    # changed (merged part by part, #274), or the packages (.draft_on())
+    m <- tryCatch(.draft_on(d, s), error = function(e) {
+      kept <- .keep_draft_aside(s$meta$study_id)
+      notify(sprintf(t("The changes that were not saved could not be read back, and none was taken back: %s They are kept in %s."),
+                     .error_text(e, t), kept), "error")
+      NULL
+    })
+    if (is.null(m)) return(invisible())
+    if (length(m$conflicts)) {
+      ask_conflict(m$conflicts, m$study, m$mine, draft = TRUE)
+      return(invisible())
     }
-    if (is.null(d$planner$spec) && .same_planner(d$planner, s$planner) &&
-        identical(d$meta[.study_fields()], s$meta[.study_fields()])) {
+    d <- m$study
+    if (!.unsaved(d, s)) {
       .drop_draft(s$meta$study_id)
       return(invisible())
     }
@@ -497,9 +650,7 @@
   shiny::observeEvent(input$draft_restore, {
     d <- rv$draft
     if (!is.null(d)) {
-      rv$p <- .study_spec_keys(d$planner)
-      # (a draft is the view, edited: the spec it was made from is the study's)
-      if (is.null(rv$p$spec)) rv$p$spec <- rv$saved$spec
+      rv$p <- d$planner
       rv$meta <- d$meta[.study_fields()]
       bump()
     }
@@ -512,7 +663,7 @@
     shiny::showModal(shiny::modalDialog(
       title = t("Changes that were not saved"),
       sprintf(t("Both the files and your unsaved changes changed these parts: %s. Keep which?"),
-              paste(.part_labels(parts), collapse = ", ")),
+              .part_names(parts)),
       footer = shiny::tagList(
         .btn("merge_files", t("Keep the files' version"), class = "btn-outline-secondary"),
         .btn("merge_mine", t("Keep my unsaved changes"), class = "btn-primary")),
@@ -524,16 +675,21 @@
     shiny::removeModal()
     if (is.null(m)) return()
     s <- m[[which]]
-    rv$p <- .study_spec_keys(s$planner)
+    rv$p <- s$planner
     rv$meta <- s$meta[.study_fields()]
     rv$draft <- NULL
+    # (nothing of the draft left: it is answered)
+    if (isTRUE(m$draft) && !isTRUE(shiny::isolate(dirty()))) .drop_draft(rv$study$meta$study_id)
     bump()
   }
   shiny::observeEvent(input$merge_files, merge_take("files"))
   shiny::observeEvent(input$merge_mine, merge_take("mine"))
   # Read the files again: read them all, take them in; unsaved
   # changes are merged part by part
-  do_reload <- function() {
+  # (`defer_modal`: the caller shows its own dialog first; the one that says the files do not read
+  # follows when that is closed, see `renew_lines_closed`; `own`: the app
+  # itself wrote the files, and has said so)
+  do_reload <- function(defer_modal = FALSE, own = FALSE) {
     shiny::removeModal()
     shiny::req(has_study())
     id <- rv$study$meta$study_id
@@ -542,13 +698,16 @@
     base <- rv$study
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
+    # (the study as last saved has no copy of its files to merge by: said, nothing touched)
+    if (unsaved && isTRUE(base$planner$spec$unread)) {
+      return(notify(t(.no_text_msg(.read_state(id) %||% list(), "draft")), "error"))
+    }
     s <- tryCatch(reload_from_spec(id), tflplanner_save_unfinished = function(e) {
       unfinished(e)
       NULL
     }, tflplanner_spec_invalid = function(e) {
-      rv$spec <- list(status = "invalid", problems = e$problems,
-                      files = spec_status(id))
-      spec_modal()
+      rv$spec <- .spec_of_invalid(e, spec_status(id))
+      if (!defer_modal) spec_modal()
       NULL
     }, error = function(e) {
       notify(.error_text(e, t), "error")
@@ -556,37 +715,39 @@
     })
     if (is.null(s)) return()
     say_save_notes(s$path)
+    # (before anything of the session is changed: a merge that stops is said,
+    # and the unsaved changes stay as they are)
+    m <- if (unsaved) guarded(.merge_studies(base, mine, s, s$spec$files))
+    if (unsaved && is.null(m)) return()
+    if (own) s$spec <- list(status = "same", files = spec_status(id))
     rv$study <- s
-    rv$saved <- .study_spec_keys(s$planner)
+    rv$saved <- s$planner
     rv$saved_meta <- s$meta[.study_fields()]
     rv$spec <- s$spec
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
     if (unsaved) {
-      m <- .merge_parts(base, mine, s)
       if (length(m$conflicts)) {
-        mine2 <- m$study
-        for (k in m$conflicts) mine2 <- .set_study_part(mine2, k, .study_parts(mine)[[k]])
-        mine2 <- .keep_mine_outputs(mine2, mine, m$study, m$conflicts)
-        ask_conflict(m$conflicts, m$study, mine2)
+        ask_conflict(m$conflicts, m$study, m$mine)
         return()
       }
-      rv$p <- .study_spec_keys(m$study$planner)
+      rv$p <- m$study$planner
       rv$meta <- m$study$meta[.study_fields()]
     } else {
       rv$p <- rv$saved
       rv$meta <- rv$saved_meta
     }
     bump()
-    notify(if (identical(s$spec$status, "adopted"))
+    if (!own) notify(if (identical(s$spec$status, "adopted"))
       t("The definition files were changed outside tflplanner; the changes were loaded.") else
       t("Nothing changed in the definition files."))
+    if (isTRUE(rv$draft_waits) && !defer_modal) offer_draft(rv$study)
   }
   # The study read again from its definition files, when a part of the app
   # wrote some (the AI drafts' check, its reports' files): taken in as they
   # are, their fingerprints recorded.  Never over unsaved changes (those
   # are merged by Reload above): FALSE, and nothing changed.
-  # (`save`: saved at once after -- reports adopted from the AI's area get
+  # (`save`: saved at once after, do_save()'s answer given back -- reports adopted from the AI's area get
   # their programs and batch.R, so a run has them; the study had nothing
   # unsaved, so the save writes only what the files now say)
   # (`after`: a change made to the planner read, before that save -- the
@@ -603,8 +764,7 @@
                     NULL
                   },
                   tflplanner_spec_invalid = function(e) {
-                    rv$spec <- list(status = "invalid", problems = e$problems,
-                                    files = spec_status(rv$study$meta$study_id))
+                    rv$spec <- .spec_of_invalid(e, spec_status(rv$study$meta$study_id))
                     spec_modal()
                     NULL
                   }, error = function(e) {
@@ -615,14 +775,16 @@
     say_save_notes(s$path)
     held$p <- held$before <- NULL
     rv$study <- s
-    rv$p <- rv$saved <- .study_spec_keys(s$planner)
+    rv$p <- rv$saved <- s$planner
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     rv$spec <- s$spec
     rv$status_ver <- rv$status_ver + 1L
     rv$ard_ver <- rv$ard_ver + 1L
     if (is.function(after)) rv$p <- after(rv$p)
     bump()
-    if (isTRUE(save)) return(isTRUE(do_save()))
+    # (the save made here would take the place of a draft that waits)
+    if (isTRUE(rv$draft_waits)) if (isTRUE(save)) draft_aside() else offer_draft(s)
+    if (isTRUE(save)) return(do_save())
     TRUE
   }
   if (.ai_drafts_on()) {
@@ -637,7 +799,7 @@
       # defined further down -- called, not taken, here)
       # (`item`: a card of the builder to bring into view, a verb's name)
       open_report = function(id, item = NULL) shiny::withReactiveDomain(session, {
-        rv$want <- id
+        report_choose(id)
         shiny::updateSelectInput(session, "target", selected = id)
         go("tables")
         if (length(item) == 1L && !is.na(item) && nzchar(item)) {
@@ -661,16 +823,19 @@
     say_save_notes(w$path)
     unsaved <- isTRUE(dirty())
     rv$study <- w
-    rv$saved <- .study_spec_keys(w$planner)
-    rv$saved_meta <- w$meta[.study_fields()]
+    # (unsaved changes were made on the study as it was opened: the last save
+    # may be another session's since, and the next save merges it by that
+    # base, .merge_saved() -- moved here, the base would hold the other's
+    # changes, and the save take them back)
     if (!unsaved) {
-      rv$p <- rv$saved
-      rv$meta <- rv$saved_meta
+      rv$p <- rv$saved <- w$planner
+      rv$meta <- rv$saved_meta <- w$meta[.study_fields()]
     }
     rv$spec <- list(status = "same")
     rv$status_ver <- rv$status_ver + 1L
     bump()
     notify(t("The replaced files were copied to spec/.rejected/."))
+    if (isTRUE(rv$draft_waits)) offer_draft(rv$study)
   }
   for (b in c("spec_writeback", "spec_writeback_m")) local({
     id <- b
@@ -687,13 +852,16 @@
     # (only one of this version, judged from its heads; an old one is not
     # opened: its mark is in the list, 1-1-8-6)
     if (!is.null(last) && .opens_at_start(last)) {
-      start <- tryCatch(open_study(last), tflplanner_save_unfinished = function(e) e,
-                        error = function(e) NULL)
+      start <- .session_study(last)
     }
   }
   # (not opened for a save that did not finish: said, no study open)
   if (inherits(start, "tflplanner_save_unfinished")) {
     shiny::isolate(unfinished(start))
+    start <- NULL
+  }
+  if (inherits(start, "tflplanner_several_series")) {
+    shiny::isolate(notify(.error_text(start, t), "error"))
     start <- NULL
   }
   # (no study: none's code context left from before in this R session, #680)
@@ -712,8 +880,43 @@
     s$meta[.study_fields()] <- rv$meta
     s
   }
-  # (`stops`: "save" once the user has said to save programs that stop)
-  do_save <- function(stops = "ask") {
+  # What a save was asked for, done once it is made: do_save(then = )'s, kept
+  # while the user is asked about the programs that stop (save_stops_ok below)
+  # or a report held back (held_go below; `asked` until it is answered);
+  # another save asked for meanwhile puts its own in its place
+  save_next <- new.env(parent = emptyenv())
+  # A report renamed: the files made under its old ID stay in the folder, and
+  # the save that writes the rename says which (the ones still there, that no
+  # report of the study writes now)
+  renamed <- new.env(parent = emptyenv())
+  renamed$was <- list()
+  renamed_note <- function(p, from) {
+    renamed$was[[length(renamed$was) + 1L]] <- list(from = from, files = .report_files(p, from))
+  }
+  renamed_left <- function() {
+    was <- renamed$was
+    renamed$was <- list()
+    p <- shiny::isolate(rv$saved)
+    now <- output_ids(p)
+    was <- Filter(function(x) !tolower(x$from) %in% tolower(now), was)
+    if (!length(was)) return(character())
+    f <- setdiff(unlist(lapply(was, `[[`, "files")), unlist(lapply(now, function(id) .report_files(p, id))))
+    f[file.exists(file.path(shiny::isolate(rv$study$path), f))]
+  }
+  # The study saved: TRUE; FALSE when it was not (it has said why), with the
+  # attribute `held` when only those reports were not (.saved_but()).  What is to
+  # be done after it goes in `then`, a function: it is done when the save is
+  # made, now or once "Save as it is" is answered.  (`stops`: "save" once the
+  # user has said to save programs that stop; `leaves`, "close" or "open": `then` does not need
+  # everything saved, so with a report refused the user is asked whether to go on)
+  do_save <- function(stops = "ask", then = NULL, leaves = FALSE) {
+    save_next$go <- NULL
+    save_next$asked <- FALSE
+    ask_go <- function(refused) {
+      save_next$go <- then
+      save_next$asked <- TRUE
+      shiny::showModal(.save_held_modal(refused, t, leaves))
+    }
     .waiting_take(session)
     # (a new table only drawn, nothing changed: saved as it was)
     if (!is.null(held$p)) {
@@ -726,10 +929,11 @@
     base$planner <- rv$saved
     base$meta[.study_fields()] <- rv$saved_meta
     mine <- rv$p
-    shown <- tryCatch(.spec_now(.study_spec_keys(mine)), error = function(e) NULL)
-    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops),
+    s <- tryCatch(.save_study(current_study(), tflplanner_home(), base, fill_widths = TRUE, stops = stops, hold = TRUE),
                   # (programs that would newly stop: nothing saved, asked)
                   tflplanner_save_stops = function(e) {
+                    save_next$go <- then
+                    save_next$leaves <- leaves
                     shiny::showModal(.save_stops_modal(e$stops, t))
                     NULL
                   },
@@ -743,15 +947,16 @@
                     NULL
                   },
                   tflplanner_spec_changed = function(e) {
+                    back <- write_back("_m")
                     shiny::showModal(shiny::modalDialog(
                       title = t("The definition files were changed"),
                       shiny::p(t("The definition files were changed outside tflplanner since this study was opened. Read them first; your unsaved changes are kept and merged.")),
                       shiny::tags$ul(lapply(e$files$file[e$files$status != "same"], function(f)
                         shiny::tags$li(shiny::code(f)))),
+                      back$why,
                       footer = shiny::tagList(
                         shiny::modalButton(t("Close")),
-                        .btn("spec_writeback_m", t("Overwrite the files with the last save"),
-                             class = "btn-outline-danger"),
+                        back$btn,
                         .btn("spec_reload_m", t("Read the changed files, keeping my changes"),
                              class = "btn-primary")),
                       easyClose = TRUE))
@@ -763,44 +968,83 @@
                       .error_text(e, t), easyClose = TRUE))
                     NULL
                   },
+                  # (open as last saved, its files not read: what is wrong in them)
+                  tflplanner_spec_invalid = function(e) {
+                    if (is.character(leaves)) ask_go(.error_text(e, t)) else spec_modal()
+                    NULL
+                  },
                   error = function(e) {
-                    notify(.save_refused_text(e, mine, rv$saved, t), "error", .error_note_id(e))
+                    said <- .save_refused_text(e, mine, rv$saved, t, asked = is.character(leaves))
+                    if (is.character(leaves)) ask_go(said) else notify(said, "error", .error_note_id(e))
                     NULL
                   })
     if (is.null(s)) return(FALSE)
     say_save_notes(s$path)
-    # (the saved study's draft goes now: the app may stop, or another study
-    # open, before the debounced writer below would drop it)
-    tryCatch(.drop_draft(s$meta$study_id),
+    # (a report held back is saved as it was: the change is put on what was
+    # saved, still here and unsaved)
+    kept_back <- s$held
+    saved <- s$planner_saved %||% s$planner
+    # (no edit of these waits: what is saved is all there was)
+    for (id in setdiff(names(s$unwritten), names(kept_back$why))) {
+      notify(paste(sprintf(t("The program of report %s could not be written and stays as it was; the rest was saved:"), id),
+                   .error_text(s$unwritten[[id]], t)), "error", .error_note_id(s$unwritten[[id]]))
+    }
+    s$held <- s$unwritten <- s$planner_saved <- NULL
+    with_held <- function(p) {
+      if (!length(kept_back)) return(p)
+      s$planner <- p
+      .put_units(s, kept_back$units, kept_back$ids, renamed = kept_back$renamed)$planner
+    }
+    now <- with_held(s$planner)
+    # (the saved study's draft goes now, or has what was held back: the app may
+    # stop, or another study open, before the debounced writer below would)
+    tryCatch(if (length(kept_back)) .write_draft(`[[<-`(s, "planner", now)) else .drop_draft(s$meta$study_id),
              error = function(e) message("tflplanner: the draft: ", conditionMessage(e)))
     # (what the screens show is what was saved: they are not drawn again,
     # 5.6 s on a study of 108 reports, #749 -- the state of the reports, the
     # marks and what says "saved" are, below)
-    same <- !length(bnew$ids) && .save_shows_nothing_new(.study_spec_keys(mine), s$planner, shown) &&
+    same <- !length(kept_back) && !length(bnew$ids) && .save_shows_nothing_new(mine, s$planner) &&
       .same_study(shiny::isolate(rv$study), s)
     # (no report is new after a save: its usual empty cards go -- #440)
     bnew$ids <- character()
-    merged <- !.same_planner(.study_spec_keys(mine), s$planner_saved %||% s$planner)
-    s$planner_saved <- NULL
+    merged <- if (length(kept_back)) {
+      u <- lapply(list(mine, with_held(saved)), function(p) .study_units(list(meta = s$meta, planner = p)))
+      length(.changed_units(u[[1L]], u[[2L]])) > 0L
+    } else !.same_planner(mine, saved)
+    refused <- vapply(names(kept_back$why), function(id) {
+      .save_refused_text(kept_back$why[[id]], now, rv$saved, t, held = id, asked = is.character(leaves))
+    }, "")
+    # (said once: by the question below, or here)
+    if (!is.character(leaves)) for (id in names(refused)) notify(refused[[id]], "error", .error_note_id(kept_back$why[[id]]))
     if (same) {
       .set_quiet(rv, "study", s)
-      .set_quiet(rv, "p", s$planner)
+      .set_quiet(rv, "p", now)
     } else {
       rv$study <- s
-      rv$p <- s$planner
+      rv$p <- now
     }
     rv$saved <- s$planner
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase()
     # (the widths the save gave reports: drawn, but not others' changes)
-    if (merged || !.same_planner(.study_spec_keys(mine), s$planner)) bump()
+    # (the edits of the study's copy of its series are written now: drawn again)
+    written <- !identical(mine[c("style_edits", "series_edits")], now[c("style_edits", "series_edits")])
+    if (merged || written || !.same_planner(mine, now)) bump()
     if (merged) notify(t("Changes others saved meanwhile were merged in."))
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
-    rv$status_ver <- rv$status_ver + 1L
+    # (a save changes what is on disk, not what a report is made from: the
+    # marks see its files, R/report_marks.R)
+    .status_edited(rv)
     rv$studies_ver <- rv$studies_ver + 1L
     n <- sum(s$files$status %in% c("written", "rewritten"))
     re <- sum(s$files$status == "rewritten")
     notify(sprintf(t("Saved (%d files written)"), n))
+    if (length(shiny::isolate(leaving_loses()))) {
+      notify(leaving_words(then = t("It is not in what was saved.")), "warning")
+    }
+    if (!length(kept_back) && length(old <- renamed_left())) notify(sprintf(
+      t("Files of the old ID are still in the folder: %s. Delete them if you do not need them."),
+      paste(old, collapse = if (identical(lang, "ja")) "\u3001" else ", ")), "warning")
     # an old study_setup.R: split into the three files, or kept as it was
     if (any(s$files$status == "split")) notify(t(
       "programs/study_setup.R was split: the company's code is now in programs/company_setup.R and yours in programs/study_user.R; tflplanner writes study_setup.R. The old file is in programs/.edited/."))
@@ -815,10 +1059,30 @@
     # a program edited by hand: written again from the definition (a
     # program is never edited -- the definition is), the edited one kept
     if (re) notify(sprintf(
-      t("%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a user-code report, a custom analysis, where / derive."),
+      t("%d programs edited by hand were written again from the definition; the edited ones are in programs/.edited/. Put what they changed in the definition: the data code, a report with its own processing, a custom analysis, where / derive."),
       re), "warning")
+    # (what a save was asked for does not go on by itself with a report not saved)
+    if (length(kept_back)) {
+      if (is.character(leaves)) ask_go(refused)
+      return(structure(FALSE, held = names(refused)))
+    }
+    if (is.function(then)) then()
     TRUE
   }
+  # (asked by .save_held_modal(): gone on, what was not saved in the draft)
+  shiny::observeEvent(input$held_go, {
+    shiny::removeModal()
+    go <- save_next$go
+    save_next$go <- NULL
+    save_next$asked <- FALSE
+    if (!is.function(go) || is.null(guarded(.write_draft(current_study())))) return()
+    go()
+  })
+  shiny::observeEvent(input$held_back, {
+    shiny::removeModal()
+    save_next$go <- NULL
+    save_next$asked <- FALSE
+  })
   shiny::observeEvent(input$save, {
     # the button and the state are drawn anew once done, whatever happened
     # (the page made them say "Saving..." and the button unpressable)
@@ -830,12 +1094,13 @@
   shiny::observeEvent(input$save_stops_ok, {
     on.exit(rv$save_ver <- shiny::isolate(rv$save_ver) + 1L, add = TRUE)
     shiny::removeModal()
-    if (has_study()) do_save(stops = "save")
+    go <- save_next$go
+    if (has_study()) do_save(stops = "save", then = go, leaves = save_next$leaves)
   })
   output$save_state <- shiny::renderUI({
     rv$save_ver
     if (!has_study()) return(NULL)
-    if (dirty()) {
+    if (isTRUE(unsaved_now())) {
       shiny::span(class = "rp-dirty me-2",
                   paste("\u25cf", t("Unsaved changes")))
     } else {
@@ -865,8 +1130,9 @@
     open_id <- shiny::isolate(if (has_study()) rv$study$meta$study_id)
     # a study whose run is going on (an official run in the background;
     # an official run started before this app, which goes on by itself)
-    running <- unique(c(if (!is.null(rv$job)) rv$job_study,
-                        tryCatch(.live_runs()$study_id, error = function(e) NULL)))
+    # (an AI send: its own mark, n of N, put on by the page -- ai_job_notice.R)
+    live <- tryCatch(.live_runs(), error = function(e) NULL)
+    running <- unique(c(if (!is.null(rv$job)) rv$job_study, live$study_id[!live$kind %in% "ai_api"]))
     v <- data.frame(
       a = .study_list_ids(d, open_id, running, t),
       b = d$title, e = substr(d$saved, 1L, 16L),
@@ -890,7 +1156,9 @@
       options = list(dom = if (nrow(v) > 10L) "ft" else "t", paging = FALSE,
                      ordering = FALSE, scrollY = "50vh",
                      scrollCollapse = TRUE))
-  })
+  }, server = FALSE)
+  # (its rows come with it: none asked for after it is drawn, a list without
+  # rows in sight meanwhile)
   # drawn also while the Study tab is hidden: a study made or copied from
   # another tab (the new study's step moves to the report list) is in the
   # list when the tab is shown again -- a hidden output invalidated waits for
@@ -943,7 +1211,7 @@
   output$discard_btn <- shiny::renderUI({
     if (!has_study()) return(NULL)
     .btn("discard", t("Discard changes"), class = "btn-sm btn-outline-secondary ms-1",
-         disabled = !isTRUE(dirty()))
+         disabled = !isTRUE(unsaved_now()))
   })
   shiny::observeEvent(input$discard, {
     if (!isTRUE(dirty())) return()
@@ -963,6 +1231,7 @@
     rv$meta <- rv$saved_meta
     # (the screens that keep a field of their own draw it again: #742)
     rv$discard_ver <- (rv$discard_ver %||% 0L) + 1L
+    renamed$was <- list()
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase(discarded = TRUE)
     guarded(.drop_draft(rv$study$meta$study_id))
@@ -984,9 +1253,15 @@
     }
   })
   shiny::observeEvent(input$close_app, {
+    # (an edit made just before the press is one to ask about too)
+    .waiting_take(session)
     unsaved <- isTRUE(dirty())
+    nq <- ai_unsaved()
     shiny::showModal(shiny::modalDialog(
       title = t("Close tflplanner"), easyClose = TRUE,
+      if (nq) shiny::div(class = "alert alert-warning py-2 small", sprintf(
+        t("%d answers typed in the AI tab (step 3) are not saved. Closing throws them away: Cancel, then save them there."), nq)),
+      leaving_note(saves = unsaved),
       # an official run goes on by itself (its batch folder, when the study
       # is opened again); a preview stops with tflplanner
       if (!is.null(rv$job)) shiny::div(
@@ -1012,10 +1287,8 @@
     later::later(function() shiny::stopApp(), 0.5)
   }
   shiny::observeEvent(input$close_save, {
-    do_save()
-    # the save did not go through (it said why): stay open
-    if (isTRUE(shiny::isolate(dirty()))) return()
-    close_now()
+    # (a save that did not go through has said why, or asks: it stays open)
+    do_save(then = close_now, leaves = "close")
   })
   shiny::observeEvent(input$close_nosave, close_now())
   # no study yet: the ways to start, the sample first
@@ -1285,6 +1558,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (leave_stop()) return()
     guarded(suppressMessages(setup_tflplanner(language = input$language)))
     shiny::showNotification(
       shiny::tagList(t("The language is changed: the page reloads to show it."), " ",
@@ -1320,14 +1594,168 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (leave_stop()) return()
+    if (ai_unsaved_stop()) return()
     if (!dlg_require(c(reg_path = t("Study folder (the one with study.yml)")))) return()
-    s <- guarded(try_study(register_study(trimws(input$reg_path))))
+    path <- trimws(input$reg_path)
+    s <- guarded(tryCatch(try_study(register_study(path)),
+                          tflplanner_spec_invalid = function(e) {
+                            # a copy of the series older than this version: the offer to renew it,
+                            # else the refusal as it is
+                            if (!renew_offer(path, e$problems) && !figure_offer(path)) stop(e)
+                            NULL
+                          }))
     if (is.null(s)) return()
+    registered(s)
+  })
+  registered <- function(s) {
     shiny::removeModal()
     rv$studies_ver <- rv$studies_ver + 1L
     set_study(s)
     notify(sprintf(t("Registered %s"), s$meta$study_id))
     bslib::nav_select("nav", "outputs")
+  }
+  # The study's copy of its series is of an earlier version (7-6-4-3, 7-6-4-4):
+  # the refusal's files are named and the renewal offered; nothing is written
+  # until the button is pressed (the plan only reads).  TRUE: the offer is
+  # shown; FALSE: nothing to offer (the refusal stands).
+  renew_pending <- shiny::reactiveVal(NULL)
+  # the table of old names: the report's file, the line now, the line tflspec says to write, a copy button
+  rename_table <- function(reports) shiny::tags$table(
+    class = "table table-sm small",
+    shiny::tags$thead(shiny::tags$tr(lapply(t(c("Report", "Line now", "Line to write")), shiny::tags$th), shiny::tags$th())),
+    shiny::tags$tbody(lapply(seq_len(nrow(reports)), function(i) {
+      x <- reports[i, ]
+      shiny::tags$tr(
+        shiny::tags$td(shiny::code(x$file)),
+        shiny::tags$td(if (is.na(x$old)) shiny::tags$pre(class = "mb-0 small", style = "white-space: pre-wrap;", x$message) else shiny::tags$pre(class = "mb-0 small", x$old)),
+        shiny::tags$td(if (!is.na(x$new)) shiny::tags$pre(class = "mb-0 small", x$new)),
+        shiny::tags$td(if (!is.na(x$new)) shiny::tags$button(
+          type = "button", class = "btn btn-sm btn-outline-primary", `data-copy` = trimws(x$new),
+          onclick = "navigator.clipboard.writeText(this.getAttribute('data-copy'))", t("Copy these lines"))))
+    })))
+  renew_offer <- function(path, problems, reload = FALSE) {
+    pl <- tryCatch(.series_renew_plan(path, problems), error = function(e) NULL)
+    if (is.null(pl) || !any(.series_renewable(pl))) return(FALSE)
+    renew_pending(list(path = path, problems = problems, plan = pl, reload = reload))
+    base <- function(ids) sub("^[^/]+/", "", ids)
+    all_of <- function(x) paste(x, collapse = ", ")
+    some <- function(x) if (length(x) > 6L) paste0(all_of(x[1:6]), ", ...") else all_of(x)
+    unread <- pl[pl$unreadable, , drop = FALSE]
+    stays <- pl[pl$action %in% c("keep", "both") & !pl$unreadable, , drop = FALSE]
+    gone <- pl[pl$action == "gone", , drop = FALSE]
+    ask <- unread[unread$action %in% c("keep", "both"), , drop = FALSE]
+    new <- unread$id[unread$action == "renew"]
+    # the reports that will need other names once the copy is renewed (worked out on a copy in a temporary folder)
+    then <- .series_renew_preview(path, problems)
+    shiny::showModal(shiny::modalDialog(
+      title = t("The copy of the series in this study is of an earlier version"),
+      shiny::p(sprintf(t("This version cannot read: %s."), all_of(basename(unread$rel)))),
+      shiny::p(t("Renewing the copy opens the study.")),
+      shiny::tags$ul(
+        if (length(new)) shiny::tags$li(sprintf(t("Files renewed: %d (%s)"), length(new), all_of(base(new)))),
+        if (length(then$added)) shiny::tags$li(sprintf(
+          t("Files added, which a renewed one extends: %d (%s)"), length(then$added), all_of(base(then$added)))),
+        if (nrow(stays)) shiny::tags$li(sprintf(
+          t("Files the study changed, which stay as they are: %d (%s)"), nrow(stays), some(base(stays$id)))),
+        if (nrow(gone)) shiny::tags$li(sprintf(
+          t("Files this version no longer ships, which stay: %d (%s)"), nrow(gone), some(base(gone$id)))),
+        shiny::tags$li(t("The files now in the copy stay in the study folder, in spec/.backup/<date and time>/."))),
+      if (NROW(then$reports)) shiny::tagList(
+        shiny::p(shiny::strong(t("After the renewal these reports need other names (the app does not change them; the lines are shown again after the renewal):"))),
+        rename_table(then$reports)),
+      shiny::p(class = "small", t("The study's programs are written again with the new version as well; a program edited by hand stays in programs/.edited/.")),
+      if (nrow(ask)) shiny::checkboxGroupInput(
+        "renew_aside",
+        t("The study changed these files and this version cannot read them. Tick each one to put it aside and renew it (the old one is kept); none is ticked:"),
+        choices = stats::setNames(ask$id, basename(ask$rel))),
+      footer = shiny::tagList(shiny::modalButton(t("Cancel")),
+                              .btn("renew_ok", t("Renew the copy and open"), class = "btn-primary")),
+      size = "l", easyClose = TRUE))
+    TRUE
+  }
+  # Reports that name their figure function the older way, `figure: {name, args}`
+  # at the top of the report's own file: the lines this version reads instead,
+  # made from the report's own text, to copy.  The app changes nothing (7-6-4-3).
+  figure_offer <- function(path) {
+    fx <- tryCatch(.figure_old_form(path), error = function(e) NULL)
+    if (is.null(fx) || !nrow(fx)) return(FALSE)
+    one <- function(i) {
+      old <- fx$old[[i]]; new <- fx$new[[i]]
+      shiny::tagList(
+        shiny::h6(shiny::code(fx$file[i])),
+        shiny::p(class = "small mb-1", t("Now in the file:")),
+        shiny::tags$pre(class = "small", paste(old, collapse = "\n")),
+        if (isTRUE(fx$ok[i])) shiny::tagList(
+          shiny::p(class = "small mb-1", t("Put these lines in their place:")),
+          shiny::tags$pre(class = "small", paste(new, collapse = "\n")),
+          shiny::tags$button(
+            type = "button", class = "btn btn-sm btn-outline-primary mb-2", `data-copy` = paste(new, collapse = "\n"),
+            onclick = "navigator.clipboard.writeText(this.getAttribute('data-copy'))", t("Copy these lines")),
+          if (nzchar(fx$check[i])) shiny::p(
+            class = "small", t("With these lines this version still says:"), " ", shiny::code(fx$check[i])))
+        else shiny::p(class = "small text-danger", t("These lines could not be made from the file; write them by hand.")),
+        if (isTRUE(fx$has_content[i])) shiny::p(
+          class = "small", t("The report has a `content:` of its own already: the lines are not put together with it; make this function one more card of that list.")))
+    }
+    shiny::showModal(shiny::modalDialog(
+      title = t("Reports whose figure is written the older way"),
+      shiny::p(t("This version reads a figure function as a card of `content:`. The lines below are made from each report's own file; nothing is changed by the app. Put them in the file (spec/outputs/), save it, then register the study again.")),
+      lapply(seq_len(nrow(fx)), one), size = "l", easyClose = TRUE,
+      footer = shiny::modalButton(t("Close"))))
+    TRUE
+  }
+  shiny::observeEvent(input$renew_ok, {
+    o <- renew_pending()
+    shiny::req(o)
+    renew_pending(NULL)
+    r <- guarded(.series_renew(o$path, aside = input$renew_aside %||% character(), problems = o$problems))
+    if (is.null(r)) return()
+    # (reports that still write a name this version no longer reads: the report, the line now, the line
+    # tflspec says to write, each to copy -- all of them at once; changed by the person, never by the app)
+    # (one dialog at a time: these lines come first; when they are closed and the files still do not read,
+    # the dialog that says so follows, see `renew_lines_closed`)
+    say_reports <- function() if (NROW(r$reports)) shiny::showModal(shiny::modalDialog(
+      title = t("Reports that still write something this version no longer reads"),
+      shiny::p(t("Change these lines in the report files (spec/outputs/), as this version says; the app changes nothing in them.")),
+      rename_table(r$reports), size = "l", easyClose = TRUE, footer = shiny::modalButton(t("Close")),
+      shiny::span(`data-rp-lines` = "1", hidden = NA),
+      shiny::tags$script(shiny::HTML(paste0(
+        "(function(){ $(document).off('hidden.bs.modal.rpLines').on('hidden.bs.modal.rpLines', function(e){",
+        " if (!$(e.target).find('[data-rp-lines]').length) return; $(document).off('hidden.bs.modal.rpLines');",
+        " Shiny.setInputValue('renew_lines_closed', Date.now(), {priority: 'event'}); }); })();")))))
+    back <- if (is.null(r$backup)) NULL else sub(paste0("^", o$path, "/?"), "", r$backup)
+    if (isTRUE(o$reload)) {
+      # (a study already open: its files are read again, as Reload does)
+      shiny::removeModal()
+      do_reload(defer_modal = NROW(r$reports) > 0L)
+      if (!is.null(back)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done), back))
+      say_reports()
+      return()
+    }
+    s <- guarded(tryCatch(try_study(register_study(o$path)),
+                          tflplanner_spec_invalid = function(e) {
+                            if (!figure_offer(o$path)) stop(e)
+                            NULL
+                          }))
+    if (is.null(s)) {
+      if (!is.null(r$backup)) notify(sprintf(
+        t("The old files are in %s; copy them back over the files in spec/series/ to undo."),
+        sub(paste0("^", o$path, "/?"), "", r$backup)), "warning")
+      return()
+    }
+    registered(s)
+    # the programs of the study written anew with the renewed series (the figure setup among them),
+    # as any save does; one edited by hand is kept in programs/.edited/ first
+    guarded(do_save())
+    if (!is.null(r$backup)) notify(sprintf(t("%d files renewed; the old ones are in %s."), length(r$done),
+                                           sub(paste0("^", o$path, "/?"), "", r$backup)))
+    say_reports()
+  })
+  # the lines to change were closed and the definition files still do not read: that dialog now
+  shiny::observeEvent(input$renew_lines_closed, {
+    if (!has_study()) return()
+    if (identical(rv$spec$status, "invalid")) spec_modal() else if (isTRUE(rv$draft_waits)) offer_draft(rv$study)
   })
   to_unregister <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$unregister, {
@@ -1347,6 +1775,7 @@
     to_unregister(NULL)
     if (length(id) != 1L || is.na(id) || !nzchar(id)) return()
     if (has_study() && identical(rv$study$meta$study_id, id)) {
+      if (ai_unsaved_stop() || leave_stop()) return()
       # (the draft, offered when the study is registered again, holds the
       # last edits too: written now, not at the pause)
       .waiting_take(session)
@@ -1361,8 +1790,8 @@
     if (is.null(d)) return()
     # (answers typed in the AI tab's questions and not saved: they would be
     # gone with the study -- asked first, "Back" the button at hand)
-    nq <- tryCatch(session$userData$ai$api_questions$unsaved(), error = function(e) 0L)
-    if (!answers && length(nq) == 1L && nq > 0L) {
+    nq <- shiny::isolate(ai_unsaved())
+    if (!answers && nq > 0L) {
       to_open(d)
       return(shiny::showModal(shiny::modalDialog(
         title = t("Answers to the AI's questions are not saved"),
@@ -1379,13 +1808,14 @@
                         rv$study$meta$study_id),
         sprintf(t("Save them and open %s, or open it without saving them (they are kept as a draft: opening %s again offers them back)."),
                 d$study_id, rv$study$meta$study_id),
+        leaving_note(),
         footer = shiny::tagList(
           shiny::modalButton(t("Cancel")),
           .btn("open_discard", t("Open without saving"),
                class = "btn-outline-secondary"),
           .btn("open_save", t("Save and open"), class = "btn-primary")))))
     }
-    open_now(d)
+    leave_ask(function() open_now(d))
   }
   to_open <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$open_answers_go, {
@@ -1394,7 +1824,7 @@
   })
   shiny::observeEvent(input$open_save, {
     shiny::removeModal()
-    if (isTRUE(do_save())) open_now(to_open())
+    do_save(then = function() open_now(to_open()), leaves = "open")
   })
   shiny::observeEvent(input$open_discard, {
     shiny::removeModal()
@@ -1410,8 +1840,30 @@
       note <- .old_codelists_note(s$path)
       if (!is.null(note)) notify(t(note), "warning")
       rv$studies_ver <- rv$studies_ver + 1L
-      bslib::nav_select("nav", "outputs")
+      # (`then`: from the message of an AI send that ended, its result)
+      if (identical(attr(d, "then"), "ai_job")) see_ai_job() else {
+        session$sendCustomMessage("rp-opening", TRUE)
+        bslib::nav_select("nav", "outputs")
+      }
     }
+  }
+  see_ai_job <- function() {
+    go("ai")
+    bslib::nav_select("ai-step", "requests")
+  }
+  # an AI send seen from the whole app (6-6-1-18-1 to -4, ai_job_notice.R)
+  if (.ai_drafts_on()) {
+    open_study_now <- shiny::reactive(if (has_study()) rv$study$meta$study_id)
+    ai_job_notice_server(
+      input, session, t, open_id = open_study_now, jobs = session$userData$ai$api_jobs$jobs,
+      known = function(id) id %in% c(open_study_now(), studies()$study_id),
+      see = function(id) {
+        if (identical(id, open_study_now())) return(see_ai_job())
+        d <- studies()
+        d <- d[d$study_id %in% id, , drop = FALSE][1L, ]
+        attr(d, "then") <- "ai_job"
+        open_row(d)
+      })
   }
   shiny::observeEvent(input$open_study, open_row(selected_study()))
   shiny::observeEvent(input$open_study2, open_row(shown_study()))
@@ -1442,21 +1894,13 @@
       shiny::conditionalPanel(
         "input.ns_from == 'ai_sample'",
         shiny::p(class = "small text-muted",
-                 t("Makes the study now (its TOC and shells in docs/, the ADaM in data/adam, the SAP in ai/docs/) and opens it in the AI tab's step 1 with them filled in."))),
+                 t("Makes the study now (its TOC, shells and SAP in docs/, the ADaM in data/adam) and opens it in the AI tab's step 1 with them filled in."))),
       shiny::conditionalPanel(
         "input.ns_from == 'study'",
         shiny::selectInput("ns_src", t("Copy from"),
                            stats::setNames(studies()$study_id,
                                            studies()$study_id))),
-      # (the sample comes with its own copy; a study copied takes the copy of
-      # the study it is copied from, when it has one)
-      shiny::conditionalPanel(
-        "input.ns_from != 'sample'",
-        .series_select_input("ns_series", t, width = "100%"),
-        shiny::conditionalPanel(
-          "input.ns_from == 'study'",
-          shiny::p(class = "small text-muted",
-                   t("A study with its own copy of the series gives the new study that copy, as it is.")))),
+      .new_study_series_ui(t),
       shiny::textInput("ns_id",
                        t("Study ID (the folder name: letters, digits . _ -)"),
                        value = switch(from, sample = next_sample_id(),
@@ -1503,6 +1947,11 @@
     msg <- ns_id_problem(input$ns_id)
     if (!is.null(msg)) shiny::div(class = "small text-danger mb-2", msg)
   })
+  output$ns_series_copied <- shiny::renderUI({
+    d <- studies()
+    path <- d$path[match(shiny::req(input$ns_src), d$study_id)]
+    if (!is.na(path)) .series_copied_input(path, t)
+  })
   # the sample suggests its own ID; another choice leaves the field to you
   shiny::observeEvent(input$ns_from, {
     id <- trimws(input$ns_id %||% "")
@@ -1528,6 +1977,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (ai_unsaved_stop() || leave_stop()) return()
     # the AI sample: the study made at once from its materials
     # (tfl_ai_study_init) and opened; the AI tab's step 1 filled with them
     if (identical(input$ns_from, "ai_sample")) {
@@ -1570,7 +2020,7 @@
       # (the series: the copied study's own copy, else the one chosen)
       ser <- .study_series_copy_of(src$planner)$series
       made <- guarded(create_study(
-        trimws(input$ns_id), series = if (length(ser)) ser[[1L]] else input$ns_series,
+        trimws(input$ns_id), series = if (length(ser)) ser else if (is.null(src)) input$ns_series else input$ns_series_src,
         title = blank(input$ns_title), compound = blank(input$ns_compound),
         phase = blank(input$ns_phase),
         description = blank(input$ns_description), planner = src$planner,
@@ -1588,6 +2038,11 @@
     set_study(s)
     if (identical(input$ns_from, "sample")) rv$next_steps <- TRUE
     notify(sprintf(t("Created %s"), s$meta$study_id))
+    # (what the study copied from has and the copy needs, until it is closed)
+    for (m in switch(input$ns_from, study = .study_copy_left(src$planner, t),
+                     empty = .home_setup_left(input$ns_series, t = t))) {
+      notify(m, "warning", duration = Inf)
+    }
     bslib::nav_select("nav", "outputs")
   })
   # -- the next steps, once: after the sample is made, where to look ------
@@ -1848,15 +2303,10 @@
       if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
-  # the study's rounding: options.yml's `rounding:` (a study with no spec
-  # yet: its study sheet's key, which the bridge writes there)
+  # the study's rounding: options.yml's `rounding:`
   shiny::observeEvent(input$rounding, {
     v <- input$rounding
     if (!nzchar(v) || identical(.forced_rounding(rv$p), v)) return()
-    if (is.null(rv$p$spec)) {
-      rv$p$study[["rounding"]] <- v
-      return()
-    }
     p2 <- guarded(.spec_set_rounding(rv$p, v))
     if (!is.null(p2)) rv$p <- p2
   }, ignoreInit = TRUE)
@@ -1865,7 +2315,8 @@
     v <- trimws(input$study_treatment)
     v <- if (nzchar(v)) v else NA_character_
     if (!identical(.study_setting(rv$p, "treatment"), v)) {
-      rv$p$study[["treatment"]] <- v
+      p2 <- guarded(.spec_set_study_value(rv$p, c("settings", "treatment"), v))
+      if (!is.null(p2)) rv$p <- p2
     }
   }, ignoreInit = TRUE)
   shiny::observeEvent(input$study_folder, .open_folder(rv$study$path))
@@ -1937,6 +2388,7 @@
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first, then choose the file again."), "warning"))
     }
+    if (leave_stop()) return()
     # (the import from Excel is off: a workbook stops here, in one sentence)
     if (!.xlsx_import && any(.is_workbook(f$name))) {
       return(notify(t("The import from Excel is not available: edit the YAML files or the app."), "warning"))
@@ -1989,6 +2441,7 @@
     if (isTRUE(dirty())) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
+    if (leave_stop()) return()
     shiny::removeModal()
     s <- guarded(try_study(if (!is.null(im$backup)) {
       restore_spec_backup(rv$study$meta$study_id, im$backup, parts = parts)
@@ -1997,7 +2450,7 @@
     if (is.null(s)) return()
     say_save_notes(s$path)
     rv$study <- s
-    rv$p <- rv$saved <- .study_spec_keys(s$planner)
+    rv$p <- rv$saved <- s$planner
     rv$meta <- rv$saved_meta <- s$meta[.study_fields()]
     backup <- sub(paste0("^", s$path, "/"), "", s$backup)
     rv$spec <- list(status = "imported", parts = parts, outputs = s$spec$outputs,
@@ -2082,43 +2535,44 @@
     })
 
   # -- the report chosen in the sidebar --------------------------------
-  # (a report the server chose -- added, copied: after_id_change() -- not
-  # come back from the page yet is the one: drawn again meanwhile, the
-  # list must not send the page's old one -- the report before would be
-  # drawn between, #440)
-  tgt_sent <- new.env()
+  # (the page's word: the server's own choice, report_choose(), is over)
   shiny::observeEvent(input$target, {
-    tgt_sent$v <- NULL
+    if (!input$target %in% c("", tgt_sent()$was)) tgt_sent(NULL)
   }, priority = 200)
-  # (the pick, while it is the page's news: none once the page shows it or
-  # after 3 s -- the page sends nothing when it already showed that report)
-  tgt_pick <- function() {
-    v <- tgt_sent$v
-    if (is.null(v)) return(NULL)
-    if (identical(shiny::isolate(input$target), v) ||
-        difftime(Sys.time(), tgt_sent$t %||% Sys.time(), units = "secs") > 3) {
-      tgt_sent$v <- NULL
-      return(NULL)
-    }
-    v
-  }
+  # The list is drawn again at every change of the study (rv$ver).  It says
+  # which report is chosen only when the server chooses one itself -- the
+  # first fill (the start report), a report added or copied (rv$want, the
+  # page's news tgt_pick()), or when the page's choice is no longer in the
+  # list; otherwise the page keeps its own choice: what the server read of it
+  # (input$target) can be behind a pick still on its way, and sent back it
+  # replaced the pick (#1064, #1469).  A list that reads as the last one sent
+  # is not sent; another one goes without a choice, and the page sets it
+  # keeping its own (.target_choices_js).
+  tgt_last <- new.env()
   shiny::observe({
     rv$ver
     p <- shiny::isolate(rv$p)
     ids <- if (is.null(p)) character() else output_ids(p)
-    cur <- tgt_pick() %||% shiny::isolate(input$target)
-    ch <- if (is.null(p)) c("-" = .all_rows) else
-      stats::setNames(list(
-        stats::setNames(ids, ids),
-        stats::setNames(c(.default_rows, .all_rows),
-                        c(t("Study standard"), t("ALL (every row)")))),
-        c(t("Reports"), t("Rows for every report (ARD, Page)")))
-    vals <- c(ids, .default_rows, .all_rows)
+    pick <- shiny::isolate(tgt_pick())
+    cur <- pick %||% shiny::isolate(input$target)
+    ch <- if (is.null(p)) c("-" = .no_rows) else
+      c(if (!length(ids)) c("-" = .no_rows), stats::setNames(list(
+        stats::setNames(ids, ids), .default_rows), c(t("Reports"), t("Study standard"))))
+    vals <- c(ids, .default_rows, if (!length(ids)) .no_rows)
     want <- shiny::isolate(rv$want)
     rv$want <- NULL
+    # (a study just opened that has no report: nothing chosen)
+    if (length(want) && is.na(want) && !length(ids)) want <- .no_rows
+    server_chose <- (length(want) && !is.na(want) && want %in% vals) || !is.null(pick)
+    if (!server_chose && !is.null(tgt_last$ch) && !is.null(cur) && cur %in% vals) {
+      if (!identical(ch, tgt_last$ch)) session$sendCustomMessage("rp-target-choices", .target_choices_msg(ch))
+      tgt_last$ch <- ch
+      return()
+    }
     sel <- if (length(want) && !is.na(want) && want %in% vals) want else
       if (!is.null(cur) && cur %in% vals) cur else
-        if (length(ids)) ids[1L] else .default_rows
+        if (length(ids)) ids[1L] else .no_rows
+    tgt_last$ch <- ch
     shiny::updateSelectInput(session, "target", choices = ch, selected = sel)
   })
   # the Template series card (R/srv_series.R)
@@ -2169,3 +2623,34 @@ $(document).on('click', '.tp-copy-error', function() {
   }
 });
 "
+
+# The report list as the page sets it (.target_choices_js): the groups
+# (label, values and their labels), from the choices of updateSelectInput()
+# -- a plain vector (no study: one row) is one group of no label
+.target_choices_msg <- function(ch) {
+  grp <- function(label, v) list(label = label, values = I(unname(as.character(v))),
+                                 labels = I(names(v) %||% unname(as.character(v))))
+  if (is.list(ch)) {
+    unname(Map(grp, names(ch), ch))
+  } else {
+    list(grp(NA_character_, ch))
+  }
+}
+
+# The page's half: new options for the report select, its own choice kept and
+# nothing sent to the server (silent: no change event, so no "nothing
+# chosen" in between)
+.target_choices_js <- paste(
+  "Shiny.addCustomMessageHandler('rp-target-choices', function(groups) {",
+  "  var el = document.getElementById('target'), s = el && el.selectize;",
+  "  if (!s) return;",
+  "  var cur = s.getValue();",
+  "  s.clear(true); s.clearOptions(true); s.clearOptionGroups();",
+  "  groups.forEach(function(g) {",
+  "    var gid = g.label === null ? null : String(g.label);",
+  "    if (gid !== null) s.addOptionGroup(gid, {label: gid, value: gid});",
+  "    g.values.forEach(function(v, i) {",
+  "      var o = {value: v, label: g.labels[i]}; if (gid !== null) o.optgroup = gid; s.addOption(o); }); });",
+  "  s.refreshOptions(false);",
+  "  if (cur && s.options[cur]) s.setValue(cur, true);",
+  "});", sep = "\n")

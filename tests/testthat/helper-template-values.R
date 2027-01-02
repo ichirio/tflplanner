@@ -18,7 +18,8 @@ template_value_cases <- function(path, dat) {
   param_of <- list(f_trend = first(dat$advs$PARAMCD), f_box = first(dat$advs$PARAMCD),
                    t_by_visit = first(dat$advs$PARAMCD), f_km = first(dat$adtte$PARAMCD),
                    f_km_fn = first(dat$adtte$PARAMCD), f_forest_hr = first(dat$adtte$PARAMCD),
-                   t_lab_shift = first(dat$adlb$PARAMCD), t_lab_shift_grade = first(dat$adlb$PARAMCD),
+                   t_lab_shift = first(dat$adlb$PARAMCD), t_lab_by_visit = first(dat$adlb$PARAMCD),
+                   t_vs_by_visit = first(dat$advs$PARAMCD), t_lab_shift_grade = first(dat$adlb$PARAMCD),
                    t_response = "BOR", t_survival = first(dat$adtte$PARAMCD))
   # (what a template's required fields still lack: f_rate_plot's row, with its id,
   # f_scatter_ref's one record a subject)
@@ -54,6 +55,8 @@ template_value_cases <- function(path, dat) {
       if (!is.null(v)) args[[x$name]] <- v
     }
     args[names(extra_of[[short]])] <- extra_of[[short]]
+    # (the maximum severity table has no control group to compare: ref_group excludes worst_var)
+    if (short == "t_ae_sev_soc_pt") args$ref_group <- NULL
     list(id = paste0("X-", gsub("_", "-", short)), short = short, kind = tp$kind[i],
          name = n, args = args)
   })

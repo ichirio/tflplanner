@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/l_records.yml
 # Purpose: To list the records of one dataset, one row a record, in the
 # columns and the order given (ADSL variables can be added to the records).
@@ -99,7 +100,7 @@ params:
     input: table
     columns:
       vars: {label: {en: "Variables", ja: "変数"}, type: list<column>, input: pick, choices: vars(lst_sub), ordered: true,
-             required: true, description: The variables of the column, stacked in the cell.}
+             required: true, description: "The variables of the column, stacked in the cell."}
       label: {label: {en: "Label", ja: "ラベル"}, type: string, input: text, description: The column's heading; empty for the variables' names.}
       width: {label: {en: "Width", ja: "幅"}, type: number, input: text, description: The most characters a line of the column holds.}
       collapse_repeats: {label: {en: "Print repeats once", ja: "繰り返しは 1 回だけ"}, type: logical, input: pick, description: A value printed once while it repeats (a subject's id).}
@@ -150,18 +151,6 @@ params:
     step: content
     tier: other
     description: The most rows a page holds.
-  formats:
-    type: map<string,number|string>
-    input: table
-    columns: {key: {label: {en: "Statistic", ja: "統計量"}}, value: {label: {en: "Format", ja: "書式"}}}
-    choices: stats
-    free: true
-    default: !series formats
-    step: analysis
-    tier: other
-    description: The decimals (or the format) of each statistic (a listing counts
-      nothing; kept as every template has it).
-      A report's names go over the series' formats; `!unset` removes one.
 derive:
   # the printed columns, one listing_col a row of `columns`
   listing_cols:
@@ -187,8 +176,10 @@ derive:
     else: {max_rows: "{max_rows}"}
 check:
   - fail: {if: "{by_block}", then: "{by_many}"}
+    marks: [by_break, by]
     message: "by_break: block needs exactly one `by` variable; got {by_text}."
   - fail: {if: "{by_heading}", then: "{by_block}"}
+    marks: [by_heading, by_break]
     message: "by_heading is not used with by_break: block (a block has no page name)."
 data:
   - id: adsl_sub

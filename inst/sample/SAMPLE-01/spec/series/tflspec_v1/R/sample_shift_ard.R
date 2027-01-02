@@ -72,6 +72,10 @@ sample_shift_ard <- function(data, by, defs, param_var = "PARAMCD",
                              missing = TRUE, missing_text = "Missing",
                              baseline_total = TRUE, post_total = FALSE, overall = FALSE) {
   by <- all.vars(substitute(by))
+  # (`overall`: a subject under several treatments would count once for each)
+  if (isTRUE(overall) && "USUBJID" %in% names(data) && all(by %in% names(data))) {
+    data <- values_one_group(data, "USUBJID", by, "sample_shift_ard()", "a Total column")
+  }
   # (the conditions as a report gives them: a list of rows, each a map)
   if (!is.data.frame(defs)) {
     cols <- c("analysis_id", "param", "where", "label", "order")

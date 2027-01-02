@@ -148,8 +148,8 @@ test_that("a document already in ai/docs/ and named from there is kept, not copi
                       adam = "adam", quiet = TRUE, size = 3L, docs = sap)
   expect_identical(readLines(sap, encoding = "UTF-8"), c("# SAP", "", "the analysis sets"))
   expect_identical(r$agent_files, "ai/docs/sap.md")
-  # a study's own docs/ too: copied into ai/docs/, the agent's folder
-  # (#528), a workbook with its text beside it
+  # a study's own docs/ too: it stays there (6-2-3-4-4), its text for the agent in
+  # ai/docs/, the agent's folder (#528): a workbook as text, a .md as a copy
   dir.create(file.path(d, "docs"))
   own <- file.path(d, "docs", "notes.md")
   writeLines(c("# Notes", "", "a rule"), own)
@@ -161,12 +161,13 @@ test_that("a document already in ai/docs/ and named from there is kept, not copi
                        adam = "adam", quiet = TRUE, size = 3L, docs = c(own, xl), overwrite = TRUE)
   expect_setequal(r2$agent_files, c("ai/docs/notes.md", "ai/docs/guide.md"))
   expect_true(file.exists(file.path(d, "ai", "docs", "notes.md")))
-  expect_true(file.exists(file.path(d, "ai", "docs", "guide.xlsx")))
+  expect_false(file.exists(file.path(d, "ai", "docs", "guide.xlsx")))
+  expect_true(file.exists(xl))
   expect_match(paste(readLines(file.path(d, "ai", "docs", "guide.md"), encoding = "UTF-8"), collapse = "\n"),
                "| Baseline | last before dose |", fixed = TRUE)
   ag <- paste(readLines(file.path(d, "ai", "AGENTS.md"), encoding = "UTF-8"), collapse = "\n")
   # (AGENTS.md's paths from ai/)
-  expect_match(ag, "`docs/notes.md`, `docs/guide.md` (the text of docs/guide.xlsx).", fixed = TRUE)
+  expect_match(ag, "`docs/notes.md` (the text of ../docs/notes.md), `docs/guide.md` (the text of ../docs/guide.xlsx).", fixed = TRUE)
   # the helper itself: the same file by another spelling, a folder target, a real copy
   f <- file.path(root, "a.txt"); writeLines("keep", f)
   expect_true(.file_copy_safe(f, file.path(root, ".", "a.txt")))
@@ -196,13 +197,15 @@ test_that("tfl_ai_prepare(docs = ): a workbook document placed as text beside it
   copy_series_templates(d, series = "tflspec_v1")
   r <- tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
                       adam = "adam", quiet = TRUE, size = 3L, docs = c(xl, note))
-  expect_true(file.exists(file.path(d, "ai", "docs", "data-guide.xlsx")))
+  # (the original stands in the study's docs/; ai/docs/ has only its text)
+  expect_true(file.exists(file.path(d, "docs", "data-guide.xlsx")))
+  expect_false(file.exists(file.path(d, "ai", "docs", "data-guide.xlsx")))
   expect_true(file.exists(file.path(d, "ai", "docs", "data-guide.md")))
   expect_match(paste(readLines(file.path(d, "ai", "docs", "data-guide.md"), encoding = "UTF-8"), collapse = "\n"),
                "| Baseline | last before dose |", fixed = TRUE)
   expect_setequal(r$agent_files, c("ai/docs/data-guide.md", "ai/docs/sap.md"))
   ag <- paste(readLines(file.path(d, "ai", "AGENTS.md"), encoding = "UTF-8"), collapse = "\n")
-  expect_match(ag, "`docs/data-guide.md` (the text of docs/data-guide.xlsx), `docs/sap.md`.", fixed = TRUE)
+  expect_match(ag, "`docs/data-guide.md` (the text of ../docs/data-guide.xlsx), `docs/sap.md` (the text of ../docs/sap.md).", fixed = TRUE)
 })
 
 test_that("the agent's folder is ai/ alone: its paths from there, the study's facts, a workspace (#528)", {
@@ -268,4 +271,116 @@ test_that("6-2-3-4-1, 6-2-3-4-2: the AI tab's docs help names every format tfl_a
       expect_match(help, sprintf("\\.%s(?![a-z])", ext), perl = TRUE, info = paste(lang, ext))
     }
   }
+})
+
+# ---- 6-2-3-4-4: the documents stand in the study's docs/ -------------------------
+
+# a study with ADaM, its series, and a prepare of the documents `docs`
+docs_study <- function() {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- file.path(withr::local_tempdir(.local_envir = parent.frame()), "study")
+  dir.create(file.path(d, "adam"), recursive = TRUE)
+  for (x in c("adsl", "adae")) {
+    haven::write_xpt(tflspec:::.ai_chr(getExportedValue("tflspec", x)), file.path(d, "adam", paste0(x, ".xpt")))
+  }
+  copy_series_templates(d, series = "tflspec_v1")
+  d
+}
+docs_prepare <- function(d, docs, ...) {
+  tfl_ai_prepare(unit = "toc", d, system.file("ai", "example", "onco_toc_shell.xlsx", package = "tflplanner"),
+                 adam = "adam", quiet = TRUE, size = 3L, docs = docs, ...)
+}
+page <- function(path, text) writeLines(c("<html><body>", paste0("<h1>", text, "</h1>"), "</body></html>"), path)
+
+test_that("6-2-3-4-4: a document from outside stands in docs/, ai/docs/ holds only its text; a .md by hand has a copy there", {
+  d <- docs_study()
+  out <- withr::local_tempdir()
+  page(sap <- file.path(out, "sap.html"), "SAP v1")
+  writeLines(c("# Notes", "", "a rule"), note <- file.path(out, "notes.md"))
+  r <- docs_prepare(d, c(sap, note))
+  expect_true(file.exists(file.path(d, "docs", "sap.html")))
+  expect_true(file.exists(file.path(d, "docs", "notes.md")))
+  expect_false(file.exists(file.path(d, "ai", "docs", "sap.html")))
+  expect_match(paste(readLines(file.path(d, "ai", "docs", "sap.md"), encoding = "UTF-8"), collapse = "\n"), "# SAP v1", fixed = TRUE)
+  expect_identical(readLines(file.path(d, "ai", "docs", "notes.md"), encoding = "UTF-8"), c("# Notes", "", "a rule"))
+  expect_setequal(r$agent_files, c("ai/docs/sap.md", "ai/docs/notes.md"))
+  # (the agent's file says which original a text stands for, and that it is outside ai/)
+  ag <- paste(readLines(file.path(d, "ai", "AGENTS.md"), encoding = "UTF-8"), collapse = "\n")
+  expect_match(ag, "(the text of ../docs/sap.html)", fixed = TRUE)
+  # (a document already in the study's docs/ stays where it is)
+  r2 <- docs_prepare(d, file.path(d, "docs", "sap.html"), overwrite = TRUE)
+  expect_identical(r2$agent_files, "ai/docs/sap.md")
+  expect_false(file.exists(file.path(d, "docs", "docs")))
+})
+
+test_that("6-2-3-4-4: a study made earlier goes on: a document in ai/docs/ stays there, nothing moved, its text beside it", {
+  d <- docs_study()
+  dir.create(file.path(d, "ai", "docs"), recursive = TRUE)
+  page(old <- file.path(d, "ai", "docs", "sap.html"), "SAP earlier")
+  before <- unname(tools::md5sum(old))
+  expect_no_message(r <- docs_prepare(d, old))
+  expect_identical(unname(tools::md5sum(old)), before)
+  expect_false(file.exists(file.path(d, "docs", "sap.html")))
+  expect_true(file.exists(file.path(d, "ai", "docs", "sap.md")))
+  expect_identical(r$agent_files, "ai/docs/sap.md")
+  ag <- paste(readLines(file.path(d, "ai", "AGENTS.md"), encoding = "UTF-8"), collapse = "\n")
+  expect_match(ag, "(the text of docs/sap.html)", fixed = TRUE)
+  # (step 1 lists it for such a study, and the send finds its text)
+  expect_identical(basename(.ai_docs_in_study(d)), "sap.html")
+  expect_match(paste(.ai_api_docs(d)$text, collapse = ""), "SAP earlier", fixed = TRUE)
+})
+
+test_that("6-2-3-4-4: a second document of the same name stops, saying how to replace it; the same file does not", {
+  d <- docs_study()
+  out <- withr::local_tempdir()
+  page(sap <- file.path(out, "sap.html"), "SAP v1")
+  docs_prepare(d, sap)
+  # (the same file again)
+  expect_no_error(docs_prepare(d, sap, overwrite = TRUE))
+  # (another file of that name)
+  other <- withr::local_tempdir()
+  page(sap2 <- file.path(other, "sap.html"), "SAP v2")
+  expect_error(docs_prepare(d, sap2, overwrite = TRUE), "To replace it, put the new file over docs/sap.html", fixed = TRUE)
+  # (two documents that give one file in ai/docs/)
+  writeLines("# same", md <- file.path(out, "sap.md"))
+  expect_error(docs_prepare(d, c(sap, md), overwrite = TRUE), "Two documents give the same file sap.md", fixed = TRUE)
+})
+
+test_that("6-2-3-4-4: a new version put over docs/sap.html: its text is made anew (the older text is replaced)", {
+  d <- docs_study()
+  out <- withr::local_tempdir()
+  page(sap <- file.path(out, "sap.html"), "SAP v1")
+  docs_prepare(d, sap)
+  txt <- file.path(d, "ai", "docs", "sap.md")
+  orig <- file.path(d, "docs", "sap.html")
+  # (the text made some time ago, the original older still)
+  Sys.setFileTime(txt, Sys.time() - 600)
+  Sys.setFileTime(orig, Sys.time() - 1200)
+  expect_length(.ai_docs_refresh(d), 0L)
+  # (put over: the new file is newer than the text)
+  page(orig, "SAP v2")
+  expect_message(got <- .ai_docs_refresh(d), "docs/sap.html is newer than its text: ai/docs/sap.md was made again.", fixed = TRUE)
+  expect_identical(got, "ai/docs/sap.md")
+  expect_match(paste(readLines(txt, encoding = "UTF-8"), collapse = "\n"), "# SAP v2", fixed = TRUE)
+  expect_length(.ai_docs_refresh(d), 0L)
+  # (the send reads the new text)
+  Sys.setFileTime(txt, Sys.time() - 600)
+  page(orig, "SAP v3")
+  expect_message(x <- .ai_api_docs(d), "was made again", fixed = TRUE)
+  expect_match(paste(x$text, collapse = ""), "SAP v3", fixed = TRUE)
+})
+
+test_that("6-2-3-4-4: step 1 lists a study's documents of docs/, not its workbooks or define.xml; those of an earlier ai/docs/ too", {
+  d <- withr::local_tempdir()
+  dir.create(file.path(d, "docs"))
+  dir.create(file.path(d, "ai", "docs"), recursive = TRUE)
+  for (f in c("toc.xlsx", "shells.xlsx", "adam_spec.xlsx", "define.xml", "sap.docx", "notes.md", "x.zzz")) {
+    writeLines("x", file.path(d, "docs", f))
+  }
+  writeLines("x", file.path(d, "ai", "docs", "older.pdf"))
+  writeLines("x", file.path(d, "ai", "docs", "sap.md"))      # the text made of a document
+  writeLines("x", file.path(d, "ai", "docs", "notes.md"))    # the copy of one in docs/
+  expect_setequal(sub(paste0(normalizePath(d, "/"), "/"), "", .ai_docs_in_study(d), fixed = TRUE),
+                  c("docs/sap.docx", "docs/notes.md", "ai/docs/older.pdf"))
 })

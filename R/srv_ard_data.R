@@ -13,6 +13,7 @@
   step2_focus <- shiny::reactiveVal("analysis")
   output$adata_detail <- shiny::renderUI(adata_form_ui())
   adata_close <- function() {
+    adata_drv$drop()
     step2_focus("analysis")
     adata_form_ui(NULL)
     adata_edit(NULL)
@@ -36,7 +37,7 @@
     c(intersect(mine, ids), setdiff(ids, mine))
   }
   adata_pop_ds <- function() {
-    ds <- unique(stats::na.omit(rv$p$ard$populations$dataset))
+    ds <- unique(stats::na.omit(.study_rows(rv$p, "populations")$dataset))
     if (length(ds)) ds else tflspec::.subject_data()
   }
   # the rows kept: the condition builder (a condition rows cannot hold
@@ -66,6 +67,14 @@
       if (.is_blank(ds)) NULL else an_data(ds)
     }),
     lang = lang)
+  adata_unfinished <- function() if (!is.null(adata_form_ui())) adata_drv$unfinished()
+  # (what is typed and in no part of the study: a column being made, an added
+  # analysis not in the report yet, R/srv_analysis_card.R; and both let go)
+  typed_unfinished <- function() c(adata_unfinished(), acard_unfinished())
+  typed_drop <- function() {
+    adata_drv$drop()
+    acard_drop()
+  }
   adata_derive_now <- function() {
     v <- adata_drv$text()
     if (is.na(v)) "" else v
@@ -86,14 +95,14 @@
     e <- adata_edit()
     shiny::req(!is.null(e), adata_fresh(e), identical(input$adata_id, e$suggested))
     root <- adata_root(input$adata_from)
-    nm <- .adata_name_from(root, adata_where_now(), rv$p$ard$populations,
+    nm <- .adata_name_from(root, adata_where_now(), .study_rows(rv$p, "populations"),
                            pop = adata_pop_name())
     # taken, or nothing to name it after: the usual suggestion for its data
     if ((is.na(nm) || nm %in% .adata_taken_names(rv$p, ard_target())) && !.is_blank(root)) {
       nm <- .adata_suggest(rv$p, ard_target(), root, adata_pop_name(), adata_where_now())
     }
     if (!is.na(nm) && !identical(nm, input$adata_id)) {
-      shiny::updateTextInput(session, "adata_id", value = nm)
+      .text_unless_typed(session, "adata_id", nm)
       e$suggested <- nm
       adata_edit(e)
     }
@@ -118,7 +127,7 @@
   adata_flags_undefined <- function(from) {
     if (.is_blank(from)) return(character())
     d <- tryCatch(an_data(adata_root(from)), error = function(e) NULL)
-    .tpl_flags_undefined(d, rv$p$ard$populations)
+    .tpl_flags_undefined(d, .study_rows(rv$p, "populations"))
   }
   adata_pop_choices <- function(from) {
     o <- adata_pop_options(from)
@@ -157,7 +166,7 @@
     e$legacy_pop <- blank_na(r$population_id)
     where <- blank_na(r$where)
     if (nzchar(e$legacy_pop) && .is_blank(r$subjects_in)) {
-      po <- p$ard$populations
+      po <- .study_rows(p, "populations")
       w2 <- .cond_put_pop(where, po$where[match(e$legacy_pop, po$population_id)])
       if (!is.na(w2)) {
         where <- w2
@@ -169,17 +178,20 @@
       ad$data_id[seq_len(match(old, ad$data_id) - 1L)]
     bar <- function(v) .split_bar(v)
     cands <- adata_subject_cands(old)
-    if (!.is_blank(r$subjects_in) && !r$subjects_in %in% cands) cands <- c(r$subjects_in, cands)
+    # the data whose subjects it keeps, as the program makes it: `none`, and
+    # a row that says nothing (the report's adsl_sub), read as they work
+    keeps <- if (!is.null(old)) .adata_subjects(ad)[match(old, ad$data_id)] else .blank_na(r$subjects_in)
+    if (!is.na(keeps) && !keeps %in% cands) cands <- c(keeps, cands)
     # kept to the report's analysis set's subjects (adsl_<set>), if it is one
     rp_data <- {
       rp <- report_population(p, ard_target() %||% "")
-      pds <- p$ard$populations$dataset[match(rp, p$ard$populations$population_id)]
+      pds <- .study_rows(p, "populations")$dataset[match(rp, .study_rows(p, "populations")$population_id)]
       if (is.na(rp)) NA else .adata_same_as(ad, if (is.na(pds)) tflspec::.subject_data() else pds, rp, NA, NA)
     }
-    subj_now <- if (!.is_blank(r$subjects_in)) r$subjects_in else
+    subj_now <- if (!is.na(keeps)) keeps else
       if (!is.na(rp_data) && rp_data %in% cands) rp_data else if (length(cands)) cands[1L] else ""
     # kept to them: as it is; a new one, unless it is itself one row a subject
-    subj_on <- if (!is.null(old) || !is.null(e$name)) !.is_blank(r$subjects_in) else
+    subj_on <- if (!is.null(old) || !is.null(e$name)) !is.na(keeps) else
       length(cands) > 0L && !adata_root(r$from) %in% adata_pop_ds()
     e$cands <- cands
     adata_edit(e)
@@ -198,7 +210,7 @@
     adata_pop_cur(pop_now)
     adata_cond_value(if (.is_blank(where)) NA_character_ else where)
     adata_cond_key(shiny::isolate(adata_cond_key()) + 1L)
-    ds <- p$ard$datasets$dataset
+    ds <- .study_rows(p, "datasets")$dataset
     from_ch <- c(stats::setNames(ds, ds),
                  stats::setNames(above, sprintf(t("%s (analysis data)"), above)))
     # what the sheet says, though the form has no such choice: kept as it is
@@ -330,7 +342,7 @@
     subj <- subj %||% ""
     if (!nzchar(subj)) return(character())
     ad <- .adata_rows(rv$p, ard_target())
-    made <- trimws(sub("=.*$", "", .split_bar(ad$derive[match(subj, ad$data_id)])))
+    made <- trimws(sub("=.*$", "", tflspec::.split_bar(ad$derive[match(subj, ad$data_id)])))
     unique(c(adata_cols(adata_root(subj)), made))
   }
   adata_subj_value <- function() {
@@ -338,6 +350,22 @@
     if (!isTRUE(input$adata_subj_on) || !length(e$cands)) return(NA_character_)
     v <- input$adata_subj %||% ""
     if (nzchar(v) && v %in% e$cands) v else e$cands[1L]
+  }
+  # ... as the sheet's cell (`subjects_in`): a row that says nothing stays so
+  # while that means what the box says; unticked, a records data says `none`
+  # (nothing written would be read as kept to the report's subjects); one of
+  # an analysis set, or of the subjects' own dataset, says nothing
+  adata_subj_cell <- function(p, subjects, pop, from) {
+    e <- adata_edit()
+    ad <- .adata_rows(p, ard_target())
+    i <- if (is.null(e$old)) NA_integer_ else match(e$old, ad$data_id)
+    if (!is.na(i) && .is_blank(ad$subjects_in[i]) && identical(.adata_subjects(ad)[i], subjects)) return(NA_character_)
+    if (!is.na(subjects)) return(subjects)
+    # (made from another analysis data: that one's subjects)
+    if (!.is_blank(pop) || !length(e$cands) || from %in% ad$data_id || adata_root(from) %in% adata_pop_ds()) {
+      return(NA_character_)
+    }
+    "none"
   }
   shiny::observeEvent(list(input$adata_subj_on, input$adata_subj), {
     shiny::req(!is.null(adata_edit()))
@@ -368,7 +396,7 @@
     v <- adata_pop_cur()
     if (!startsWith(v, "pop:")) v <- adata_pop_of_where(where, input$adata_from %||% "")
     pop <- if (startsWith(v, "pop:")) substring(v, 5L) else NA_character_
-    ps <- .cond_take_pop(where, rv$p$ard$populations, pop)
+    ps <- .cond_take_pop(where, .study_rows(rv$p, "populations"), pop)
     # another dataset's flag that is not the set's for every subject (or
     # missing there): a condition, not the set
     dis <- if (!is.na(ps$pop)) adata_pop_disagrees(ps$pop)
@@ -381,7 +409,7 @@
   # dataset (0: the same; NA: a column is missing; NULL: not that case)
   adata_pop_disagrees <- function(pop) {
     if (is.na(pop)) return(NULL)
-    po <- rv$p$ard$populations
+    po <- .study_rows(rv$p, "populations")
     k <- match(pop, po$population_id)
     root <- adata_root(input$adata_from %||% "")
     if (is.na(k) || .is_blank(root) || identical(root, po$dataset[k])) return(NULL)
@@ -400,7 +428,7 @@
     pop <- substring(v, 5L)
     n <- adata_pop_disagrees(pop)
     shiny::req(!is.null(n), n != 0L)
-    po <- rv$p$ard$populations
+    po <- .study_rows(rv$p, "populations")
     k <- match(pop, po$population_id)
     root <- adata_root(input$adata_from %||% "")
     shiny::div(class = "alert alert-warning small py-1 mb-2",
@@ -462,6 +490,7 @@
     if (!is.na(code)) {
       pop <- subjects <- where <- add <- derive <- keep <- distinct <- NA
     }
+    if (is.na(code)) subjects <- adata_subj_cell(p, subjects, pop, from)
     p <- set_analysis_data(p, ard_target(), id, from = from, population_id = pop, subjects_in = subjects,
                            where = where, add = add,
                            derive = derive, keep = keep,
@@ -470,14 +499,15 @@
     suppressWarnings(.ard_spec(p$ard))
     p
   }
-  shiny::observeEvent(input$ard_adata_new, {
+  shiny::observeEvent(input$ard_adata_new, leave_ask(function() {
+    adata_take()
     tg <- ard_target()
     shiny::req(has_study(), tg)
     p <- rv$p
     adata_pick(NULL)
     # the first one is the subjects' (ADSL); then the data kept to them
     subj <- .adata_subject_level(p, ard_target())
-    ds <- p$ard$datasets$dataset
+    ds <- .study_rows(p, "datasets")$dataset
     pop_ds <- intersect(adata_pop_ds(), ds)
     from <- if (!length(subj) && length(pop_ds)) pop_ds[1L] else c(setdiff(ds, pop_ds), ds)[1L]
     mine <- .adata_of_report(p, tg)
@@ -488,8 +518,9 @@
     if (is.na(nm) || nm %in% .adata_taken_names(p, ard_target())) nm <- .adata_suggest(p, ard_target(), from, NA)
     adata_edit(list(old = NULL, suggested = nm))
     adata_form(list(from = from, data_id = nm), t("New analysis data"))
-  })
-  shiny::observeEvent(input$ard_adata_pick, {
+  }))
+  shiny::observeEvent(input$ard_adata_pick, leave_ask(function() {
+    adata_take()
     id <- input$ard_adata_pick
     if (identical(shiny::isolate(adata_pick()), id)) return(adata_close())
     ad <- .adata_rows(rv$p, ard_target())
@@ -502,14 +533,15 @@
       t("A change makes these reports' ARD need making again."))
     adata_edit(list(old = id, note = note))
     adata_form(as.list(ad[match(id, ad$data_id), ]), t("Analysis data"))
-  })
-  shiny::observeEvent(input$ard_adata_name, {
+  }))
+  shiny::observeEvent(input$ard_adata_name, leave_ask(function() {
+    adata_take()
     v <- input$ard_adata_name
     # a second click closes it, as on a named data
     if (identical(shiny::isolate(adata_pick()), paste0("auto:", v))) return(adata_close())
     sp <- .an_data_split(v)
     shiny::req(!is.na(sp$pop))
-    po <- rv$p$ard$populations
+    po <- .study_rows(rv$p, "populations")
     pop_ds <- po$dataset[match(sp$pop, po$population_id)]
     from <- if (is.na(sp$dataset)) pop_ds else sp$dataset
     a <- st_rows()
@@ -532,12 +564,12 @@
     # (adsl_sub) or an analysis data has it
     nm <- .an_data_name(sp$dataset, sp$pop, po)
     if (.an_program_name(nm) || nm %in% .adata_rows(rv$p, ard_target())$data_id ||
-        nm %in% tolower(rv$p$ard$datasets$dataset)) {
+        nm %in% tolower(.study_rows(rv$p, "datasets")$dataset)) {
       nm <- .adata_suggest(rv$p, ard_target(), from, sp$pop, common)
     }
     adata_form(list(data_id = nm, from = from, population_id = sp$pop, where = common),
                sprintf(t("%s (no name yet: an edit names it)"), data_words(sp$dataset, sp$pop)))
-  })
+  }))
   shiny::observeEvent(input$adata_code_start, {
     shiny::req(!is.null(adata_edit()))
     e <- adata_edit()
@@ -547,7 +579,8 @@
       tmp <- trimws(input$adata_id %||% "")
       if (!nzchar(tmp)) stop("no name")
       ps <- adata_pop_split(adata_subj_value())
-      set_analysis_data(q, ard_target(), tmp, from = one_of(input$adata_from), subjects_in = adata_subj_value(),
+      set_analysis_data(q, ard_target(), tmp, from = one_of(input$adata_from),
+                        subjects_in = adata_subj_cell(q, adata_subj_value(), ps$pop, one_of(input$adata_from)),
                         population_id = ps$pop,
                         where = ps$where, add = one_of(input$adata_add),
                         derive = one_of(adata_derive_now()), keep = one_of(input$adata_keep),
@@ -625,7 +658,12 @@
   adata_apply <- function() {
     e <- adata_edit()
     # (no form open -- it was closed with the report it was for: nothing to write)
-    if (is.null(e) || !adata_live$ready()) return(invisible())
+    if (is.null(e)) return(invisible())
+    if (!adata_live$ready()) {
+      p <- if (!is.null(e$old)) tryCatch(adata_planner(), error = function(err) NULL)
+      if (!is.null(p) && .same_planner(p, rv$p)) adata_live$came()
+      return(invisible())
+    }
     # (the name, checked first: the definition's own message is English)
     id <- trimws(input$adata_id %||% "")
     bad <- .adata_name_problem(rv$p, ard_target(), id, e$old)
@@ -657,6 +695,10 @@
     adata_pick(id)
     bump()
   }
+  # the form is left (closed, another one opened, the study saved, another
+  # report): an edit made just after it was opened is written first
+  adata_take <- function() if (!is.null(adata_edit()) && adata_live$early()) adata_apply()
+  session$userData$waiting <- c(session$userData$waiting, adata_take)
   shiny::observe({
     # every field of the form, and the condition and the columns made as
     # their parts give them
@@ -704,15 +746,35 @@
     }
     if (is.null(e$old)) return(invisible())
     if (is.na(k)) return(adata_close())
-    adata_pick(e$old)
-    adata_edit(list(old = e$old, note = e$note))
+    adata_redraw(e, ad[k, ])
+  }
+  # the form open, drawn again from its row in the study
+  adata_redraw <- function(e, row) {
+    adata_pick(row$data_id)
+    adata_edit(list(old = row$data_id, note = e$note))
     adata_form_ui(NULL)
-    adata_form(as.list(ad[k, ]), t("Analysis data"))
+    adata_form(as.list(row), t("Analysis data"))
     invisible()
+  }
+  # the report's sheet edited (`before`: its rows as they were): the form
+  # open follows its row -- its next edit writes every field, and would put
+  # the old values back.  Its row renamed is the one in its place; gone, the
+  # form closes
+  adata_follow <- function(before) {
+    e <- adata_edit()
+    if (is.null(e$old)) return(invisible())
+    now <- .adata_rows(rv$p, ard_target())
+    i <- match(e$old, before$data_id)
+    k <- match(e$old, now$data_id)
+    if (is.na(k) && !is.na(i) && nrow(now) == nrow(before) && !now$data_id[i] %in% c(NA, before$data_id)) k <- i
+    if (is.na(k)) return(adata_close())
+    if (!is.na(i) && identical(as.list(before[i, ]), as.list(now[k, ]))) return(invisible())
+    adata_redraw(e, now[k, ])
   }
   # analysis data of another report copied into this one (the same names;
   # one the report has already gets _1 ...)
   shiny::observeEvent(input$ard_adata_import, {
+    if (leave_stop()) return()
     tg <- ard_target()
     shiny::req(has_study(), tg)
     ad <- .adata_rows(rv$p)
@@ -747,7 +809,8 @@
     bump()
     notify(sprintf(t("%s copied from %s (save to keep them)."), paste(made, collapse = ", "), input$adata_import_from))
   })
-  shiny::observeEvent(input$ard_adata_copy, {
+  shiny::observeEvent(input$ard_adata_copy, leave_ask(function() {
+    adata_take()
     id <- adata_pick()
     shiny::req(id)
     p2 <- guarded(copy_analysis_data(rv$p, ard_target(), id))
@@ -758,7 +821,7 @@
     adata_close()
     bump()
     notify(sprintf(t("%s is copied as %s."), id, cid))
-  })
+  }))
   shiny::observeEvent(input$ard_adata_del, {
     id <- adata_pick()
     shiny::req(id)
@@ -867,16 +930,16 @@
         error = function(e) NA_character_) else NA_character_
       # what the state means, and the next step (the Preview button makes
       # this report's ARD)
-      words <- if (identical(ran, "built")) t("made by an official run (Update preview makes the working one)") else
+      words <- if (identical(ran, "built")) t("made by an official run (Trial run makes the working one)") else
         if (identical(ran, "outdated")) t("made by an official run, before its definition changed") else
         switch(s0,
         outdated = t("needs making again (its definition has changed)"),
         `not built` = t("not made yet (nothing to show)"),
         t(.ard_state_labels[[s0]]))
-      why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is on the Runs tab. Update preview makes the working ARD this step shows.") else switch(s0,
-        outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Update preview (it makes the working ARD to look at), or start an official run (Runs)."),
-        `not built` = t("This report's ARD has not been made yet. Press Update preview (it makes the working ARD to look at), or start an official run (Runs)."),
-        error = t("Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Update preview or start an official run (Runs)."),
+      why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is on the Runs tab. Trial run makes the working ARD this step shows.") else switch(s0,
+        outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Trial run (it makes the working ARD to look at), or start an official run (Runs)."),
+        `not built` = t("This report's ARD has not been made yet. Press Trial run (it makes the working ARD to look at), or start an official run (Runs)."),
+        error = t("Its ARD program failed: see what it printed (Data > Study ARD), fix it, then press Trial run or start an official run (Runs)."),
         NULL)
       shiny::div(
         class = "small mb-1", title = why,
@@ -930,7 +993,9 @@
     m <- input$ard_ol_move
     tg <- ard_target()
     shiny::req(tg, m$id)
-    rv$p <- stack_move(rv$p, tg, m$id, as.integer(m$by))
+    p2 <- guarded(stack_move(rv$p, tg, m$id, as.integer(m$by)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     an_pick(m$id)
     bump()
   })
@@ -1056,7 +1121,9 @@
     fl <- .stack_flags_of(a$args[i])
     fl$flags[[".by_stats"]] <- FALSE
     a$args[i] <- .stack_args(fl$flags, fl$other)
-    rv$p <- set_ard_rows(rv$p, "analyses", tg, a)
+    p2 <- guarded(set_ard_rows(rv$p, "analyses", tg, a))
+    if (is.null(p2)) return()
+    rv$p <- p2
     bump()
     notify(sprintf(t("%s no longer counts the subjects per group: %s does."),
                    r$analysis_id, paste(groupn, collapse = ", ")))
@@ -1102,7 +1169,9 @@
     shiny::req(tg, st_role(r) == "inside")
     a <- st_rows()
     if (length(.stack_kids(a, r$parent)) > 1L) {
-      rv$p <- stack_take_out(rv$p, tg, r$analysis_id)
+      p2 <- guarded(stack_take_out(rv$p, tg, r$analysis_id))
+      if (is.null(p2)) return()
+      rv$p <- p2
       bump()
       return(notify(sprintf(t("%s is an analysis of its own again, on %s's data and groups."),
                             r$analysis_id, r$parent)))
@@ -1114,7 +1183,9 @@
     r <- st_row()
     tg <- ard_target()
     shiny::req(tg)
-    rv$p <- stack_take_out(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n))
+    p2 <- guarded(stack_take_out(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     shiny::removeModal()
     bump()
   })
@@ -1153,7 +1224,9 @@
     shiny::req(tg)
     a <- st_rows()
     first <- a$analysis_id[.stack_kids(a, r$analysis_id)][1L]
-    rv$p <- stack_ungroup(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n))
+    p2 <- guarded(stack_ungroup(rv$p, tg, r$analysis_id, keep_n = isTRUE(input$ard_stack_keep_n)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     shiny::removeModal()
     an_pick(first)
     bump()
@@ -1196,8 +1269,10 @@
     r <- st_row()
     tg <- ard_target()
     shiny::req(tg)
-    rv$p <- stack_remove(rv$p, tg, r$analysis_id, how = input$ard_stack_delete_how %||% "ungroup",
-                         keep_n = isTRUE(input$ard_stack_keep_n))
+    p2 <- guarded(stack_remove(rv$p, tg, r$analysis_id, how = input$ard_stack_delete_how %||% "ungroup",
+                               keep_n = isTRUE(input$ard_stack_keep_n)))
+    if (is.null(p2)) return()
+    rv$p <- p2
     shiny::removeModal()
     an_pick(NULL)
     bump()
@@ -1207,7 +1282,9 @@
   stack_reason_words <- c(
     inside = "inside another already", method = "this kind cannot run inside one",
     data = "other data or population", where = "another condition",
-    by = "other groups", strata = "other strata", denominator = "another denominator",
+    by = "other groups", strata = "other strata", overall = "another Total column setting",
+    denominator = "another denominator",
+    alone = "it has a setting only an analysis of its own can have",
     variable = "a variable it has already",
     group_n = "the stack can count the subjects per group itself (this analysis counts them now)",
     total_n = "the stack can count the subjects in all itself (this analysis counts them now)")
@@ -1218,7 +1295,7 @@
     cand <- stack_candidates(rv$p, tg, r$analysis_id)
     ok <- cand$analysis_id[is.na(cand$reason)]
     no <- cand[!is.na(cand$reason), , drop = FALSE]
-    desc <- rv$p$outputs$description[match(tg, rv$p$outputs$output_id)]
+    desc <- rv$p$outputs$description[match(tg, output_ids(rv$p))]
     shiny::showModal(shiny::modalDialog(
       title = t("Run analyses together (cards::ard_stack)"), easyClose = TRUE,
       shiny::p(class = "small", t("One call on the same data, population, condition and groups: it also counts the subjects per group (the column headers' N). Subjects with no group are not counted.")),
@@ -1228,8 +1305,9 @@
         class = "small text-body-tertiary",
         shiny::div(t("Cannot be inside:")),
         lapply(seq_len(nrow(no)), function(i) shiny::div(
-          class = "ms-2", sprintf("%s \u2014 %s", no$analysis_id[i],
-                                  t(stack_reason_words[[no$reason[i]]]))))),
+          class = "ms-2", sprintf("%s \u2014 %s%s", no$analysis_id[i],
+                                  t(stack_reason_words[[no$reason[i]]]),
+                                  if (no$reason[i] == "alone") sprintf(" (%s)", no$keys[i]) else "")))),
       shiny::textInput("ard_stack_label", t("Label"),
                        if (.is_blank(desc)) "" else desc, width = "100%"),
       shiny::p(class = "small text-muted mt-n2",
@@ -1258,43 +1336,26 @@
     }
   })
 
+  ard_checked <- new.env(parent = emptyenv())
   ard_valid <- shiny::reactive({
     shiny::req(has_study())
     tryCatch({
-      # (the one kept, as the preview reads it, #1203)
-      .ard_spec_last(rv$p$ard)
+      # (the reports whose rows changed alone, R/report_marks.R)
+      .ard_check(rv$p$ard, ard_checked)
       NULL
     }, error = function(e) .error_text(e, t))
   })
   output$ard_check <- shiny::renderUI({
     msg <- ard_valid()
-    # analyses of an output the report list does not have: they run, but
-    # no table reads them until it is added (Reports > Add)
-    ids <- unique(stats::na.omit(rv$p$ard$analyses$output_id))
-    orphan <- setdiff(ids, rv$p$outputs$output_id)
-    note <- if (length(orphan)) shiny::div(
-      class = "alert alert-info py-1 small mt-2",
-      sprintf(t("%s: analyses of no report yet. Add the report to the Report list to make its table."),
-              paste(orphan, collapse = ", ")))
     if (is.null(msg)) {
       a <- rv$p$ard$analyses
       n <- nrow(a)
       tg <- ard_target()
       mine <- if (!is.null(tg)) sum(!is.na(a$output_id) & a$output_id == tg) else NA
-      return(shiny::tagList(
-        shiny::p(class = "small text-success mt-2",
-                 if (is.na(mine)) sprintf(t("%d analyses; the definition reads without errors."), n) else
-                   sprintf(t("This report's analyses: %d (the study's: %d). The definition reads without errors."),
-                           mine, n)),
-        note))
-    }
-    if (length(.old_format(rv$p))) {
-      return(shiny::div(
-        class = "alert alert-warning py-1 small mt-2",
-        shiny::div(t(.old_format_line)),
-        shiny::tags$details(
-          shiny::tags$summary(t("The checks' messages")),
-          shiny::tags$pre(class = "mb-0", msg))))
+      return(shiny::p(
+        class = "small text-success mt-2",
+        if (is.na(mine)) sprintf(t("%d analyses; the definition reads without errors."), n) else
+          sprintf(t("This report's analyses: %d (the study's: %d). The definition reads without errors."), mine, n)))
     }
     shiny::div(class = "alert alert-warning py-1 small mt-2",
                shiny::tags$pre(class = "mb-0", msg))
@@ -1310,7 +1371,7 @@
     tg <- target()
     cur <- current()
     v <- if (is.na(tg) || !nzchar(tg)) NULL else
-      if (tg %in% shiny::isolate(rv$p$outputs$output_id)) cur %||% tg else tg
+      if (tg %in% shiny::isolate(output_ids(rv$p))) cur %||% tg else tg
     ard_target(v)
   }, priority = 99)
   ard_scope_id <- shiny::reactive({
@@ -1318,7 +1379,13 @@
   })
   # another report is open: the analysis data form of the one before is
   # closed (what [Save] writes follows ard_target(), not the form's report)
-  shiny::observeEvent(ard_target(), adata_close(), ignoreNULL = FALSE, ignoreInit = TRUE)
+  # (the server's own choice -- a report added, copied, gone -- is not asked
+  # about: a column being made that goes with it is said)
+  shiny::observeEvent(ard_target(), {
+    if (length(leaving_loses())) notify(leaving_words(then = t("Another report is open now: what you typed there is gone.")), "warning")
+    adata_close()
+    acard_drop()
+  }, ignoreNULL = FALSE, ignoreInit = TRUE)
   output$ard_code <- shiny::renderText({
     shiny::req(has_study())
     a <- rv$p$ard
@@ -1334,14 +1401,27 @@
   # SPEC | Code | Result of step 1 (R/result_tabs.R): SPEC the analyses
   # sheet (this report's, or every report's), Result this report's ARD
   shiny::observeEvent(an_pick(), {
-    if (!is.null(an_pick())) adata_close()
+    if (is.null(an_pick())) return()
+    if (length(leaving_loses())) {
+      v <- an_pick()
+      an_pick(NULL)
+      return(leave_ask(function() an_pick(v)))
+    }
+    adata_take()
+    adata_close()
   }, ignoreNULL = FALSE, ignoreInit = TRUE)
   # (an analysis data's own SPEC and Result are the first step's: adata_right)
   output$ard_spec_pane <- shiny::renderUI({
     shiny::tagList(
       shiny::checkboxInput("ard_all", t("Every report's analyses (with output_id)"), FALSE),
+      shiny::uiOutput("ard_all_note"),
       rhandsontable::rHandsontableOutput("hot_ard_analyses"),
       shiny::uiOutput("ard_item_sheets"))
+  })
+  # (the rows of every report: a template's are shown, not typed into)
+  output$ard_all_note <- shiny::renderUI({
+    if (!isTRUE(input$ard_all) || !any(rv$p$ard$analyses$output_id %in% .tpl_report_ids(rv$p))) return(NULL)
+    shiny::div(class = "small text-muted mb-1", t(.tpl_rows_note))
   })
   # (a template item's condition rows and calls, tflspec#827: shown where
   # the report has them, or an analysis takes params)
@@ -1363,10 +1443,6 @@
   })
   output$ard_result_pane <- shiny::renderUI({
     shiny::tagList(
-    shiny::div(
-      class = "d-flex flex-wrap gap-2 align-items-center",
-      preview_button("ard_preview", ard_target(), "btn-sm btn-primary"),
-      help_tip(t(.preview_tip))),
     shiny::uiOutput("ard_run_info"),
     shiny::div(class = "rp-resize",
                DT::DTOutput("ard_table", height = "auto", fill = FALSE)))
@@ -1385,7 +1461,7 @@
     }
     tryCatch(switch(scope,
       report = ard_program_code(a, id, dir = rv$study$path,
-                                codelists = .study_codelists(rv$p)),
+                                codelists = .study_codelists(rv$p, id)),
       setup = {
         # (the study's setup, whose ARD section every ARD program uses)
         i <- .study_setup_inputs(rv$p)
@@ -1393,7 +1469,6 @@
       },
       autoexec = ard_autoexec_code(a)),
       error = function(e) msg(paste(
-        if (length(.old_format(rv$p))) paste0(t(.old_format_line), "\n\n"),
         t("The code cannot be written yet:"), .error_text(e, t))))
   })
   output$ard_prog_state <- shiny::renderUI({
@@ -1414,10 +1489,6 @@
                missing = "No file yet. Saving writes it.",
                generated = "The definition has changed: saving rewrites the program as below.")))
   })
-  shiny::observeEvent(input$ard_preview, {
-    if (is.null(ard_target())) return(notify(t("Choose a report"), "warning"))
-    if (isTRUE(do_preview(ard_target()))) bslib::nav_select("ard_right", "result")
-  })
   # making the study ARD: always the saved programs (programs/ard/), so
   # what is built is what anyone rerunning autoexec_ard.R gets
   ard_log_ver <- shiny::reactiveVal(0L)
@@ -1432,7 +1503,7 @@
     r <- ard_res_here()
     if (is.null(r)) {
       return(shiny::p(class = "small text-muted mt-2",
-                      t("Update preview to see the ARD this report's analyses make.")))
+                      t("Trial run shows the ARD this report's analyses make.")))
     }
     if (isTRUE(r$none)) {
       return(shiny::p(class = "small text-muted mt-2", t("This report uses no ARD.")))
@@ -1454,7 +1525,7 @@
         class = "alert alert-warning py-1 small",
         shiny::strong(t("Errors and warnings inside the analyses")),
         lapply(seq_len(nrow(cn)), function(i) shiny::div(
-          shiny::span(class = if (cn$level[i] == "error") "text-danger" else "text-warning",
+          shiny::span(class = if (cn$level[i] == "error") "text-danger" else "text-warning-emphasis",
                       if (cn$level[i] == "error") t("error") else t("warning")),
           sprintf(" %s / %s: %s", cn$analysis_id[i] %||% "", cn$variable[i] %||% "", cn$message[i]),
           if (cn$level[i] == "error") shiny::span(

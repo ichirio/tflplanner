@@ -35,6 +35,9 @@ test_that("a run is recorded in the home and found while its process lives", {
   # its process gone: no run, and the record is removed
   px$kill()
   px$wait(5000)
+  # (Windows may list a process for a moment after its end: each look asks the
+  # system anew, so the end is waited for, 10 s at most)
+  for (i in 1:100) if (h$is_alive()) Sys.sleep(0.1) else break
   expect_false(h$is_alive())
   expect_identical(nrow(.live_runs()), 0L)
   expect_false(file.exists(f))
@@ -55,7 +58,7 @@ test_that("an official run started elsewhere is followed from the next save on, 
     expect_null(rv$job)
     f <- .record_run(px, s, "ard+tfl", before = "20261013_101010_all")
     # (an edit alone does not look for one)
-    rv$p$outputs$description[rv$p$outputs$output_id == id] <- "Another title"
+    rv$p <- .set_report_label(rv$p, id, "Another title")
     session$flushReact()
     expect_null(rv$job)
     session$setInputs(save = 2L)
@@ -66,7 +69,7 @@ test_that("an official run started elsewhere is followed from the next save on, 
     expect_identical(rv$job_batches_before, "20261013_101010_all")
     expect_match(output$job$html, "the official run (started ", fixed = TRUE)
     # a save while it goes on: the same run is followed, the edit is saved
-    rv$p$outputs$description[rv$p$outputs$output_id == id] <- "A third title"
+    rv$p <- .set_report_label(rv$p, id, "A third title")
     session$flushReact()
     session$setInputs(save = 3L)
     expect_false(session$userData$dirty())

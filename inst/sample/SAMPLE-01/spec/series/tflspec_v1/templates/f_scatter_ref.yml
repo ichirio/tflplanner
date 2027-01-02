@@ -1,3 +1,4 @@
+spec_version: 3
 # tflspec_v1/templates/f_scatter_ref.yml
 # Purpose: To draw one point a subject, x against y, coloured by group: a
 # baseline against a post-baseline value, a peak against a baseline, two
@@ -380,6 +381,7 @@ derive:
   sp_q_fail: {if: "{quadrant_labels}", then: "{sp_q_bad}"}
 check:
   - fail: {value: "{sp_q_fail}"}
+    marks: [quadrant_labels, ref_x, ref_y]
     message: "quadrant_labels name the four areas the reference lines make: write one ref_x and one ref_y."
 data:
   - id: adsl_sub
@@ -420,9 +422,10 @@ content:
         when: "{sp_use_bottom_right}"
       - scale_colour_tfl: {palette: treatment, labels: !r "{legend_labels}"}
         when: "{use_palette}"
-      - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
+      # (the groups as the points have them, tfl_scatter_points()'s order: the data's)
+      - scale_colour_manual: {values: {fn: tfl_group_keys, args: {x: "{colours}", groups: !r 'suppressWarnings({sp_data})[["{by}"]]', var: "{by}", arg: colours}}, labels: !r "{legend_labels}"}
         when: "{use_colours}"
-      - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'rec_sub[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
+      - scale_shape_manual: {values: {fn: tfl_group_keys, args: {x: "{shapes}", groups: !r 'suppressWarnings({sp_data})[["{by}"]]', var: "{by}", arg: shapes}}, labels: !r "{legend_labels}"}
         when: "{sp_use_shapes}"
       - scale_x_log10: "{log_x_item}"
       - scale_y_log10: "{log_y_item}"

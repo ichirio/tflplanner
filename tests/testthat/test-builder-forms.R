@@ -10,7 +10,7 @@
 html <- function(...) as.character(htmltools::tagList(...))
 # (the spec in step with its view, as a study opened: the items read from it)
 sample_planner <- function() {
-  .spec_rebase(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
+  .spec_of_fields(.planner_from_yaml(system.file("sample", "SAMPLE-01", package = "tflplanner")), list())
 }
 fns_of <- function(items) vapply(items, function(it) it$fn, "")
 item <- function(items, fn) items[[match(fn, fns_of(items))]]
@@ -55,7 +55,7 @@ test_that("the row layers are written in their order, the block where it is or n
   # the rows' candidates: a column is in cols or in rows, not both
   expect_identical(.layer_choices(c("TRT01A", "SEX", "AGEGR1"), "TRT01A", "SEX"),
                    c("AGEGR1", ".variable"))
-  expect_identical(.layer_choices(c("TRT01A", "SEX"), character(), "SEX", stack = "subgroup = ALL, SEX"),
+  expect_identical(.layer_choices(c("TRT01A", "SEX"), character(), "SEX", normalize = list(stack = list(subgroup = c("ALL", "SEX")))),
                    c("TRT01A", "subgroup", "subgroup_level", ".variable"))
   expect_identical(.layer_choices(c("TRT01A", "AEBODSYS"), "TRT01A", character(), hier = TRUE),
                    "AEBODSYS")
@@ -63,11 +63,11 @@ test_that("the row layers are written in their order, the block where it is or n
 })
 
 test_that("the stack's keys, and the rows' text read and written", {
-  expect_identical(.stack_keys(NA), character())
-  expect_identical(.stack_keys("subgroup = ALL, SEX, AGEGR1"), c("subgroup", "subgroup_level"))
-  expect_identical(.stack_keys("subgroup = ALL, AGEGR1 * SEX", "TRUE"),
-                   c("subgroup", "subgroup_outer", "subgroup_level"))
-  expect_identical(.stack_keys("a = SEX | b = AGEGR1"), c("a", "a_level", "b", "b_level"))
+  expect_identical(.stack_keys(list()), character())
+  one <- list(stack = list(subgroup = c("ALL", "SEX", "AGEGR1")))
+  expect_identical(.stack_keys(one), c("subgroup", "subgroup_level"))
+  expect_identical(.stack_keys(c(one, stack_nest = TRUE)), c("subgroup", "subgroup_outer", "subgroup_level"))
+  expect_identical(.stack_keys(list(stack = list(a = "SEX", b = "AGEGR1"))), c("a", "a_level", "b", "b_level"))
   expect_identical(.row_label_read(NA), ".label")
   expect_identical(.row_label_read("label = AEDECOD"), "AEDECOD")
   expect_true(is.na(.row_label_read("NA")))
@@ -81,9 +81,7 @@ test_that("an Overall Response table: the stack's subgroups as the rows, no bloc
   skip_on_cran()
   p <- sample_planner()
   id <- "T-14-1-1"
-  tb <- own_tables(p, id)
-  tb$stack <- "subgroup = ALL, SEX, AGEGR1"
-  p <- set_sheet_rows(p, "tables", id, tb)
+  p <- .spec_set_item(p, id, "normalize_ard", list(stack = list(subgroup = c("ALL", "SEX", "AGEGR1"))))
   st <- builder_read(p, id)
   # the stack's keys are offered to the rows
   expect_true(all(c("subgroup", "subgroup_level") %in% st$layer_choices))
@@ -280,7 +278,15 @@ test_that("plan_labels(): the labels of the columns the plan makes are the item'
   # (the report's YAML says it; the data's code lists as they were)
   o <- .spec_output(q, id)
   pl <- Filter(function(x) identical(x$fn, "plan_labels"), o$content)[[1L]]
-  expect_identical(pl$args$subgroup, c(ALL = "All Subjects", SEX = "Sex"))
+  # (held as its file gives it, and the program says the labels as they were)
+  f <- tempfile(fileext = ".yml")
+  on.exit(unlink(f), add = TRUE)
+  tflspec::tfl_write_output(o, f)
+  again <- Filter(function(x) identical(x$fn, "plan_labels"), tflspec::tfl_read_output(f)$content)[[1L]]
+  expect_identical(pl$args$subgroup, list(ALL = "All Subjects", SEX = "Sex"))
+  expect_identical(pl$args$subgroup, again$args$subgroup)
+  expect_match(paste(unlist(program_code(q, id)), collapse = "\n"),
+               'subgroup = c(ALL = "All Subjects", SEX = "Sex")', fixed = TRUE)
   cl <- sheet_rows(q, "codelists", id)
   keep <- cl[cl$variable %in% before$variable, names(before)]
   expect_identical(keep$label, before$label)
@@ -425,6 +431,23 @@ test_that("plan_nest(): a variable under a level of another, on its own card", {
   # the labels' card has no field of its own for it any more
   expect_false(grepl('paste0("under", i)', paste(deparse(body(app_server)), collapse = ""),
                      fixed = TRUE))
+})
+
+test_that("what a card draws and the page sends back unchanged is the item as it was, a template's R too: nothing is written into the report", {
+  # (t_disposition's nest is `!r`: its text alone, written into the report on
+  # drawing, stopped the official run)
+  lev <- tflspec::tfl_r('local("Discontinued")')
+  it <- list(fn = "plan_nest", args = list(DCTREAS = list(EOTSTT = lev), DCSREAS = list(EOSSTT = lev)))
+  vars <- c("EOTSTT", "DCSREAS", "DCTREAS")
+  inp <- stats::setNames(as.list(vapply(vars, function(v) .nest_text(it$args[[v]]) %||% "", "")), paste0("c__nest__", seq_along(vars)))
+  expect_identical(.nest_read(inp, "c", vars, it), it$args)
+  # another level chosen is the person's
+  inp[["c__nest__3"]] <- "EOTSTT: Ongoing"
+  expect_identical(.nest_read(inp, "c", vars, it)$DCTREAS, list(EOTSTT = "Ongoing"))
+  # the texts of a comparison's columns
+  d <- list(diff = tflspec::tfl_r("fmt_diff"), p = "{p}")
+  sent <- list(c__cols = c("diff", "p"), c__position = "last", c__tpl__1 = "fmt_diff", c__tpl__2 = "{p}")
+  expect_identical(.compare_read(sent, "c", d)[c("diff", "p")], d)
 })
 
 test_that("a nest taken away keeps the variable where it was shown (#428)", {
@@ -690,4 +713,15 @@ test_that("every form card shows all its function's arguments: those written abo
   expect_identical(seen[["T-14-1-1"]], seen[["T-14-3-1"]])
   # the fold's word, the same in every stage's cards: "More settings" (ja 詳細設定)
   expect_identical(tr(.spec_more_label, "ja"), "\u8a73\u7d30\u8a2d\u5b9a")
+})
+
+test_that("the Total column's heading and the pages' variable are the report's cards'", {
+  total <- function(...) list(list(fn = "plan_total", args = list(...)))
+  expect_identical(.total_label(list()), NA_character_)
+  expect_identical(.total_label(total()), "Total")
+  expect_identical(.total_label(total(label = "All subjects")), "All subjects")
+  p <- add_output(new_planner(), "T1")
+  expect_identical(.page_by_of(p, "T1"), character())
+  p <- .spec_set_items(p, "T1", list(list(fn = "plan_paginate_rows", args = list(page_by = "SEX"))))
+  expect_identical(.page_by_of(p, "T1"), "SEX")
 })

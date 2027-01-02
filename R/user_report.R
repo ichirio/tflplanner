@@ -84,7 +84,7 @@
 #' @export
 preview_code <- function(study, output_id, timeout = 300) {
   # a package the report needs, not installed: said before it runs (#682)
-  .need_report_pkgs(study$planner, output_id)
+  .need_report_pkgs(study$planner, output_id, ard = FALSE)
   code <- data_lines(study$planner, output_id, todo = FALSE)
   if (is.null(code)) stop("The report has no code yet.", call. = FALSE)
   code <- c(.report_id_line(output_id), code)
@@ -134,6 +134,7 @@ preview_code <- function(study, output_id, timeout = 300) {
   px <- .run_rscript(script, study$path, timeout, file = f_script)
   res <- if (file.exists(f_out)) readRDS(f_out) else
     list(content = NULL, error = .first_error(px$stdout, none = "The code did not run."))
+  res$error <- .with_profile_note(res$error, study$path)
   res$log <- px$stdout
   # the step and the line of the report's own code the error is on (the
   # program's line, less the lines before the code)

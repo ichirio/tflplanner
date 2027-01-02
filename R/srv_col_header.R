@@ -10,7 +10,7 @@
   hdr_page <- shiny::reactiveVal(NULL)
   shiny::observe({
     bform_drawn()
-    pv <- tryCatch(preview_now(), error = function(e) NULL)
+    pv <- tryCatch(preview(), error = function(e) NULL)
     if (!length(pv$pages)) return()
     now <- list(id = pv$id, cols = names(pv$pages[[1L]]$data))
     if (identical(now, shiny::isolate(hdr_page()))) return()
@@ -73,6 +73,13 @@
         shiny::tags$script(shiny::HTML(.header_js)))
     })
   }))
+  # what the header's outputs read of the preview: an edit of the cells makes
+  # the table again and leaves these as they were (nothing drawn again)
+  hdr_pv <- .changed_only(shiny::reactive({
+    pv <- tryCatch(preview(), error = function(e) NULL)
+    list(id = pv$id, lines = if (length(pv$pages)) pv$pages[[1L]]$col_header,
+         tokens = attr(pv$pages, "header_tokens"), n = attr(pv$pages, "n_candidates"))
+  }), priority = 1)
   # under a line with {tokens}: what each value column prints, as the preview
   # has it (drawn on its own, as the chips)
   # (the outputs of the lines shown now; another report's go, as
@@ -86,10 +93,10 @@
     hdr_say <<- as.character(now)
     lapply(bform$hdr, function(l) {
       output[[hid(l$uid, "say")]] <- shiny::renderUI({
-        pv <- tryCatch(preview_now(), error = function(e) NULL)
+        pv <- hdr_pv()
         lines <- shiny::isolate(hdr_now())
         i <- match(l$uid, vapply(lines, `[[`, 1L, "uid"))
-        hd <- if (length(pv$pages) && identical(pv$id, bform$id)) pv$pages[[1L]]$col_header
+        hd <- if (identical(pv$id, bform$id)) pv$lines
         if (is.na(i) || length(hd) != length(lines) ||
             !any(grepl("{", unlist(lapply(lines[[i]]$cells, `[[`, "text")), fixed = TRUE))) return(NULL)
         tab <- hdr_tab(lines)
@@ -107,18 +114,17 @@
     output[[paste0("b", n, "_hdr_tok")]] <- shiny::renderUI({
       keys <- input[[bid("key")]] %||% bform$st$key
       toks <- header_token_choices(keys, input[[bid("hdr_n")]] %||% bform$hdr_n)
-      pv <- tryCatch(preview_now(), error = function(e) NULL)
-      toks <- header_token_labels(toks, attr(pv$pages, "header_tokens"))
+      toks <- header_token_labels(toks, hdr_pv()$tokens)
       header_chips_ui(toks, t)
     })
     # what {n} counts: the populations the ARD states (the preview's), each
     # with its values; the choice kept while the preview is made again
     output[[paste0("b", n, "_hdr_n_ui")]] <- shiny::renderUI({
       keys <- input[[bid("key")]] %||% bform$st$key
-      pv <- tryCatch(preview_now(), error = function(e) NULL)
+      pv <- hdr_pv()
       cur <- shiny::isolate(input[[bid("hdr_n")]])
       now <- if (is.null(cur)) bform$hdr_n else if (nzchar(cur)) cur else NA_character_
-      ch <- col_header_values_choices(attr(pv$pages, "n_candidates"), keys, now, tr = t)
+      ch <- col_header_values_choices(pv$n, keys, now, tr = t)
       shiny::tagList(
         shiny::radioButtons(bid("hdr_n"), NULL, choiceNames = unname(as.list(names(ch$choices))),
                             choiceValues = unname(as.list(ch$choices)),
@@ -410,7 +416,8 @@
     m <- bform$meta
     n <- bform$n
     # the statistics the table prints
-    tpl <- .kind_templates(st, shiny::isolate(.rows_for(rv$p, "cells", current() %||% "")$variable))
+    tpl <- .kind_templates(st, names(shiny::isolate(
+      .builder_args(builder_items(rv$p, current() %||% ""), "plan_cells"))))
     miss <- if (!is.null(m) && length(tpl)) .missing_stats(tpl, m$stats) else character()
     # the decimals' fields: drawn again only when the statistics change (a
     # number typed is not drawn over), the variables' own when they change
@@ -435,22 +442,20 @@
   # What the report's ARD holds (#343): folded to one line above the
   # right-hand tabs, a small table when opened, the whole normalized ARD on
   # a button (read only then).  From what "read the ARD" saved (meta_of()).
-  output$builder_ard_card <- shiny::renderUI({
+  # (of the study, the card reads the page variable alone; FALSE for a
+  # template report: in its analysis step's result, #1290)
+  ard_card_of <- .changed_only(shiny::reactive({
     id <- current()
-    shiny::req(!is.null(id), identical(report_kind(), "table"))
-    m <- meta_of(id)
-    pb <- sheet_rows(rv$p, "layout", id)$pages_page_by
-    pb <- .split_list(pb[!is.na(pb)][1L] %||% NA_character_)
-    # Update preview: needed only when the ARD is missing or outdated
-    # (its mark), the cards' changes are shown without it
-    btn <- shiny::div(class = "d-flex align-items-center gap-1 mb-1 rp-pv-bar",
-                      preview_button("b_preview", id, "btn-sm btn-outline-primary py-0"),
-                      help_tip(t(.preview_tip)))
-    # (a template report's: in its analysis step's result, #1290)
-    if (!is.null(.tpl_of(rv$p, id))) return(btn)
-    shiny::tagList(btn, .ard_card_ui(ard_card_summary(m, page_by = pb, tr = t), t))
+    if (is.null(id) || !identical(report_kind(), "table")) return(NULL)
+    if (!is.null(.tpl_of(rv$p, id))) return(FALSE)
+    list(id = id, page_by = .page_by_of(rv$p, id))
+  }))
+  output$builder_ard_card <- shiny::renderUI({
+    of <- ard_card_of()
+    shiny::req(!is.null(of))
+    if (isFALSE(of)) return(NULL)
+    .ard_card_ui(ard_card_summary(meta_of(of$id), page_by = of$page_by, tr = t), t)
   })
-  shiny::observeEvent(input$b_preview, do_preview())
   shiny::observeEvent(input$ard_card_all, {
     id <- current()
     shiny::req(!is.null(id))
@@ -481,17 +486,14 @@
 
   # The table as it will print.  Made again only when what it is made from
   # changes -- the report resolved (a planner with a spec,
-  # .preview_spec_output(), #964), else its rows of the table sheets and the
-  # study's rounding; its ARD rows -- so going back to a report, or a change
+  # .preview_spec_output(), #964), else the report and the study as they
+  # are; its ARD rows -- so going back to a report, or a change
   # elsewhere in the definition, does not make it again (it took about half
   # a second).
   pv_cache <- new.env(parent = emptyenv())
   preview_cached <- function(p, id, d) {
     r <- .preview_spec_output(p, id)
-    from <- if (!is.null(r)) list(r, d) else
-      list(lapply(p$sheets[table_sheets()], function(s)
-        s[is.na(s$output_id) | s$output_id == id, , drop = FALSE]),
-        p$study["rounding"], d)
+    from <- if (!is.null(r)) list(r, d) else list(p$spec$outputs[[id]], p$spec$study, d)
     hit <- pv_cache[[id]]
     if (!is.null(hit) && identical(hit$from, from)) return(hit$pages)
     pages <- if (!is.null(r)) .preview_spec_pages(r, d) else preview_pages(p, id, d)
@@ -526,12 +528,12 @@
     if (on_page() || !tpl_late()) return()
     pv_wait(id)
     session$onFlushed(function() if (!session$isClosed()) pv_wait(NULL), once = TRUE)
-    # (before the preview's debounce, 100, asks for the table)
+    # (before the preview is asked for)
   }, priority = 101)
   preview <- shiny::reactive({
     id <- current()
     shiny::req(!is.null(id), identical(report_info(rv$p, id)$type, "table"))
-    if (identical(pv_wait(), id)) return(list(id = id, waiting = TRUE))
+    if (identical(pv_wait(), id)) return(list(id = id, card_first = TRUE))
     rv$ard_ver
     # (a template report with a required value empty: said, not tried)
     miss <- .tpl_missing_report(rv$p, id)
@@ -540,12 +542,16 @@
     }
     # a template report whose ARD is outdated (the badge's idea of it,
     # preview_state()): no new table from the old ARD -- an edit that needs a
-    # new ARD would only draw an error; Update preview makes it
+    # new ARD would only draw an error; Trial run makes it
     if (!is.null(.tpl_of(rv$p, id)) && identical(preview_state(id), "outdated")) {
       return(c(last_pv[[id]], list(id = id, stale = TRUE)))
     }
     keep <- function(r) {
       if (!is.null(r$pages)) last_pv[[id]] <- list(pages = r$pages)
+      # (a table drawn from an ARD its definition has left behind: said as
+      # old, 4-1-7-7.  Here, not where it is drawn: a press would draw the
+      # table twice)
+      if (!is.null(r$pages) && identical(preview_state(id), "outdated")) r$stale <- TRUE
       r
     }
     # a table of records, or one with parts: its content on its records
@@ -561,7 +567,7 @@
         }
         objs <- Filter(Negate(is.null), c(recs, list(ard = ard_raw(rv$study, id))))
         if (!length(objs)) {
-          return(list(id = id, error = t("No data to show yet: Update preview makes this table's ARD.")))
+          return(list(id = id, error = t("No data to show yet: Trial run makes this table's ARD.")))
         }
         pages <- .preview_content_pages(rv$p, id, objs)
         # (a part the table is shown without: said above it)
@@ -575,29 +581,28 @@
     if (is.null(d)) {
       # (the data step ran and left no data: its error, as the program says it)
       return(list(id = id, error = ard_data_error(rv$study, id) %||%
-                    t("No data to show yet: Update preview makes this table's ARD.")))
+                    t("No data to show yet: Trial run makes this table's ARD.")))
     }
     tryCatch(keep(list(id = id, pages = preview_cached(rv$p, id, d))),
              error = function(e) list(id = id, error = .error_text(e, t)))
   })
-  # a change typed in the builder: drawn once the typing stops; another
-  # report: drawn at once (the waiting is for the typing, and a debounced
-  # value would still be the report before)
-  preview_d <- shiny::debounce(preview, 100)
-  preview_now <- shiny::reactive({
-    id <- current()
-    pv <- preview_d()
-    if (!identical(pv$id, id) || isTRUE(pv$waiting)) pv <- preview()
-    pv
+  # (what is typed waits in its own form, .waiting(): none here.  Still to
+  # come in sight: the table of what is there already, till the card is on the
+  # page.  Not one R has yet to make: that is behind, its place says so and
+  # the mark goes)
+  .in_sight(session, "preview", function() {
+    if (!identical(active_page(), "builder")) return(FALSE)
+    # safe: a preview that stops says so in its own place; nothing is to come
+    isTRUE(tryCatch(preview(), error = function(e) NULL)$card_first)
   })
   # the page step's picture reads it here: a table made again with nothing
-  # changed (a title typed: the table comes 0.1 s after it) does not draw the
+  # changed (a title typed) does not draw the
   # picture a second time.  Kept while the page step is open only: elsewhere
   # nothing asks for it
   page_table <- shiny::reactiveVal(NULL)
-  on_page <- function() identical(input$step, "page")
+  on_page <- function() on_make() && identical(input$step, "page")
   shiny::observe({
-    page_table(if (on_page()) tryCatch(preview_now(), error = function(e) NULL))
+    page_table(if (on_page()) tryCatch(preview(), error = function(e) NULL))
   }, priority = 1)
   # the first page as the report's rows and the study defaults make it:
   # header, titles, the body's start, footnotes, footer
@@ -608,47 +613,25 @@
       footer = shiny::modalButton(t("Close"))))
   })
   output$page_sample_full <- shiny::renderUI(page_sample_ui())
-  # SPEC (read only): this report's own rows of the page's sheets, as they
-  # are written to the report workbook; the study defaults fill the rest
+  # SPEC (read only): the page: of the report's file, as it is written (#438);
+  # the study defaults fill the rest
   output$page_spec_view <- shiny::renderUI({
     id <- current()
     if (is.null(id)) return(NULL)
     rv$ver
     p <- rv$p
-    sheet_table <- function(sh) {
-      d <- sheet_rows(p, sh, id)
-      d$output_id <- NULL
-      d <- d[, vapply(d, function(v) any(!is.na(v) & nzchar(as.character(v))), NA), drop = FALSE]
-      if (!nrow(d) || !ncol(d)) return(NULL)
-      shiny::tagList(
-        shiny::h6(class = "mt-2 mb-1", sh),
-        shiny::tags$table(
-          class = "table table-sm small mb-1",
-          shiny::tags$thead(shiny::tags$tr(lapply(names(d), shiny::tags$th))),
-          shiny::tags$tbody(lapply(seq_len(nrow(d)), function(i) shiny::tags$tr(
-            lapply(d[i, ], function(v) shiny::tags$td(if (is.na(v)) "" else as.character(v))))))))
-    }
-    # the YAML spec: the report file's page: as it is written (#438)
     rel <- p$spec$where[[id]]
     lines <- if (!is.null(rel)) p$spec$text[[rel]]
-    if (length(lines)) {
-      at <- which(lines == "page:")
-      pg <- if (length(at)) {
-        top <- which(grepl("^[A-Za-z_]+:", lines) & seq_along(lines) > at[1L])
-        lines[at[1L]:(if (length(top)) top[1L] - 1L else length(lines))]
-      }
-      return(shiny::tagList(
-        shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
-                   help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
-        if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
-          shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page."))))
+    if (!length(lines)) return(NULL)
+    at <- which(lines == "page:")
+    pg <- if (length(at)) {
+      top <- which(grepl("^[A-Za-z_]+:", lines) & seq_along(lines) > at[1L])
+      lines[at[1L]:(if (length(top)) top[1L] - 1L else length(lines))]
     }
-    out <- Filter(Negate(is.null), lapply(report_sheets(), sheet_table))
     shiny::tagList(
-      shiny::p(class = "small text-muted mb-1",
-               sprintf(t("%s's own rows, saved in %s (edit them on the left). Study standard fills what they leave out."),
-                       id, file.path(tflspec::.study_path("outputs"), paste0(id, ".yml")))),
-      if (length(out)) out else
+      shiny::div(class = "small text-muted mb-1", shiny::code(rel), " ",
+                 help_tip(t("The report's own page: in its YAML file (edit it on the left). The page configuration it picks (style:, else the study's) fills what it leaves out."))),
+      if (length(pg)) shiny::tags$pre(class = "small", paste(pg, collapse = "\n")) else
         shiny::p(class = "small text-muted", t("No rows of its own: the study standard makes its page.")))
   })
   output$page_sample <- shiny::renderUI(page_sample_ui())
@@ -673,7 +656,7 @@
     }
     body <- if (identical(info$type, "table")) {
       pv <- page_table()
-      if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview_now(), error = function(e) NULL)
+      if (!on_page() || !identical(pv$id, id)) pv <- tryCatch(preview(), error = function(e) NULL)
       last <- if (!is.null(pv$pages)) preview_html(pv$pages[1L], max_pages = 1L)
       if (isTRUE(pv$stale)) {
         shiny::tagList(.stale_ui(last, t),

@@ -29,9 +29,10 @@
       names(files) <- paste0(s$name[[i]], "/", sub("\\.yml$", "", basename(files)))
       todo <- if (is.null(of)) names(files) else intersect(of, names(files))
       done <- character()
+      files_key <- if (length(files)) .tpl_files_key(dirname(files[[1L]]))
       while (length(todo)) {
         nm <- todo[[1L]]
-        h <- .tpl_tree_head(nm, files[[nm]], dir)
+        h <- .tpl_tree_head(nm, files[[nm]], dir, files_key)
         rows[[length(rows) + 1L]] <- h
         done <- c(done, nm)
         todo <- todo[-1L]
@@ -65,9 +66,9 @@
 # One series template's row (.tpl_tree_rows()): its definition as tflspec
 # reads it (the chain folded: its kinds, whether it is a style), its own
 # file's `extends:`.  A chain tflspec cannot read (a parent not found, a
-# chain that goes round): the file alone.  Kept by the file's time.
-.tpl_tree_head <- function(name, file, dir = NULL) {
-  key <- paste("tree", name, file, as.numeric(file.mtime(file)), dir %||% "")
+# chain that goes round): the file alone.  Kept by .tpl_files_key().
+.tpl_tree_head <- function(name, file, dir = NULL, files_key = .tpl_files_key(dirname(file))) {
+  key <- paste("tree", name, file, files_key, dir %||% "")
   hit <- .tpl_head_cache[[key]]
   if (!is.null(hit)) return(hit)
   ns <- asNamespace("tflspec")

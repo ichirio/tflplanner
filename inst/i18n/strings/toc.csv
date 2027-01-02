@@ -60,7 +60,7 @@
 "chosen here","ここで選択"
 "Sources","取り込むファイル"
 "No TOC sheet: shells only. Their links are made from the TOC's file.","TOC のシートがありません：シェルだけです。シェルとの紐付けは TOC のファイルから作ります。"
-"Not a table this app can read by rules: take it in from a TOC workbook, or draft one from this document with an AI chat (Assist).","ルールで読める Table ではありません：TOC のブックから取り込むか、この文書から AI チャット（Assist）で下書きしてください。"
+"Not a table this app can read by rules: take it in from a TOC workbook.","ルールで読める Table ではありません：TOC のブックから取り込んでください。"
 "TOC: %s (header on row %d), %d rows","TOC：%s（見出しは %d 行目）、%d 行"
 "shells: %d sheets","シェル：%d シート"
 "Topline sheet: %s (a cross-check)","Topline シート：%s（照合用）"
@@ -105,3 +105,4 @@
 "%d lines or items were edited here. Unticked, they stay as edited; tick a line's ""Use the TOC's text"", or all of them here, to take the TOC's.","%d 個の行・項目がここで編集されています。チェックしなければ編集したまま残ります。TOC の文にするときは、行ごとの「TOC の文を使う」か、ここで全部をチェックします。"
 "Use the TOC's text for everything edited here","ここで編集したものを全部 TOC の文にする"
 "left out of the report (a template line the TOC does not have)","帳票から外します（TOC に無いテンプレートの行）"
+"No analysis data made for the reports made from a template (theirs are the template's): %s.","テンプレートの帳票の解析データは作っていません（テンプレートのものを使います）：%s"

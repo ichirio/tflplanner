@@ -212,6 +212,33 @@ test_that("a summary card (demog's arguments): its columns ADSL's, its denominat
   })
 })
 
+test_that("a table field whose default is written out says the report's own value once the table is left", {
+  home <- local_home()
+  id <- tff_study(home, "GTF4", list(population = "SAF", by = "TRT01A", hierarchy = c("AEBODSYS", "AEDECOD"),
+                                     sort_by = "frequency"), "tflspec_v1/t_hierarchy")
+  shiny::testServer(server_for(id), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-TF-1", nav = "make", step = "content", content_nav = "content")
+    fid <- "tpl_tflspec_v1_t_hierarchy__sort_by"
+    # (the badge stands on the label's line, before the field)
+    badge <- function() {
+      x <- strsplit(tpl_cards_html(output), paste0("id=\"", fid, "\""), fixed = TRUE)[[1L]][1L]
+      at <- gregexpr("rp-tpl-badge-[a-z]+", x)
+      utils::tail(regmatches(x, at)[[1L]], 1L)
+    }
+    set <- function(...) do.call(session$setInputs, stats::setNames(list(
+      tff_state(list(...), c("pick", "pick"))), fid))
+    expect_identical(badge(), "rp-tpl-badge-default")
+    set(c("AEBODSYS", "levels"), c("AEDECOD", "frequency"))
+    expect_identical(unlist(.tpl_of(rv$p, "T-TF-1")$args$sort_by), c(AEBODSYS = "levels", AEDECOD = "frequency"))
+    session$setInputs(tpl_tbl_left = fid)
+    expect_identical(badge(), "rp-tpl-badge-own")
+    set(c("", "frequency"))
+    session$setInputs(tpl_tbl_left = paste0(fid, " "))
+    expect_identical(badge(), "rp-tpl-badge-default")
+  })
+})
+
 test_that("a map takes an edit as the page sends it: the session lives, a renamed row is kept", {
   home <- local_home()
   id <- tff_study(home, "GTF2", list(by = "TRT01A", continuous = "AGE"), template = "tflspec_v1/t_dm_baseline")
@@ -375,4 +402,67 @@ test_that("SR1461 t_hierarchy's sort_by, one word or a map, is as it was after t
       expect_identical(after[!grepl("Any event", after, fixed = TRUE)], before, info = k)
     })
   }
+})
+
+test_that("a map entry of several parts (a guard and its fallback) is kept when the field only echoes it", {
+  g <- list(tflspec::tfl_r('N < 3 ~ "{mean} (-)"'), "{mean} ({sd})")
+  shown <- list(n = "{N}", `Mean (SD)` = g, Median = "{median}")
+  prm <- list(name = "cells", type = "map<string,string>", input = "table", default = shown)
+  spec <- .tbl_spec("map<string,string>", def = prm)
+  st <- function(rows) list(shape = "map", cols = spec$cols, kinds = spec$kinds, rows = rows)
+  rows <- .tbl_rows(spec, shown)
+  # (shown = written: the field's own rows say the value back, the guard kept)
+  expect_identical(.tpl_field_arg(st(rows), "table", prm, shown, echo = FALSE), shown)
+  # (another row typed over: that row new, the guarded one as it was)
+  r2 <- rows
+  r2[[3L]][2L] <- "{median:.1f}"
+  v <- .tpl_field_arg(st(r2), "table", prm, shown, echo = FALSE)
+  expect_identical(v[["Mean (SD)"]], g)
+  expect_identical(v[["Median"]], "{median:.1f}")
+  # (the guarded row typed over: what is typed)
+  r3 <- rows
+  r3[[2L]][2L] <- "{mean}"
+  expect_identical(.tpl_field_arg(st(r3), "table", prm, shown, echo = FALSE)[["Mean (SD)"]], "{mean}")
+  # (the field draws the guarded row's text read only, the others as they are)
+  html <- as.character(.field_table("f", spec, shown))
+  expect_equal(lengths(regmatches(html, gregexpr("rp-tbl-locked", html, fixed = TRUE))), 1L)
+  expect_match(html, "readonly", fixed = TRUE)
+  expect_true(.tbl_row_locked(spec, shown, c("Mean (SD)", "x")))
+  expect_false(.tbl_row_locked(spec, shown, c("Median", "x")))
+  # (a row taken away is not in the value; none of them is brought back)
+  v4 <- .tpl_field_arg(st(rows[-1L]), "table", prm, shown, echo = FALSE)
+  expect_identical(names(v4), c("Mean (SD)", "Median"))
+  expect_identical(v4[["Mean (SD)"]], g)
+})
+
+test_that("every map argument of the shipped templates: shown = written, an entry typed over is the only change", {
+  skip_if_not(tff_has_series(), "this tflspec has no series templates")
+  n <- 0L
+  for (nm in .tpl_series_templates()$name) {
+    for (prm in .tpl_params(nm)) {
+      d <- prm$default
+      if (!identical(.tpl_type(prm), "table") || !is.list(d) || is.null(names(d)) || is.object(d)) next
+      spec <- .tpl_table_spec(prm, value = d)
+      if (is.null(spec) || !identical(spec$shape, "map")) next
+      lab <- paste(nm, prm$name)
+      st <- function(rows) list(shape = "map", cols = spec$cols, kinds = spec$kinds, rows = rows)
+      rows <- .tbl_rows(spec, d)
+      n <- n + 1L
+      # (the default as the field draws it, sent back: nothing new)
+      back <- .tpl_field_arg(st(rows), "table", prm, d, echo = FALSE)
+      expect_identical(names(back), names(d), info = lab)
+      expect_true(.tpl_same_value(back, d, "table", prm), info = lab)
+      # (each row's text typed over: that entry is written as typed, the others as they were)
+      for (i in seq_along(rows)) {
+        r2 <- rows
+        r2[[i]][2L] <- paste0(r2[[i]][2L], "x")
+        v <- .tpl_field_arg(st(r2), "table", prm, d, echo = FALSE)
+        expect_identical(names(v), names(d), info = lab)
+        keep <- setdiff(seq_along(d), i)
+        expect_equal(unname(v[keep]), unname(d[keep]), info = paste(lab, "row", i))
+        expect_false(identical(v[[i]], d[[i]]), info = paste(lab, "row", i))
+      }
+    }
+  }
+  expect_gt(n, 3L)
 })

@@ -21,12 +21,12 @@ watch_toasts <- function(env = parent.frame()) {
     showModal = function(ui, session = NULL) invisible(),
     removeModal = function(session = NULL) invisible(),
     .package = "shiny", .env = env)
-  local_mocked_bindings(
-    fetch_ard = function(study, output_id, ...) {
-      seen$fetched <- c(seen$fetched, output_id)
-      stop("(the ARD code ran)", call. = FALSE)
-    },
-    .env = env)
+  ran <- function(study, output_id, ...) {
+    seen$fetched <- c(seen$fetched, output_id)
+    stop("(the ARD code ran)", call. = FALSE)
+  }
+  # (Trial run starts the ARD's run, the app's own previews wait for it)
+  local_mocked_bindings(fetch_ard = ran, .fetch_ard_start = ran, .env = env)
   seen
 }
 toast_texts <- function(seen) trimws(vapply(seen$notes, function(n) n$text, ""))
@@ -36,7 +36,7 @@ toast_ids <- function(seen) vapply(seen$notes, function(n) n$id, "")
 # its content step
 add_demog_no_vars <- function(session, output) {
   session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = "tflspec_v1/t_summary",
-                    modal_id = "99-1", modal_desc = "Demography", modal_section = "Sec A")
+                    modal_id = "T-99-1", modal_desc = "Demography", modal_section = "Sec A")
   session$setInputs(add_ok = 1)
   # (its arguments put in the builder after Add, spec 2-4-1)
   tpl_fill(session, output, "T-99-1", list(population = "SAF", by = "TRT01A"))
@@ -101,9 +101,9 @@ test_that("ja: the save's error names the arguments in Japanese; the ARD code is
     expect_identical(sum(hit), 1L)
     expect_false(any(grepl("give `continuous`", toast_texts(seen), fixed = TRUE)))
     expect_identical(toast_ids(seen)[hit], "tpl_args_missing")
-    # Update preview: the same note (its id), nothing else; the ARD code not run
+    # Trial run: the same note (its id), nothing else; the ARD code not run
     seen$notes <- list()
-    session$setInputs(ard_preview = 1)
+    press_preview(session)
     expect_identical(seen$fetched, character())
     expect_length(seen$notes, 1L)
     expect_match(toast_texts(seen), ja_want, fixed = TRUE)
@@ -119,16 +119,16 @@ test_that("en: a clear English text; once a variable is filled in, the ARD code 
     add_demog_no_vars(session, output)
     expect_identical(seen$fetched, character())
     seen$notes <- list()
-    session$setInputs(ard_preview = 1)
+    press_preview(session)
     expect_identical(seen$fetched, character())
     expect_length(seen$notes, 1L)
     expect_match(toast_texts(seen), en_want, fixed = TRUE)
-    # filled in: the gate opens, and Update preview runs the report's ARD code
+    # filled in: the gate opens, and Trial run runs the report's ARD code
     session$setInputs(tpl_tflspec_v1_t_summary__continuous = "AGE")
     expect_identical(.tpl_of(rv$p, "T-99-1")$args$continuous, "AGE")
     expect_length(.tpl_missing_report(rv$p, "T-99-1"), 0L)
     seen$notes <- list()
-    session$setInputs(ard_preview = 2)
+    press_preview(session)
     expect_true("T-99-1" %in% seen$fetched)
     expect_false(any(grepl("Fill in", toast_texts(seen), fixed = TRUE)))
   })

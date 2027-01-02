@@ -215,6 +215,7 @@ ai_catch_updates <- function(env = parent.frame()) {
       keep(inputId, choices = choices, selected = selected)
     },
     .package = "shiny", .env = env)
+  testthat::local_mocked_bindings(.text_unless_typed = function(session, id, value) keep(id, value = value), .env = env)
   sent
 }
 
@@ -535,13 +536,44 @@ test_that("the requests to write: one report each; the workbook changed, read ag
     expect_identical(got$size, 1L)
     # another TOC sheet: read again first
     session$setInputs(`ai-toc_sheet` = "Safety")
-    expect_match(output$`ai-prep_status`$html, "press \"Read\" again", fixed = TRUE)
+    expect_match(output$`ai-prep_status`$html, "press \"Read and check\" again", fixed = TRUE)
     got$size <- NULL
     session$setInputs(`ai-write` = 1)
     expect_null(got$size)
     session$setInputs(`ai-toc_sheet` = "")
     expect_match(output$`ai-prep_status`$html, count(p1), fixed = TRUE)
   })
+})
+
+test_that("6-6-4-3-2: a summary edited by hand is replaced by step 1's write: the screen names it and where the old one is, until it is closed", {
+  local_home()
+  path <- ai_study()
+  old <- options(tflplanner.ai_drafts = TRUE)
+  on.exit(options(old), add = TRUE)
+  f <- file.path(path, "ai", "adam_summary.md")
+  said <- list()
+  testthat::local_mocked_bindings(showNotification = function(ui, action = NULL, duration = 5, ...) {
+    said[[length(said) + 1L]] <<- list(text = paste(as.character(ui), collapse = " "), duration = duration)
+    "id"
+  }, .package = "shiny")
+  notice <- function() Filter(function(x) grepl("ai/adam_summary.md", x$text, fixed = TRUE), said)
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(`ai-study_mode` = "open", `ai-toc_path` = ai_toc, `ai-adam_dir` = ai_adam, `ai-add` = FALSE)
+    session$setInputs(`ai-read` = 1)
+    # nobody edited it: no such notice
+    session$setInputs(`ai-write_ok` = 1)
+    expect_length(notice(), 0L)
+    cat("<!-- a value taken out -->\n", file = f, append = TRUE)
+    session$setInputs(`ai-read` = 2)
+    session$setInputs(`ai-write_ok` = 2)
+    expect_length(notice(), 1L)
+  })
+  x <- notice()[[1L]]
+  expect_identical(x$duration, NULL)
+  at <- regmatches(x$text, regexpr("ai/[.]backup/[0-9]+-[0-9]+(-[0-9]+)?", x$text))
+  expect_length(at, 1L)
+  expect_match(paste(readLines(file.path(path, at, "ai", "adam_summary.md"), warn = FALSE), collapse = "\n"), "a value taken out", fixed = TRUE)
+  expect_no_match(paste(readLines(f, warn = FALSE), collapse = "\n"), "a value taken out", fixed = TRUE)
 })
 
 # -- step 1 and a study change ----------------------------------------------
@@ -628,5 +660,32 @@ test_that("step 1: after a study change the datasets to send come from the new s
     session$setInputs(`ai-read` = 2)
     expect_setequal(sent_ds$datasets$values, c("ADSL", "ADAE", "ADRS"))
     expect_setequal(sent_ds$datasets$selected, c("ADSL", "ADAE", "ADRS"))
+  })
+})
+
+test_that("6-2-3-1-10-2: step 1 has the general sheet chosen at first; taken out, or kept empty with the study, it stays out", {
+  skip_on_cran()
+  local_home()
+  withr::local_options(tflplanner.ai_drafts = TRUE)
+  k <- .ai_sample_kit(withr::local_tempdir())
+  more <- file.path(withr::local_tempdir(), "more.xlsx")
+  p <- ai_study()
+  sent <- ai_catch_updates()
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(`ai-toc_path` = k$toc, `ai-shell_paths` = k$shells)
+    expect_identical(sent$sheets$selected, "General conventions")
+    # taken out by the person: the same workbooks with one more do not bring it back
+    session$setInputs(`ai-sheets` = character())
+    file.copy(ai_toc, more)
+    session$setInputs(`ai-shell_paths` = paste(k$shells, more, sep = "\n"))
+    expect_false("General conventions" %in% sent$sheets$selected)
+  })
+  # a study whose step 1 was kept with none: none
+  .ai_step1_write(p, list(toc = k$toc, shells = k$shells, sheets = character()))
+  Sys.setFileTime(.ai_step1_file(p), Sys.time() + 60)
+  sent <- ai_catch_updates()
+  shiny::testServer(server_for("XYZ-1"), {
+    session$setInputs(`ai-toc_path` = k$toc, `ai-shell_paths` = k$shells)
+    expect_length(sent$sheets$selected, 0L)
   })
 })

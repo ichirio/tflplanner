@@ -331,6 +331,15 @@ test_that("ids without a prefix and a separate type column: normalised proposed,
   expect_identical(toc_import_read(g, builtin_rules())$reports$output_id, c("14.1.1", "14.2.1"))
 })
 
+test_that("a type the table gives is not overruled by the id's prefix (normalised)", {
+  f <- toc_workbook(list(Contents = list(
+    c("No.", "Type", "Title"),
+    c("T-14-1-1", "Figure", "Age histogram"),
+    c("T-14-2-1", "Table", "Demographics"))))
+  x <- toc_import_read(f, builtin_rules(), choices = list(id_rule = "normalised"))
+  expect_identical(x$reports$output_id, c("f.14.1.1", "t.14.2.1"))
+})
+
 test_that("a sheet name remembered becomes a name hit; the id rule remembered is used", {
   skip_on_cran()
   home <- tempfile()

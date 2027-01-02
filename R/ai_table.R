@@ -103,11 +103,8 @@
   }
   if (!is.null(given$study_dir)) {
     d <- given$study_dir
-    if (!is.character(d) || length(d) != 1L || !dir.exists(d)) {
-      tflspec::.ard_stop(sprintf("%s: `study_dir` is the study folder (tfl_ai_study_init()).", fn))
-    }
+    out$study_dir <- .ai_ctx_study_dir(d, fn)
     st <- tflspec::tfl_read_study_spec(d)
-    out$study_dir <- normalizePath(d, winslash = "/")
     if (is.null(out[["study"]]) && !is.null(st$study$study_id)) {
       out[["study"]] <- .ai_ctx_study(Filter(Negate(is.null), list(
         study_id = st$study$study_id, title = st$study$title)), fn)
@@ -315,7 +312,7 @@
       "- `column`: a column of the normalized ARD (a by or analysis variable, `variable`, `.label` ...) or of the table (`row_label`, `.values`, an arm's name).",
       "- `stat`: a statistic's name (`n`, `N`, `p`, `mean`, `sd`, `median`, `min`, `max`, `estimate`, `conf.low`, `conf.high`, `p.value` ...).",
       "- `template`: cell text with statistics in braces and their format: `\"{n} ({p:.1f%})\"`, `\"{mean:.1f} ({sd:.2f})\"`. Always quoted.",
-      "- `r`: R code, tagged `!r`: `where: !r 'TRTEMFL == \"Y\"'`.",
+      "- `r`: R code, tagged `!r`: `where: !r 'TRTEMFL == \"Y\"'`. A condition that says \"is\" or \"is one of\" is written `where: {VAR: value}` or `{VAR: [v1, v2]}` (two variables mean both, `~` is blank); anything else is `!r 'R condition'`.",
       "- `list<T>`: a YAML list; `vec<K, V>` and `map<K, V>`: a YAML mapping; `call<fn>`: `{fn: <fn>, args: {...}}`; `T|U`: either.",
       "")
   }
@@ -620,7 +617,9 @@
   # (what keeps a BDS dataset to its parameters, and who names an analysis
   # set: a report that says neither is no report -- the shell always does)
   par_rx <- "\\bPARAM(CD|N)?\\b"
-  says_par <- function(x) any(grepl(par_rx, unlist(lapply(x, as.character))))
+  says_par <- function(x) any(grepl(par_rx, .ai_cond_words(x)))
+  # (a set of arguments -- by, the rows, a card's args: what any of them says, as written)
+  says_in <- function(x) says_par(x) || any(grepl(par_rx, unlist(lapply(x, as.character))))
   ad_par <- list()
   has_pop <- !is.na(tflspec::.report_set(o))
   bds <- if (!is.null(vars)) unique(vars$dataset[vars$variable %in% "PARAMCD"]) else character()
@@ -734,7 +733,7 @@
     # where, its named records) or by them (PARAM in by, strata, variables)
     if (ds %in% bds && is.null(a[["parent"]]) && !identical(m, "custom") && is.null(a[["records"]]) &&
         !says_par(a[["where"]]) && !isTRUE(ad_par[[tolower(data_id %||% "")]]) &&
-        !says_par(a[c("by", "strata", "variables")])) {
+        !says_in(a[c("by", "strata", "variables")])) {
       unkept[w] <- ds
     }
   }
@@ -761,7 +760,7 @@
   }
   fns <- vapply(o[["content"]], `[[`, "", "fn")
   # (a table with PARAM in its rows lists every parameter: kept by them)
-  rows_par <- any(vapply(o[["content"]][fns %in% "table_plan"], function(it) says_par(it$args), NA))
+  rows_par <- any(vapply(o[["content"]][fns %in% "table_plan"], function(it) says_in(it$args), NA))
   for (w in if (!rows_par) names(unkept)) {
     add(paste(w, "where"), sprintf(paste(
       "reads %s, a dataset of parameters (PARAMCD), but keeps no parameter: write the shell's",
@@ -906,11 +905,36 @@
 # out).
 .ai_r_names <- function(x) {
   if (is.null(x)) return(character())
+  # (a condition written as a map -- {AESER: Y} -- names its variables by its keys, never by its values;
+  # a list of conditions: each by itself)
+  if (is.list(x) && !inherits(x, "tfl_r")) {
+    if (.ai_is_map(x)) {
+      v <- names(x)
+      return(v[grepl("^[A-Z][A-Z0-9_]*$", v)])
+    }
+    return(unique(unlist(lapply(x, .ai_r_names))))
+  }
   code <- paste(as.character(unlist(x)), collapse = "\n")
   e <- tryCatch(parse(text = code, keep.source = FALSE), error = function(e) NULL)
   if (is.null(e)) return(character())
   v <- all.vars(e)
   v[grepl("^[A-Z][A-Z0-9_]*$", v)]
+}
+
+# A mapping read from the YAML: a list with every entry named
+.ai_is_map <- function(x) {
+  is.list(x) && length(x) > 0L && !is.null(names(x)) && all(nzchar(names(x)))
+}
+
+# What a condition (or code) says, as the words to look in: an R text as it
+# is, a map's variables (its keys), a list of them each by itself
+.ai_cond_words <- function(x) {
+  if (is.null(x)) return(character())
+  if (is.list(x) && !inherits(x, "tfl_r")) {
+    if (.ai_is_map(x)) return(names(x))
+    return(unlist(lapply(x, .ai_cond_words)))
+  }
+  as.character(x)
 }
 
 # Variables that are not in the dataset (nor made or added on the way).
@@ -1008,9 +1032,39 @@
 
 # ---- writing it --------------------------------------------------------------------
 
+# spec/_assumptions.yml written only when its rows are others than those
+# there: a file with the same ones stays to the byte, with a person's notes
+.ai_asm_put <- function(dir, rows) {
+  f <- tflspec::.study_path("assumptions", dir)
+  tmp <- tempfile("ai-asm-")
+  dir.create(dirname(tflspec::.study_path("assumptions", tmp)), recursive = TRUE)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  has <- if (file.exists(f)) tryCatch(tflspec::.yaml_read(f), error = function(e) NULL)
+  # (the rows that were there keep their places, a collection puts only new
+  # ones last: the list a person reads does not move under them)
+  if (length(has)) {
+    col <- function(k) vapply(has, function(e) as.character(e[[k]] %||% NA_character_), "")
+    was <- .ai_asm_keys(data.frame(output_id = col("output_id"), where = col("where"), item = col("item"),
+                                   stringsAsFactors = FALSE))
+    rows <- rows[order(match(.ai_asm_keys(rows), was, nomatch = length(was) + 1L)), , drop = FALSE]
+  }
+  new <- tflspec::.ai_asm_write(tmp, rows)
+  # (in whatever order and numbered whatever -- `id`, `kind` are the stamp's:
+  # each request's rows are put last)
+  key <- function(x) sort(vapply(x, function(e) {
+    e[c("id", "kind")] <- NULL
+    paste(names(e), unlist(e), sep = "=", collapse = "\r")
+  }, ""))
+  if (!is.null(has) && identical(key(has), key(tflspec::.yaml_read(new)))) return(f)
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  if (!file.copy(new, f, overwrite = TRUE)) tflspec::.ard_stop(sprintf("Could not write %s.", sQuote(f, FALSE)))
+  f
+}
+
 # A table answer's reports as spec/outputs/<id>.yml; its assumptions into
 # spec/_assumptions.yml (those of these reports replaced, the others kept).
-.ai_unpack_table <- function(answer, dir, overwrite) {
+# `widths`: a table without widths given its own, kept in ai/widths.yml
+.ai_unpack_table <- function(answer, dir, overwrite, widths = TRUE) {
   errs <- answer$problems[answer$problems$severity == "error", , drop = FALSE]
   if (!length(answer$outputs)) {
     tflspec::.ard_stop(sprintf("tfl_ai_unpack(): the answer holds no report it could read: %s",
@@ -1038,7 +1092,7 @@
   unset <- names(answer$outputs)[names(answer$outputs) %in% c(setdiff(unset, names(answer$outputs)[is_l]), lw$written)]
   # (a table's widths R gave it on an earlier run, while its draft is the
   # one they were made for)
-  known <- tflspec::.ai_widths_read(dir)
+  known <- if (widths) tflspec::.ai_widths_read(dir)
   if (length(known)) {
     old <- setwd(dir)
     tryCatch({
@@ -1049,7 +1103,7 @@
   for (i in seq_along(ids)) tflspec::tfl_write_output(answer$outputs[[i]], paths[i])
   # a table with no widths: built here when its data can be read, its
   # widths from its printed columns (else run.R gives them when it builds)
-  tflspec::.ai_widths_on_read(answer$outputs, paths, dir)
+  if (widths) tflspec::.ai_widths_on_read(answer$outputs, paths, dir)
   out <- paths
   a <- answer$assumption_rows
   aw <- tflspec::.ai_widths_assumptions(unset, tflspec::.ai_spec_settings(dir)$language, fitted = lw$fitted)
@@ -1067,7 +1121,7 @@
     mine <- !is.na(old$output_id) & old$output_id %in% ids
     # (an assumption the agent fixed from the person's answer: kept as fixed)
     rows <- .ai_rbind_fill(old[!mine, , drop = FALSE], .ai_asm_keep_fixed(old[mine, , drop = FALSE], a))
-    out <- c(out, tflspec::.ai_asm_write(dir, rows))
+    out <- c(out, .ai_asm_put(dir, rows))
   }
   invisible(normalizePath(out, winslash = "/"))
 }

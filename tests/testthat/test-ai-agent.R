@@ -277,6 +277,24 @@ test_that("tfl_ai_run(): a report built again only when it changed; one request'
   dm <- r3$reports$request == "demographics-1"
   expect_true(all(r3$reports$built[dm] == "built"))
   expect_true(all(r3$reports$built[!dm] == "kept"))
+  # what every report is made with changed: the page standard of the study's
+  # copy of its series, then the study's rounding -- all made again, once
+  f <- list.files(file.path(d, "spec", "series"), "^page_standard[.]yml$", recursive = TRUE, full.names = TRUE)[1L]
+  lines <- readLines(f, encoding = "UTF-8")
+  at <- grep("^ *margin[a-z_]*:", lines)[1L]
+  expect_false(is.na(at))
+  writeLines(append(lines, "# changed by the test", at), f, useBytes = TRUE)
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "built"))
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "kept"))
+  o <- file.path(d, "spec", "options.yml")
+  was <- tflspec::tfl_read_study_spec(d)$options$rounding
+  lines <- readLines(o, encoding = "UTF-8")
+  at <- grep("^ *rounding:", lines)[1L]
+  expect_false(is.na(at))
+  lines[at] <- sub("rounding:.*", if (identical(was, "sas")) "rounding: r" else "rounding: sas", lines[at])
+  writeLines(lines, o, useBytes = TRUE)
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "built"))
+  expect_true(all(built(suppressMessages(tfl_ai_run(d))) == "kept"))
   # one request asked for: its reports, the others as the last run left them
   r4 <- suppressMessages(tfl_ai_run(d, requests = "ae-1", rebuild = TRUE))
   ae <- r4$reports$request == "ae-1"
@@ -285,7 +303,8 @@ test_that("tfl_ai_run(): a report built again only when it changed; one request'
   expect_true(all(!is.na(r4$reports$rtf)))
   status <- readLines(file.path(d, "ai", "status.md"), encoding = "UTF-8")
   expect_true(any(grepl("5 of 5 reports have an RTF", status, fixed = TRUE)))
-  expect_error(tfl_ai_run(d, requests = "ae-9"), "no request 'ae-9'")
+  # (the name asked for is in no file of the study: said as a value; those there are, named)
+  expect_error(tfl_ai_run(d, requests = "ae-9"), "no request (a value); the requests are demographics-1, ae-1", fixed = TRUE)
   # a report whose build fails (its data gone): a repair says why
   file.remove(file.path(d, "adam", "adae.xpt"))
   r5 <- suppressMessages(tfl_ai_run(d))

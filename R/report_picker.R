@@ -27,13 +27,11 @@
 # step 3), else its own title line that is not its number nor its analysis
 # set, else its description
 .report_short_title <- function(x, output_id) {
-  tk <- .normalize_sheet(x$sheets$tokens, "tokens")
-  own <- tk$value[!is.na(tk$output_id) & tk$output_id == output_id &
-                    trimws(tk$name) == "OUTPUT_TITLE"]
-  if (length(own) && !is.na(own[1L]) && nzchar(trimws(own[1L]))) return(trimws(own[1L]))
+  own <- .own_title_token(x$spec$outputs[[output_id]])
+  if (nzchar(own)) return(own)
   lines <- .title_lines(x, output_id)
   lines <- trimws(lines[!grepl("^(Table|Figure|Listing)\\s|^<.*>$", trimws(lines))])
-  d <- x$outputs$description[match(output_id, x$outputs$output_id)]
+  d <- x$outputs$description[match(output_id, output_ids(x))]
   if (length(lines)) lines[[1L]] else if (!is.na(d)) d else ""
 }
 
@@ -47,8 +45,8 @@
 # more (a program edited by hand, a definition not saved yet) by writing
 # every program again, which takes a while for a big study.  `preview_error`:
 # the last preview failed (a design aid's fact, shown in the tooltip only).
-.report_run_light <- function(study) {
-  ids <- study$planner$outputs$output_id
+# safe: only which reports there are is read
+.report_run_light <- function(study, ids = output_ids(study$planner)) {
   d <- .report_run_state(study, ids)
   data.frame(output_id = ids, status = d$state, preview_error = .preview_failed(study, ids),
              stringsAsFactors = FALSE)
@@ -83,7 +81,7 @@
 # role population (.tpl_role_arg()): no analysis set.  FALSE for any other
 # report, and for a template not found
 .report_tpl_no_set <- function(x, output_id) {
-  tp <- if (!is.null(x$spec)) tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
+  tp <- tryCatch(.tpl_of(x, output_id), error = function(e) NULL)
   if (is.null(tp)) return(FALSE)
   prm <- tryCatch(.tpl_params(tp$name), error = function(e) list())
   length(prm) > 0L && is.null(.tpl_role_arg(prm))
@@ -92,9 +90,10 @@
 # The rows of the list: `output_id`, `title`, `type`, `section`,
 # `population`, `datasets`, `state`, `preview_error`; `ard` ard_status(), `run`
 # study_status() or .report_run_light() (either may be NULL).  The screens
-# pass the ARD of the latest official run (`ard_status(from = "run")`).
-.report_rows <- function(x, ard = NULL, run = NULL) {
-  ids <- x$outputs$output_id
+# pass the ARD of the latest official run (`ard_status(from = "run")`).  `ids`:
+# the reports to give a row, in the list's order.
+# safe: only which reports there are is read
+.report_rows <- function(x, ard = NULL, run = NULL, ids = output_ids(x)) {
   if (!length(ids)) {
     return(data.frame(output_id = character(), title = character(), type = character(),
                       section = character(), population = character(),
@@ -120,7 +119,9 @@
   }, "")
   # the datasets the report reads; until its definition names them, the
   # TOC's
-  toc_ds <- x$outputs$datasets %||% rep(NA_character_, length(ids))
+  at <- match(ids, output_ids(x))
+  toc_ds <- if (is.null(x$outputs$datasets)) rep(NA_character_, length(ids)) else
+    x$outputs$datasets[at]
   ds <- vapply(seq_along(ids), function(i) {
     v <- tryCatch(.report_datasets(x, ids[i], type[i]), error = function(e) character())
     v <- paste(unique(stats::na.omit(v)), collapse = " | ")
@@ -131,7 +132,7 @@
   data.frame(output_id = ids,
              title = vapply(ids, function(id) .report_short_title(x, id), ""),
              type = unname(type),
-             section = .report_section(ids, unname(type), x$outputs$section),
+             section = .report_section(ids, unname(type), x$outputs$section[at]),
              population = pop, datasets = ds, state = st,
              preview_error = if (!is.null(run) && "preview_error" %in% names(run))
                run$preview_error[match(ids, run$output_id)] %in% TRUE else
@@ -215,6 +216,7 @@ report_search_ui <- function(id, lang = "en") {
 .rp-picker .rp-id { flex: none; }
 .rp-picker .rp-title { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; color: var(--bs-secondary-color, #6b7280); }
 .rp-picker .rp-review-n { flex: 0 0 auto; margin-left: .3rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-picker .rp-review-n[data-goto] { cursor: pointer; }
 .rp-picker .rp-mark { flex: none; }
 .rp-picker details > summary { font-size: .8rem; color: var(--bs-secondary-color, #6b7280); cursor: pointer; }
 .rp-picker .rp-fixed { border-bottom: 1px solid var(--bs-border-color, #dee2e6); margin-bottom: .25rem; padding-bottom: .25rem; }
@@ -226,8 +228,11 @@ report_search_ui <- function(id, lang = "en") {
 # chooses; the folded sections and the search stay as they were when the
 # list is drawn again
 .report_picker_js <- "
-$(document).on('click', '.rp-picker .rp-item', function() {
+$(document).on('click', '.rp-picker .rp-item', function(e) {
   var p = $(this).closest('.rp-picker');
+  // (its count: its items of the last check)
+  var n = $(e.target).closest('.rp-review-n[data-goto]').attr('data-goto');
+  if (n) return Shiny.setInputValue(n, {id: $(this).attr('data-id')}, {priority: 'event'});
   Shiny.setInputValue(p.data('pick'), $(this).data('id'), {priority: 'event'});
 });
 // the list folded or not, remembered by the browser (if it lets us: a
@@ -257,6 +262,23 @@ Shiny.addCustomMessageHandler('rp-marks', function(m) {
     el.attr('class', k.cls).attr('title', k.title).text(k.mark);
   });
 });
+// the ARD's state of each report, in the study's list: on hover, whichever
+// page of the table is drawn
+(function() {
+  var tips = {};
+  Shiny.addCustomMessageHandler('ard-tips', function(m) { tips = m; });
+  $(document).on('mouseenter', '.ard-tip', function() {
+    $(this).attr('title', tips[$(this).attr('data-ard')] || null);
+  });
+})();
+// the check's counts (`none`: of a row with none known), in the rows of one
+// list, in place too: a click on a row is not lost to a new one
+Shiny.addCustomMessageHandler('rp-review', function(m) {
+  $(document.getElementById(m.box)).find('.rp-item').each(function() {
+    var h = m.n[$(this).attr('data-id')] || m.none;
+    $(this).children('.rp-review-n').replaceWith(h);
+  });
+});
 // the report chosen: marked in place, kept in sight in the list's own scroll
 Shiny.addCustomMessageHandler('rp-now', function(m) {
   var box = $(document.getElementById(m.box));
@@ -265,6 +287,27 @@ Shiny.addCustomMessageHandler('rp-now', function(m) {
   });
   var n = box.find('.rp-now')[0];
   if (n) rpInBox(n);
+});
+// the folded chooser set by the server, silently: no change event, so the
+// server's own value does not come back as a choice of the person
+Shiny.addCustomMessageHandler('rp-compact-set', function(m) {
+  var el = document.getElementById(m.id), s = el && el.selectize;
+  if (!s) return;
+  if (m.options) {
+    s.clear(true); s.clearOptions(true);
+    m.options.forEach(function(o) { s.addOption({value: o.value, label: o.label}); });
+    s.refreshOptions(false);
+  }
+  var cur = m.value || s.getValue();
+  if (cur && s.options[cur]) s.setValue(cur, true);
+  else if (m.options) s.clear(true);
+});
+// a choice of the person in the folded chooser: an event of its own (the
+// chooser's normal input would send nothing for the value it sent last,
+// after the server set another one silently, and the click would do nothing)
+$(document).on('change', '.rp-compact select', function() {
+  var v = $(this).val();
+  if (v) Shiny.setInputValue(this.id + '_pick', {value: v, n: Date.now()}, {priority: 'event'});
 });
 // a table's search (the report list, the runs), set without a search box
 Shiny.addCustomMessageHandler('rp-dt-search', function(m) {
@@ -296,11 +339,13 @@ $(document).on('shiny:value', function(e) {
 });
 $(document).on('keydown', '.rp-picker', function(e) {
   if (['ArrowDown', 'ArrowUp', 'Enter'].indexOf(e.key) < 0) return;
+  // (a key of the conversion of a Japanese, Chinese or Korean input: its own)
+  if (e.originalEvent.isComposing || e.keyCode === 229) return;
   var items = $(this).find('.rp-item:visible');
   if (!items.length) return;
   var i = items.index(items.filter('.rp-focus'));
   if (i < 0) i = items.index(items.filter('.rp-now'));
-  // nothing marked: the first report found (the two fixed rows above it)
+  // nothing marked: the first report found (the fixed row above it)
   var first = items.index($(this).find('.rp-list .rp-item:visible').first());
   if (e.key === 'Enter') {
     var k = i >= 0 ? i : first;
@@ -338,33 +383,31 @@ report_picker_compact_ui <- function(id, lang = "en") {
 }
 
 # `rows` a reactive of .report_rows(), `now` the value chosen (an output id,
-# or the study defaults / every report's rows), `pick` called with the
-# value the user chose; `fixed` the two rows always first (value = label);
-# `folded` whether the list is folded away (its small chooser shown);
+# or the study defaults), `pick` called with the value the user chose;
+# `fixed` the rows always first (value = label);
 # `marks` the marks a run in the background changed since `rows` was made
 # (a list: `seq`, `marks` by output id), put in place without drawing the
-# list again
+# list again; `again` a reactive that changes when the chooser is to show
+# `now` again (a choice that was refused); `counts` a reactive of the last
+# check's (.review_counts(); NULL: the list has none), `goto` the app's input a
+# click on one sets (list(id))
 report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
-                                 folded = shiny::reactive(FALSE),
-                                 counts = shiny::reactive(NULL),
-                                 marks = shiny::reactive(NULL)) {
+                                 counts = NULL, goto = NULL,
+                                 marks = shiny::reactive(NULL),
+                                 again = shiny::reactive(NULL)) {
   shiny::moduleServer(id, function(input, output, session) {
     t <- function(x) tr(x, lang)
-    # a report's review: its errors, checks and what to set by hand (a
-    # dash for none), apart from the run's mark
+    # what the last check found in a report: its errors, checks and what to set
+    # by hand, apart from the run's mark; a dash when that is not known
     review_n <- function(value, cn) {
-      if (isTRUE(attr(cn, "waiting"))) {
-        return(shiny::span(class = "rp-review-n small text-muted",
-                           title = t("The reports are being checked"), "\u2026"))
-      }
-      if (is.null(cn) || !nrow(cn)) return(NULL)
       k <- match(value, cn$output_id)
-      if (is.na(k)) return(NULL)
+      if (!length(k) || is.na(k)) {
+        return(shiny::span(class = "rp-review-n small text-muted", title = t(.count_unknown_words), "\u2013"))
+      }
       n <- c(cn$error[k], cn$check[k], cn$hand[k])
-      if (!any(n > 0L)) return(NULL)
-      txt <- ifelse(n > 0L, as.character(n), "-")
+      txt <- as.character(n)
       shiny::span(
-        class = "rp-review-n small",
+        class = "rp-review-n small", `data-goto` = goto,
         title = sprintf(t("%d errors, %d to check, %d to set by hand"), n[1L], n[2L], n[3L]),
         shiny::span(class = if (n[1L]) "text-danger fw-bold" else "text-muted", txt[1L]), "/",
         shiny::span(class = if (n[2L]) "text-warning" else "text-muted", txt[2L]), "/",
@@ -382,7 +425,10 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         type = "button", class = paste("rp-item", if (identical(value, now_v)) "rp-now"),
         `data-id` = value, title = if (nzchar(title)) paste(label, title) else label,
         shiny::span(class = "rp-id", label),
-        shiny::span(class = "rp-title", title), review_n(value, cn), mark)
+        shiny::span(class = "rp-title", title),
+        # (the rows of no report: the study's alone has a count)
+        if (!is.null(counts) && (!value %in% names(fixed) || identical(value, ".study"))) review_n(value, cn),
+        mark)
     }
     # The list is drawn again only when what it shows besides the reports'
     # marks changes; a report whose mark changed (its ARD made, a preview
@@ -404,11 +450,19 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
           errors = d$output_id[d$output_id %in% ch & d$preview_error %in% TRUE]))
       }
     })
-    # (the review's counts, passed on only when they change: a reactiveVal
-    # keeps an identical value without invalidating -- the review is read
-    # again at each report opened, #1203)
+    # (the check's counts, passed on only when they change: a reactiveVal
+    # keeps an identical value without invalidating)
     counts_now <- shiny::reactiveVal(NULL)
-    shiny::observe(counts_now(counts()), priority = 100)
+    if (!is.null(counts)) shiny::observe(counts_now(counts()), priority = 100)
+    # (put in place, as the marks are, once what this flush draws is sent: a
+    # list drawn in it for another reason has them already)
+    shiny::observeEvent(counts_now(), session$onFlushed(function() {
+      cn <- shiny::isolate(counts_now())
+      n <- lapply(stats::setNames(nm = cn$output_id), review_n, cn = cn)
+      session$sendCustomMessage("rp-review", list(
+        box = session$ns("list"),
+        none = as.character(review_n("", NULL)), n = lapply(n, as.character)))
+    }, once = TRUE), ignoreNULL = FALSE, ignoreInit = TRUE)
     output$list <- shiny::renderUI({
       redraw()
       d <- shiny::isolate(last$d) %||% rows()
@@ -418,7 +472,7 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         k <- match(names(mk$marks), d$output_id)
         d$state[k[!is.na(k)]] <- unname(mk$marks[!is.na(k)])
       }
-      cn <- counts_now()
+      cn <- shiny::isolate(counts_now())
       # (the report chosen: marked in place when it changes, rp-now -- the
       # whole list was drawn again at each report opened, #1203)
       now_v <- shiny::isolate(now()) %||% ""
@@ -427,8 +481,8 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
         class = "rp-fixed",
         lapply(names(fixed), function(v) item(v, fixed[[v]], now_v = now_v, cn = cn)))
       if (!nrow(f)) {
-        return(shiny::tagList(fixed_rows, shiny::p(class = "small text-muted",
-                                                   t("No report matches."))))
+        # (a study with no report: the page says so, not the list)
+        return(shiny::tagList(fixed_rows, if (nrow(d)) shiny::p(class = "small text-muted", t("No report matches."))))
       }
       secs <- .section_order(unique(f$section))
       searching <- nzchar(trimws(input$q %||% "")) || !identical(input$state %||% "all", "all")
@@ -455,16 +509,18 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
     shiny::observeEvent(marks(), {
       session$sendCustomMessage("rp-marks", .report_mark_msg(marks()$marks, t))
     })
-    # the folded chooser: the same values, its search selectize's own.  A
-    # value the server set comes back as input$compact too, maybe after the
-    # report changed: only a value the user chose is passed on
-    set_by_us <- new.env()
-    set_compact <- function(...) {
-      args <- list(...)
-      # (a value the chooser already has comes back as nothing: not marked,
-      # or the mark stays and swallows the user's next choice of it)
-      set_by_us$v <- if (identical(args$selected, shiny::isolate(input$compact))) NULL else args$selected
-      shiny::updateSelectizeInput(session, "compact", ...)
+    # the folded chooser: the same values, its search selectize's own.  It
+    # shows what the server has (`now()`) and the server sets it silently (a
+    # message, .rp-compact-set above): updateSelectizeInput() would come back
+    # as input$compact, taken for a choice, and the two would set each other
+    # (the report going round).  input$compact_pick is a choice of the person,
+    # sent as an event (.rp-compact-set above).
+    set_compact <- function(choices = NULL, selected = NULL) {
+      msg <- list(id = session$ns("compact"), value = selected %||% "")
+      if (!is.null(choices)) {
+        msg$options <- unname(Map(function(v, l) list(value = v, label = l), unname(choices), names(choices)))
+      }
+      session$sendCustomMessage("rp-compact-set", msg)
     }
     shiny::observe({
       d <- rows()
@@ -473,20 +529,18 @@ report_picker_server <- function(id, rows, now, pick, fixed, lang = "en",
               stats::setNames(d$output_id, lab))
       if (identical(ch, last$ch)) return()
       last$ch <- ch
-      set_compact(choices = ch, selected = shiny::isolate(now()), server = FALSE)
+      set_compact(choices = ch, selected = shiny::isolate(now()))
     })
-    shiny::observeEvent(now(), {
-      if (!identical(input$compact, now())) set_compact(selected = now())
-    }, ignoreNULL = TRUE)
-    shiny::observeEvent(input$compact, {
-      v <- input$compact
-      # (the echo of a value set here, shown or not: the mark is spent)
-      echo <- identical(v, set_by_us$v)
-      if (echo) set_by_us$v <- NULL
-      # chosen there only while it is shown
-      if (!isTRUE(shiny::isolate(folded()))) return()
-      if (echo) return()
-      if (nzchar(v %||% "") && !identical(v, now())) pick(v)
+    shiny::observeEvent(now(), set_compact(selected = now()), ignoreNULL = TRUE)
+    # a choice the server refused (the question about unsaved changes was
+    # answered Cancel): `now()` did not change, the chooser shows the server's
+    # value again when `again()` changes
+    shiny::observeEvent(again(), set_compact(selected = now()), ignoreInit = TRUE, ignoreNULL = TRUE)
+    # Always taken, as a click in the list: that the list is folded, and which
+    # report is open, reach the server later than the choice may.
+    shiny::observeEvent(input$compact_pick, {
+      v <- input$compact_pick$value
+      if (nzchar(v %||% "")) pick(v)
     }, ignoreInit = TRUE)
   })
 }

@@ -170,25 +170,27 @@ test_that("the ADaM summary: variables, labels, types, short value lists, no rec
   expect_lt(s$datasets$subjects[s$datasets$dataset == "ADAE"],
             s$datasets$records[s$datasets$dataset == "ADAE"])
   expect_identical(v$missing[v$dataset == "ADSL" & v$variable == "SEX"], 0L)
-  m <- tfl_ai_adam_summary(list(adxx = data.frame(USUBJID = c("1", "1", "2", NA),
-                                                  SEX = c("F", "", NA, "M"), AGE = c(1, NA, 3, 4))))
-  expect_identical(m$datasets$subjects, 2L)
+  # (each value of two subjects: one that one subject has is not named, 6-6-4-3-2)
+  m <- tfl_ai_adam_summary(list(adxx = data.frame(USUBJID = c("1", "1", "2", NA, "3", "4", "5"),
+                                                  SEX = c("F", "", NA, "M", "F", "M", "M"), AGE = c(1, NA, 3, 4, 5, 6, 7))))
+  expect_identical(m$datasets$subjects, 5L)
   expect_identical(m$variables$missing, c(1L, 2L, 1L))
-  expect_match(format(m), "SEX (char): F | M [missing: 2 of 4]", fixed = TRUE)
-  expect_match(format(m), "AGE (num) [missing: 1 of 4]", fixed = TRUE)
-  expect_match(format(m), "## ADXX (4 records, 2 subjects, 3 variables)", fixed = TRUE)
+  expect_match(format(m), "SEX (char): F | M [missing: 2 of 7]", fixed = TRUE)
+  expect_match(format(m), "AGE (num) [missing: 1 of 7]", fixed = TRUE)
+  expect_match(format(m), "## ADXX (7 records, 5 subjects, 3 variables)", fixed = TRUE)
   # all of a variable's missing values "" (a transport file's): blank, not
   # missing; a mix with NA stays missing; real NA stays missing (#678)
   bl <- tfl_ai_adam_summary(list(adzz = data.frame(
-    USUBJID = c("1", "2", "3", "4"), FLB = c("Y", "", "", ""), FLM = c("Y", "", NA, ""),
-    FLN = c("Y", NA, NA, "Y"), FLF = factor(c("Y", "", "", "Y")), FLO = c("Y", "Y", "Y", "Y"))))
+    USUBJID = c("1", "2", "3", "4", "5"), FLB = c("Y", "", "", "", "Y"), FLM = c("Y", "", NA, "", "Y"),
+    FLN = c("Y", NA, NA, "Y", "Y"), FLF = factor(c("Y", "", "", "Y", "Y")), FLO = c("Y", "Y", "Y", "Y", "Y"))))
   expect_identical(bl$variables$blank, c(0L, 3L, 2L, 0L, 2L, 0L))
   expect_identical(bl$variables$missing, c(0L, 3L, 3L, 2L, 2L, 0L))
   tb <- format(bl)
-  expect_match(tb, "FLB (char): Y [blank: 3 of 4]", fixed = TRUE)
-  expect_match(tb, "FLM (char): Y [missing: 3 of 4]", fixed = TRUE)
-  expect_match(tb, "FLN (char): Y [missing: 2 of 4]", fixed = TRUE)
-  expect_match(tb, "FLF (char): | Y [blank: 2 of 4]", fixed = TRUE)
+  expect_match(tb, "FLB (char): Y [blank: 3 of 5]", fixed = TRUE)
+  expect_match(tb, "FLM (char): Y [missing: 3 of 5]", fixed = TRUE)
+  expect_match(tb, "FLN (char): Y [missing: 2 of 5]", fixed = TRUE)
+  # (a factor's blank level is no value: counted beside, as a text's)
+  expect_match(tb, "FLF (char): Y [blank: 2 of 5]", fixed = TRUE)
   expect_match(tb, "FLO (char): Y [missing: none]", fixed = TRUE)
   expect_match(tb, "is.na()` does not find them", fixed = TRUE)
   # the summary as a prompt's datasets: the blank count is not one of its columns
@@ -453,4 +455,17 @@ test_that("a code list under `page:` is a problem naming the key and where it be
   expect_true(any(hit))
   expect_match(p$problem[hit][1L], "put it under `codelists:`", fixed = TRUE)
   expect_identical(p$severity[hit][1L], "error")
+})
+
+test_that("a condition written as a map names its variables by its keys, not its values", {
+  expect_identical(.ai_r_names(list(AESER = "Y")), "AESER")
+  expect_identical(.ai_r_names(list(AESEV = c("MODERATE", "SEVERE"), TRTEMFL = "Y")), c("AESEV", "TRTEMFL"))
+  # a list of conditions: a map, an R text (each read by itself)
+  expect_identical(.ai_r_names(list(list(AESER = "Y"), tflspec::tfl_r("AESTDY > 1"))), c("AESER", "AESTDY"))
+  expect_identical(.ai_r_names("AESER == 'Y'"), "AESER")
+  expect_identical(.ai_r_names(NULL), character())
+  # the words a condition says: a map's keys (PARAMCD is a parameter condition), R text as it is
+  expect_true(any(grepl("\\bPARAMCD\\b", .ai_cond_words(list(PARAMCD = "ALT")))))
+  expect_false(any(grepl("\\bPARAMCD\\b", .ai_cond_words(list(AVALC = "PARAMCD")))))
+  expect_true(any(grepl("\\bPARAMCD\\b", .ai_cond_words('PARAMCD == "ALT"'))))
 })

@@ -49,6 +49,51 @@
        call. = FALSE)
 }
 
+# The files `have` of a folder a save leaves without a use: those not in
+# `keep`, the paths it has written.  A kept one the folder has under other
+# letters (T-1.yml for t-1.yml, one file where the folder ignores case) is in
+# use, and gets its new letters.  Every removal of a save asks here
+.save_unused <- function(root, have, keep) {
+  gone <- setdiff(have, keep)
+  for (k in setdiff(keep, have)) {
+    # (the folder says it: there by its new name, and listed under another)
+    was <- gone[tolower(gone) == tolower(k)]
+    if (length(was) != 1L || !file.exists(file.path(root, k))) next
+    tmp <- file.path(root, paste0(k, ".tmp-", Sys.getpid()))
+    .rename_retry(file.path(root, was), tmp)
+    .save_step("name")
+    .rename_retry(tmp, file.path(root, k))
+    gone <- setdiff(gone, was)
+  }
+  gone
+}
+
+# Lines written to a text file of the study as UTF-8, each ended by "\n" on
+# every system.  writeLines() to a path opens the file as text, which on
+# Windows ends each line "\r\n": a file that came with "\n" (from the package,
+# another PC) would come back changed.  A connection opened "wb" writes the
+# bytes as they are.  `append`: after what the file holds; `eol`: another
+# line end, for a file that keeps its own (.spec_line_end()).
+.write_lf <- function(lines, f, append = FALSE, eol = "\n") {
+  # (both first: they may be read from the file, which opening empties)
+  lines <- enc2utf8(as.character(lines))
+  force(eol)
+  con <- file(f, open = if (append) "ab" else "wb")
+  on.exit(close(con))
+  writeLines(lines, con, sep = eol, useBytes = TRUE)
+  invisible(f)
+}
+
+# utils::write.csv(x, f, row.names = FALSE, ...) with "\n" ends of line on every
+# system (R/atomic_write.R, .write_lf())
+.write_csv_lf <- function(x, f, ...) {
+  force(x)
+  con <- file(f, open = "wb")
+  on.exit(close(con))
+  utils::write.csv(x, con, row.names = FALSE, eol = "\n", ...)
+  invisible(f)
+}
+
 # An .rds read, tried for about 2 s for the same reason; NULL: it cannot be
 .read_rds_retry <- function(f, tries = 20L, wait = 0.1) {
   for (i in seq_len(tries)) {
@@ -63,7 +108,7 @@
 .write_lines_atomic <- function(lines, f) {
   tmp <- paste0(f, ".tmp-", Sys.getpid())
   on.exit(unlink(tmp), add = TRUE)
-  .write_whole(writeLines(lines, tmp, useBytes = TRUE))
+  .write_whole(.write_lf(lines, tmp))
   .save_step("state tmp")
   .rename_retry(tmp, f)
 }

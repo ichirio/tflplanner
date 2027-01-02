@@ -37,7 +37,7 @@
 .ai_settings_stage <- function(stage, t) {
   w <- c(no_key = "no key", auth = "auth refused", expired = "the AWS keys have expired", model = "model not found",
          network = "no network", timeout = "a time-out", busy = "the service busy or failing",
-         http = "an error")
+         not_service = "a reply that is not the service's", http = "an error")
   t(if (isTRUE(stage %in% names(w))) w[[stage]] else w[["http"]])
 }
 
@@ -148,13 +148,14 @@
     expired = t("Take new keys from the AWS access portal and put them in the keyring again."),
     model = t("Check the connection's model (model)."),
     network = t("Check the endpoint (endpoint) and the network."),
+    not_service = t("A company proxy may have answered, not the service. Check the endpoint (endpoint) and the network."),
     timeout = t("No reply in time: it may still have been made and billed. Check the usage in the provider's console before sending again."),
     busy = t("Try again later."),
     NULL)
   shiny::tagList(
     sprintf(t("Stopped at: %s%s."), .ai_settings_stage(stage, t), st), " ", check,
     shiny::span(class = "small text-muted ms-1", paste0("(", .ai_settings_when(lt$at), ")")),
-    if (identical(stage, "http") && length(msg)) shiny::div(class = "small text-muted", msg))
+    if (identical(stage, "http") && length(msg)) shiny::div(class = "small text-muted", .error_view(msg, t)))
 }
 
 #' @noRd
@@ -171,7 +172,7 @@ ai_settings_panel <- function(ns, t) {
         shiny::selectInput(ns("conn_study"), NULL, choices = c(" " = ""), width = "13rem",
                            selectize = FALSE),
         shiny::span(class = "small text-muted",
-                    t("The API sends for \"2 The agent writes the SPEC\" use this connection. For now they are sent from R: tfl_ai_api_start(), the jobs tfl_ai_api_jobs()."))),
+                    t("The API sends for \"2 The agent writes the SPEC\" use this connection. They are sent there, with \"Send to the AI (tfl_ai_api_start)\"."))),
       shiny::uiOutput(ns("conn_study_note")),
       shiny::h6(class = "mt-3 mb-1", paste0(t("Connections"), " (tfl_ai_api_connections)")),
       shiny::uiOutput(ns("conn_list")),
@@ -233,22 +234,32 @@ ai_settings_server <- function(input, output, session, path, ver, reload_now, di
     ch <- c(stats::setNames("", t("(choose)")), stats::setNames(nms, nms))
     shiny::updateSelectInput(session, "conn_study", choices = ch, selected = pick)
   })
+  conn_was <- NULL
   shiny::observeEvent(input$conn_study, {
     v <- input$conn_study
+    was <- conn_was
+    conn_was <<- v
     p <- shiny::isolate(path())
-    if (!nzchar(v %||% "") || is.null(p) || identical(v, shiny::isolate(study_conn()))) return()
+    now <- shiny::isolate(study_conn())
+    # ("(choose)" taken by the person where the study's connection stood: the
+    # connection goes.  Not the empty select of a page just opened, nor of a
+    # connection that is not in the list)
+    d <- shiny::isolate(rows())
+    none <- !nzchar(v %||% "") && !is.na(now) && identical(was, now) && is.data.frame(d) && now %in% d$name
+    if (is.null(p) || (!none && (!nzchar(v %||% "") || identical(v, now)))) return()
     if (isTRUE(dirty())) {
       notify(t("Save first: the study has unsaved changes."), "warning")
       study_ver(study_ver() + 1L)
       return()
     }
     done <- tryCatch({
-      tfl_ai_api_study_connection_set(p, v)
+      tfl_ai_api_study_connection_set(p, if (!none) v)
       TRUE
     }, error = fail)
     if (isTRUE(done)) {
       reload_now()
-      notify(sprintf(t("The study's connection written into study.yml (ai: connection): %s"), v))
+      notify(if (none) t("The study has no connection now (ai: connection taken out of study.yml): choose one before you send.") else
+        sprintf(t("The study's connection written into study.yml (ai: connection): %s"), v))
     }
     study_ver(study_ver() + 1L)
   })

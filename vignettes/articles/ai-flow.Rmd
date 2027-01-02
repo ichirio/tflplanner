@@ -122,7 +122,7 @@ The study is made at once, in `studies/<ID>` under the home, and opened:
 | `docs/shells.xlsx` | The annotated shells (6 sheets, one shell a sheet) |
 | `docs/adam_spec.xlsx` | The ADaM spec (Pinnacle 21 form) |
 | `data/adam/` | 5 ADaM datasets (adsl, adae, adlb, advs, adtte) |
-| `ai/docs/sap.docx` | The SAP, as a reference for the agent |
+| `docs/sap.docx` | The SAP, as a reference for the agent (it reads its text, `ai/docs/sap.md`) |
 
 The materials leave some decisions open on purpose, to see whether the agent
 asks instead of deciding silently.

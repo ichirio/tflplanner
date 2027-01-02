@@ -71,16 +71,17 @@ test_that("the ARD result kept for one report is not shown under another", {
   adsl <- cards::ADSL
   saveRDS(adsl, file.path(s$path, "data/adam/adsl.rds"))
   for (id in c("T1", "T2")) {
-    s$planner <- first_table(s$planner, id, "data/adam/adsl.rds", adsl, "SAFFL", "ARM", c("AGE", "SEX"))
+    s$planner <- start_summary_table(s$planner, id, "data/adam/adsl.rds", adsl, "SAFFL", "ARM", c("AGE", "SEX"))
   }
   save_study(s)
   shiny::testServer(server_for("GC3"), {
-    session$setInputs(nav = "make", step = "ard", target = "T1", ard_preview = 1)
+    session$setInputs(nav = "make", step = "ard", target = "T1")
+    press_preview(session)
     info <- function() paste(output$ard_run_info$html, collapse = "")
     expect_match(info(), "T1: [0-9]+ rows", perl = TRUE)
     session$setInputs(target = "T2")
     expect_false(grepl("T1: ", info(), fixed = TRUE))
-    expect_match(info(), "Update preview to see the ARD", fixed = TRUE)
+    expect_match(info(), "Trial run shows the ARD", fixed = TRUE)
     session$setInputs(target = "T1")
     expect_match(info(), "T1: [0-9]+ rows", perl = TRUE)
   })
@@ -118,16 +119,14 @@ gc717_sample <- function(id = "G717S", env = parent.frame()) {
   invisible(tfl_copy_templates(s$path, series = test_series))
   id
 }
-# the progress notices a session opens and closes (withProgress(): its
-# "...making its ARD" detail), recorded on the session itself
+# the progress notices a session opens (withProgress(), which holds the
+# screen), recorded on the session itself
 gc717_progress <- function(session) {
   log <- new.env()
   log$open <- character()
-  log$closed <- character()
   unlockBinding("sendProgress", session)
   session$sendProgress <- function(type, message) {
     if (identical(type, "open")) log$open <- c(log$open, message$id)
-    if (identical(type, "close")) log$closed <- c(log$closed, message$id)
     invisible()
   }
   log
@@ -135,8 +134,7 @@ gc717_progress <- function(session) {
 
 test_that("#717 item 1: a series template's missing required arguments give one note naming them, and no ARD run", {
   # (the built-in demog's: test-tpl-args-missing-toast.R, #813.  This is the
-  # same rule for the series template the screen check used; it holds once
-  # tflspec says which arguments tflspec_v1/t_summary needs -- the PR's open point)
+  # same rule for the series template the screen check used)
   skip_if_quick()
   home <- local_home()
   # (saved whole, then emptied in the app: a save writes no report whose
@@ -148,19 +146,20 @@ test_that("#717 item 1: a series template's missing required arguments give one 
   }
   p <- emptied(open_study(id)$planner)
   e <- tryCatch(tflspec::tfl_resolve_output(p$spec$outputs[["T-717-1"]], p$spec$study), error = identity)
-  skip_if_not(inherits(e, "tflspec_template_args_missing"),
-              "tflspec_v1/t_summary with `by` only is no tflspec_template_args_missing error (tflplanner#717 open point)")
+  expect_s3_class(e, "tflspec_template_args_missing")
   shown <- gc717_watch()
   ran <- 0L
-  local_mocked_bindings(fetch_ard = function(...) {
+  # (Trial run starts the ARD's run, the app's own previews wait for it)
+  not_run <- function(...) {
     ran <<- ran + 1L
     stop("not to be run")
-  })
+  }
+  local_mocked_bindings(fetch_ard = not_run, .fetch_ard_start = not_run)
   shiny::testServer(server_for(id), {
     rv <- session$userData$rv
     session$setInputs(nav = "make", step = "ard", target = "T-717-1")
     rv$p <- emptied(rv$p)
-    session$setInputs(ard_preview = 1)
+    press_preview(session)
     # (the preview waits: a warning, no error)
     expect_length(shown$notes, 1L)
     expect_identical(shown$notes[[1L]]$type, "warning")
@@ -176,7 +175,7 @@ test_that("#717 item 2: Add then the builder write only what was filled in; the 
     rv <- session$userData$rv
     nm <- "tflspec_v1/t_summary"
     session$setInputs(add = 1, modal_type = "table", modal_how = "template", modal_tpl_table = nm,
-                      modal_id = "ZZ-717", modal_desc = "", modal_section = "")
+                      modal_id = "T-ZZ-717", modal_desc = "Own title", modal_section = "")
     suppressMessages(session$setInputs(add_ok = 1))
     # (its arguments put in the builder after Add, spec 2-4-1)
     tpl_fill(session, output, "T-ZZ-717", list(population = "SAF", by = "TRT01A", continuous = "AGE"))
@@ -203,7 +202,8 @@ test_that("#717 items 3 and 4: the right pane and the analysis-data form follow 
     # (the screen check's two reports: both read adsl_saf)
     a <- "T-14-1-1"
     b <- "T-14-1-2"
-    session$setInputs(nav = "make", step = "ard", target = a, ard_preview = 1)
+    session$setInputs(nav = "make", step = "ard", target = a)
+    press_preview(session)
     info <- function() gc717_text(output$ard_run_info$html)
     expect_match(info(), paste0(a, ": [0-9]+ rows"))
     open_report(session, b)
@@ -236,7 +236,8 @@ test_that("#717 item 5: after the ARD is made, the content step reads it (no 'no
     tb <- "T-14-1-1C"
     session$setInputs(nav = "make", target = tb, step = "content", content_nav = "content")
     expect_match(gc717_text(output$builder_note$html), "has no ARD yet", fixed = TRUE)
-    session$setInputs(step = "ard", ard_preview = 1)
+    session$setInputs(step = "ard")
+    press_preview(session)
     session$setInputs(step = "content")
     expect_false(grepl("has no ARD yet", gc717_text(output$builder_note$html), fixed = TRUE))
   })
@@ -294,23 +295,23 @@ test_that("#717 item 7: a series template's column field lists its data's column
   })
 })
 
-test_that("#717 item 8: the notice of making the ARD is closed when the work ends, also on an error", {
+test_that("#717 item 8: the ARD is made behind: no notice holds the screen, the busy mark ends, also on an error", {
   id <- gc717_sample("G717G")
   test_frame <- environment()  # (a mock inside testServer() is undone with this test)
   shiny::testServer(server_for(id), {
-    rv <- session$userData$rv
     pg <- gc717_progress(session)
-    session$setInputs(nav = "make", step = "ard", target = "T-14-1-1C", ard_preview = 1)
-    expect_gt(length(pg$open), 0L)
-    expect_setequal(pg$closed, pg$open)
-    # again, made to fail: no notice is left either, and none piles up
-    n <- length(pg$open)
-    testthat::local_mocked_bindings(fetch_ard = function(...) stop("made to fail"),
+    session$setInputs(nav = "make", step = "ard", target = "T-14-1-1C")
+    press_preview(session)
+    expect_length(pg$open, 0L)
+    expect_length(shiny::isolate(session$userData$making()), 0L)
+    # again, made to fail (the ARD of another report): nothing is left busy
+    session$setInputs(target = "T-14-1-2")
+    testthat::local_mocked_bindings(.fetch_ard_start = function(...) stop("made to fail"),
                                     .package = "tflplanner", .env = test_frame)
-    suppressWarnings(session$setInputs(ard_preview = 2))
-    expect_setequal(pg$closed, pg$open)
-    session$setInputs(ard_preview = 3)
-    expect_setequal(pg$closed, pg$open)
+    suppressWarnings(press_preview(session))
+    expect_length(pg$open, 0L)
+    expect_length(shiny::isolate(session$userData$making()), 0L)
+    expect_match(gc717_text(output$trial_line$html), "RTF not made", fixed = TRUE)
   })
 })
 

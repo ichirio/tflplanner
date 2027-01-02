@@ -30,6 +30,7 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
     "suppressMessages(tflplanner:::.create_sample01(run = FALSE));",
     "tflplanner::run_app('SAMPLE-01', port = %2$dL, launch.browser = FALSE)"),
     normalizePath(base, "/"), port)
+  code <- paste(.e2e_guard_code(), code)
   app <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("-e", code),
                                env = c("current", R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep)),
                                stdout = "|", stderr = "2>&1")
@@ -94,10 +95,12 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   watch <- function() js("(() => { window._busy = []; if (window._bw) clearInterval(window._bw);
     window._bw = setInterval(() => { if (document.documentElement.classList.contains('rp-user-busy')) window._busy.push(Date.now()); }, 50); return true; })()")
 
-  invisible(b$Page$navigate(url))
+  invisible(b$Page$navigate(url, timeout_ = 60))
   Sys.sleep(3)
   wait_for("window.$ && ($('.modal.show').length || $('#study_detail').text().length > 50)", 60)
   Sys.sleep(2)
+  # (the start is over when the veil is off: nothing is pressed before)
+  wait_for("!document.documentElement.classList.contains('rp-starting')", 60)
   # (a dialog at the start -- a draft from before: thrown away)
   js("(() => { const b = $('.modal.show button').filter((i, e) => ['\u6368\u3066\u308b', '\u9589\u3058\u308b', 'Close'].includes($(e).text().trim())); b.first().attr('data-e2e', 'close'); return b.length; })()")
   if (isTRUE(js("$('[data-e2e=close]').length > 0"))) {
@@ -130,6 +133,9 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   wait_for("$('#modal_id').length > 0", 30)
   click("#modal_id")
   type_text(id)
+  # (the description is the report's title: required)
+  click("#modal_desc")
+  type_text("Own title")
   js(sprintf("(() => { $('#modal_tpl_table')[0].selectize.setValue(%s); return true; })()", jsonlite::toJSON(tpl, auto_unbox = TRUE)))
   Sys.sleep(0.5)
   # (the dialog asks no argument: they are put in the builder, spec 2-4-1)
@@ -199,8 +205,8 @@ test_that("a template report in the browser: add, empty card, no veil, OK, this 
   cards <- wait_for("$('#tpl_card_head').text().length > 0 && $('.rp-builder-cards .rp-add-menu').length > 0", 60)
   idle()
   # (a card added before the first preview waits for it)
-  click("#b_preview")
-  check("the preview makes the ARD", wait_for("$('#builder_preview table').length > 0 && $('.rp-pv-mark').length == 0", 240))
+  click("#trial_run")
+  check("the preview makes the ARD", wait_for("$('#builder_preview table').length > 0 && $('.rp-trial-busy').length == 0", 240))
   idle()
   shown <- js("$('.rp-builder-cards .rp-card').map((i, e) => e.dataset.fn).get().join(' ')")
   check("the template card and + Add a card after the preview", cards)

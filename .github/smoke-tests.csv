@@ -9,7 +9,7 @@ test-spec-card.R,spec card
 test-spec-yaml.R,spec YAML written by tflspec
 test-spec-study-keys.R,study keys of tflspec
 test-card-roundtrip.R,card round trip
-test-first-hierarchy.R,first table
+test-first-table.R,first table
 test-ard-study.R,ARD study
 test-fig-ard.R,figure ARD
 test-page-band-style.R,page spec

@@ -1,7 +1,7 @@
 # ---------------------------------------------------------------- server
 
 .target_value <- function(target) {
-  if (is.null(target) || identical(target, .all_rows)) return("")
+  if (is.null(target)) return("")
   if (identical(target, .default_rows)) return(NA_character_)
   target
 }
@@ -62,9 +62,6 @@ $(document).on('shiny:value shiny:error', function(e) {
 })();
 "
 
-# Update preview's (i): what it does, and what it does not (#428)
-.preview_tip <- "Makes this report's ARD in an R of its own, only when it is needed. The saved ARD files are not changed."
-
 .dt_adjust_js <- "
 (function() {
   var roots = [], timer = null;
@@ -79,8 +76,21 @@ $(document).on('shiny:value shiny:error', function(e) {
       }
     });
   }
+  // a table that came while its place was hidden: DT keeps it for the next
+  // resize, and Shiny tells of none when the place is as large as before.
+  // Drawn at once, before the page is painted with the table of before.
+  function draw(root) {
+    if (!(window.jQuery && window.HTMLWidgets)) return;
+    jQuery(root).find('.datatables.shiny-bound-output').addBack('.datatables.shiny-bound-output').each(function() {
+      var w = HTMLWidgets.getInstance(this);
+      if (!w || !w.data || !this.offsetWidth) return;
+      w.data.lazyRender = false;
+      jQuery(this).data('shiny-output-binding').binding.resize(this, this.offsetWidth, this.offsetHeight);
+    });
+  }
   function adjust(root) {
     if (!root) return;
+    draw(root);
     roots.push(root);
     if (!timer) timer = setTimeout(fit, 0);
   }
@@ -206,43 +216,85 @@ $(document).on('change', '[data-tfl-report] select', function() {
   $(document).on('shiny:idle', function() {
     document.documentElement.classList.remove('rp-user-busy');
   });
-  // The busy mark (CSS rp-ring): on when the server is still busy 0.4 s
-  // after it began, off once it has been idle for 0.6 s -- so work in
+  // The busy mark (CSS rp-ring): on when the server has been busy for 0.4 s
+  // without a break, off once the server, asked when it is idle, says that
+  // nothing in sight is still to come (.settle_server()) -- so work in
   // several turns shows one steady mark, and a background poll (busy a
-  // moment now and then) shows none.  Only a turn busy for 0.15 s holds
-  // the mark on: a poll's moment (a few ms, 4 times a second while the
-  // review is made in the background) does not keep it on after the work
-  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null, keepT = null;
-  $(document).on('shiny:busy', function() {
-    busyNow = true;
-    clearTimeout(keepT);
-    keepT = setTimeout(function() {
-      keepT = null;
-      if (busyNow) { clearTimeout(offT); offT = null; }
-    }, 150);
-    if (!onT && !ring.contains('rp-ring')) {
-      onT = setTimeout(function() { onT = null; if (busyNow && !window.rpLate) ring.add('rp-ring'); }, 400);
-    }
-  });
-  // (window.rpLate: the server draws a step the user does not wait for,
-  // .tpl_js -- no mark, till the user does something: then as ever)
-  function rpNotLate() {
-    if (!window.rpLate) return;
-    window.rpLate = false;
-    if (busyNow && !onT && !ring.contains('rp-ring')) {
-      onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
-    }
+  // moment now and then) shows none.  Something drawn in sight since the
+  // question: asked again
+  var ring = document.documentElement.classList, busyNow = false, onT = null, offT = null;
+  var asks = 0, askT = null, drew = false;
+  function onSoon() {
+    if (!busyNow || onT || ring.contains('rp-ring')) return;
+    onT = setTimeout(function() { onT = null; if (busyNow) ring.add('rp-ring'); }, 400);
   }
-  document.addEventListener('pointerdown', rpNotLate, true);
-  document.addEventListener('keydown', rpNotLate, true);
-  $(document).on('shiny:inputchanged', function(e) { if (e.name !== 'tpl_step_next') rpNotLate(); });
+  $(document).on('shiny:busy', function() { busyNow = true; onSoon(); });
+  // (another report chosen: on from the choice, not from the server's word --
+  // it may still be at work --, and on while the page covers the report's
+  // form or its step is not drawn yet, where the steps are on the screen (a row
+  // of the report list pressed: no mark for the form out of sight): a
+  // report open before its steps were ever shown among them, its head to come,
+  // or a step opened whose card is not made yet
+  // -- for 5 s: one that never comes holds nothing)
+  var tabAt = 0;
+  function onSteps() {
+    var s = document.getElementById('step');
+    return !!s && s.offsetParent !== null;
+  }
+  function partDue() {
+    var id = document.body.getAttribute('data-rp-id'), h = $('#report_head');
+    return onSteps() && !!id && $('#target').val() === id &&
+      ((!h.hasClass('shiny-output-error') && h.find('[data-rp-head]').attr('data-rp-head') !== id) ||
+       $('.rp-part-wait, .rp-due').is(':visible'));
+  }
+  function opening() {
+    var b = document.body.classList;
+    return onSteps() && (b.contains('rp-switching') ||
+      (Date.now() - tabAt < 5000 && partDue()) ||
+      (b.contains('rp-choosing') && !b.contains('rp-choosing-lost')));
+  }
+  // (asked after the page's own word for the outputs drawn, rpKick; an idle
+  // server that does not answer in 5 s holds nothing, but while the report's
+  // head or its step's card is not there: R is at work behind the page, and
+  // answers after it)
+  function offSoon() {
+    if (offT || askT || !ring.contains('rp-ring')) return;
+    offT = setTimeout(function() {
+      offT = null;
+      if (opening() || window.rpKick) return offSoon();
+      drew = false;
+      askT = setTimeout(function late() {
+        if (busyNow || partDue()) askT = setTimeout(late, 5000); else answered(true);
+      }, 5000);
+      Shiny.setInputValue('rp_settle', ++asks, {priority: 'event'});
+    }, 20);
+  }
+  function answered(lost) {
+    clearTimeout(askT);
+    askT = null;
+    if (opening() || (!lost && (drew || window.rpKick))) return offSoon();
+    ring.remove('rp-ring');
+    onSoon();
+  }
+  $(document).on('shiny:value shiny:error', function(e) {
+    if (e.target && e.target.offsetParent) drew = true;
+  });
+  $(document).on('shiny:connected', function() {
+    Shiny.addCustomMessageHandler('rp-settled', function(x) { if (askT && x.n === asks) answered(); });
+  });
+  window.rpRingNow = function() {
+    if (!opening()) return;
+    ring.add('rp-ring');
+    offSoon();
+  };
+  $(document).on('shown.bs.tab', function() { tabAt = Date.now(); window.rpRingNow(); });
   $(document).on('shiny:idle', function() {
     busyNow = false;
-    window.rpLate = false;
-    clearTimeout(keepT);
-    keepT = null;
-    if (!offT) offT = setTimeout(function() { offT = null; if (!busyNow) ring.remove('rp-ring'); }, 600);
+    clearTimeout(onT);
+    onT = null;
+    offSoon();
   });
+  $(document).on('shiny:disconnected', function() { busyNow = false; clearTimeout(askT); ring.remove('rp-ring'); });
   // (the session's start is the user's too: the page veiled from its load
   // till the server has been idle for a second -- the start's later steps,
   // the study opened, drawn too: the first screen usable -- or the
@@ -257,6 +309,23 @@ $(document).on('change', '[data-tfl-report] select', function() {
     done = setTimeout(function() { h.remove('rp-starting'); }, 1000);
   });
   $(document).on('shiny:disconnected', function() { clearTimeout(done); h.remove('rp-starting'); });
+  // (a study being opened: from the server's first answer, which names the
+  // tab to show, till that tab's list has its rows.  The server is idle for a
+  // moment between the two.  Idle for 3 s with no list drawn: let go)
+  var openT = null;
+  function opened() { clearTimeout(openT); h.remove('rp-opening'); }
+  $(document).on('shiny:connected', function() {
+    Shiny.addCustomMessageHandler('rp-opening', function(x) { h.add('rp-opening'); });
+    // (the Runs tab waits for its states: CSS rp-runs-wait)
+    Shiny.addCustomMessageHandler('rp-runs-wait', function(on) { h.toggle('rp-runs-wait', on === true); });
+  });
+  $(document).on('shiny:busy', function() { clearTimeout(openT); });
+  $(document).on('shiny:idle', function() {
+    clearTimeout(openT);
+    if (h.contains('rp-opening')) openT = setTimeout(opened, 3000);
+  });
+  $(document).on('draw.dt', '#outputs', function() { if (h.contains('rp-opening')) setTimeout(opened, 0); });
+  $(document).on('shiny:disconnected', opened);
 })();
 $(document).on('shiny:connected', function() {
   Shiny.addCustomMessageHandler('builder-updating', function(x) {
@@ -370,11 +439,11 @@ $(document).on('shiny:connected', function() {
 // waited for some unrelated timer (seconds).  A word to the server once
 // they are bound starts that update.
 (function() {
-  var kick = null;
   $(document).on('shiny:bound', function(e) {
     if (e.bindingType !== 'output') return;
-    clearTimeout(kick);
-    kick = setTimeout(function() {
+    clearTimeout(window.rpKick);
+    window.rpKick = setTimeout(function() {
+      window.rpKick = null;
       Shiny.setInputValue('rp_kick', Date.now(), {priority: 'event'});
     }, 30);
   });
@@ -437,6 +506,11 @@ $(document).on('shiny:connected', function() {
       Shiny.setInputValue('step', first.attr('data-value'));
     }
   });
+  // a field greyed (`on`) or not, what is typed in it kept
+  Shiny.addCustomMessageHandler('rp-disable', function(x) {
+    var el = document.getElementById(x.id);
+    if (el) el.disabled = !!x.on;
+  });
   // the ARD definition of the chosen report: hidden for a figure that has
   // none of its own (it reads none, or a table's)
   Shiny.addCustomMessageHandler('rp-ard-def', function(x) {
@@ -483,6 +557,26 @@ $(document).on('click', '#save', function() {
   }
   wrap();
   jQuery(wrap);
+})();
+// One dialog at a time, the last one asked for.  Shiny puts it into the page
+// in the place of the one before, which knows nothing of it: one still waiting
+// for its backdrop then came up beside it, out of every button's reach; one
+// just closing gave the page its scroll back.  (Those emptied are Bootstrap 5's
+// own steps, taken when a transition ends)
+(function() {
+  var up = null;
+  $(document).on('show.bs.modal', function(e) {
+    if (e.target.id !== 'shiny-modal') return;
+    var M = window.bootstrap && bootstrap.Modal;
+    var old = up && up !== e.target && M && M.getInstance(up);
+    up = e.target;
+    if (!old) return;
+    old._showElement = old._hideModal = old._focustrap.activate = old._scrollBar.reset = function() {};
+    old._focustrap.deactivate();
+    old._backdrop.dispose();
+    old._element.remove();
+  });
+  $(document).on('hidden.bs.modal', function(e) { if (up === e.target) up = null; });
 })();
 $(document).on('hidden.bs.modal', function() {
   if (!document.querySelector('.modal.show')) {
@@ -558,7 +652,7 @@ $(document).on('hidden.bs.modal', function() {
 
 .grid <- function(d, sheet, key, choices, closed = character(),
                   select = FALSE, read_only = character(), spare = 1L,
-                  read_only_rows = integer()) {
+                  read_only_rows = integer(), locked_rows = NULL) {
   d <- .na_blank(d)
   if (!nrow(d)) d[1L, ] <- ""
   h <- rhandsontable::rhandsontable(
@@ -577,6 +671,11 @@ $(document).on('hidden.bs.modal', function() {
         strict = shut, allowInvalid = !shut))
     }
   }
+  # (a report's ID on one line)
+  if ("output_id" %in% names(d)) {
+    n <- max(9L, nchar(as.character(d$output_id)), na.rm = TRUE)
+    h <- suppressWarnings(rhandsontable::hot_col(h, "output_id", width = 28L + 8L * n))
+  }
   # (columns kept as they are: shown, not typed into)
   for (cn in intersect(read_only, names(d))) {
     h <- suppressWarnings(rhandsontable::hot_col(h, cn, readOnly = TRUE))
@@ -587,6 +686,14 @@ $(document).on('hidden.bs.modal', function() {
   # allowed, takes one row at a time and counts the rows for the columns)
   for (r in rows) {
     for (cc in seq_along(d)) h <- rhandsontable::hot_cell(h, r, cc, readOnly = TRUE)
+  }
+  # (many rows shown only -- the template reports' among every report's: by one
+  # function of the page, not a setting a cell; given for no row too, as the
+  # grid drawn again keeps the last one)
+  if (!is.null(locked_rows)) {
+    h$x$cells <- DT::JS(sprintf(
+      "function(row) { return [%s].indexOf(row) < 0 ? {} : {readOnly: true}; }",
+      paste(locked_rows - 1L, collapse = ",")))
   }
   h
 }
@@ -642,21 +749,4 @@ $(document).on('hidden.bs.modal', function() {
   DT::datatable(d, rownames = FALSE, selection = selection, escape = escape,
                 options = list(dom = "t", paging = FALSE, ordering = FALSE,
                                scrollX = TRUE, ...))
-}
-
-# several reports' metadata as one: what any of them offers
-.merge_meta <- function(ms) {
-  ms <- Filter(Negate(is.null), ms)
-  if (!length(ms)) return(NULL)
-  if (length(ms) == 1L) return(ms[[1L]])
-  keys <- list()
-  for (m in ms) for (k in names(m$keys)) keys[[k]] <- unique(c(keys[[k]],
-                                                               m$keys[[k]]))
-  v <- do.call(rbind, lapply(ms, `[[`, "variables"))
-  list(keys = keys, by = unique(unlist(lapply(ms, `[[`, "by"))),
-       hierarchy = unique(unlist(lapply(ms, `[[`, "hierarchy"))),
-       variables = v[!duplicated(v$variable), , drop = FALSE],
-       contexts = unique(unlist(lapply(ms, `[[`, "contexts"))),
-       stats = unique(unlist(lapply(ms, `[[`, "stats"))),
-       columns = unique(unlist(lapply(ms, `[[`, "columns"))))
 }

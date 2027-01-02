@@ -41,7 +41,8 @@
 #'
 #' @param study An `rtfstudy`.
 #' @return A data frame.  `error` is what the failed run of a report with
-#'   the status `error` said first.  `preview_error` is `TRUE` for a report whose last
+#'   the status `error` said first, or why no program can be written from its
+#'   definition (`program_state` is then `unwritten`).  `preview_error` is `TRUE` for a report whose last
 #'   preview failed (the log in `logs/preview/` is newer than the working RTF):
 #'   a design aid's fact, apart from `status`.
 #' @examples
@@ -66,7 +67,7 @@ study_status <- function(study) {
   p <- study$planner
   root <- study$path
   lay <- study_layout()
-  ids <- p$outputs$output_id
+  ids <- output_ids(p)
   # the latest official run of each report (one reader with the report
   # list's lighter state); the program's own state from its file
   run <- .report_run_state(study, ids)
@@ -85,6 +86,8 @@ study_status <- function(study) {
   bad <- run$state %in% "error"
   if (any(bad)) said[bad] <- .latest_attempt(study, ids[bad])$note
   if (any(k)) said[k] <- .latest_attempt(study, ids[k], "ard")$note
+  a <- which(!is.na(run$failed_ard) & bad)
+  if (length(a)) said[a] <- .latest_attempt(study, run$failed_ard[a], "ard")$note
   prev <- .preview_failed(study, ids)
   rows <- .code_hash_pass(lapply(seq_along(ids), function(k) {
     id <- ids[k]
@@ -95,7 +98,8 @@ study_status <- function(study) {
     # preview printed and the OK run's -- a run after a preview is shown,
     # #1186)
     plog <- file.path(root, lay[["logs_preview"]], sub("\\.[Rr]$", ".log", info$program))
-    status <- if (pstate == "missing") "no program" else
+    if (pstate == "unwritten") said[k] <- conditionMessage(attr(pstate, "why"))
+    status <- if (pstate == "missing") "no program" else if (pstate == "unwritten") "error" else
       if (pstate == "generated") "unsaved" else
       if (pstate == "todo") "todo" else
         switch(run$state[k], `not run` = "not run", error = "error",
@@ -105,7 +109,7 @@ study_status <- function(study) {
     fmt <- function(t) if (is.na(t)) NA_character_ else
       format(t, "%Y-%m-%d %H:%M")
     data.frame(output_id = id, type = info$type, program = info$program,
-               program_state = pstate,
+               program_state = as.vector(pstate),
                rtf = fmt(t_run), status = status,
                why = why, error = if (status == "error" && nzchar(said[k] %||% "")) said[k] else NA_character_,
                log = if (identical(run$state[k], "error")) run$log[k] else
@@ -135,7 +139,18 @@ study_status <- function(study) {
 #' `logs/preview/` until the next preview, and no log of record is made.
 #' A table's rows of the study ARD, and those a figure prints numbers of,
 #' are made first when they are not made from the definition as it is now
-#' ([update_study_ard()]).  The official run is [run_batch()].
+#' ([update_study_ard()]); where that stops with an error, the reports that
+#' print them are not made, and a message says so with the error.  The
+#' official run is [run_batch()].
+#'
+#' A program that is not made from the SPEC as it is on file (a definition
+#' file changed outside tflplanner and taken in by [open_study()], say) is
+#' written again first, and named in a message; no other file of the study is
+#' changed, and when it cannot be written nothing is run.  A program edited by
+#' hand runs as it is while the SPEC has not changed for it, and the message
+#' says so; else it is written again too, the edited one kept in
+#' `programs/.edited/`.  When it cannot be told whether the SPEC changed, that
+#' report is not run, and the message says so.
 #'
 #' @param study An `rtfstudy` (saved: the programs run from disk).
 #' @param output_id Reports to run; `NULL` runs all.
@@ -158,9 +173,7 @@ study_status <- function(study) {
 #' @export
 run_study <- function(study, output_id = NULL, wait = TRUE) {
   p <- study$planner
-  ids <- output_id %||% p$outputs$output_id
-  # a package a report needs, not installed: said before anything runs (#682)
-  .need_report_pkgs(p, ids)
+  ids <- output_id %||% output_ids(p)
   # a figure printing an ARD's numbers: that ARD first, when it is not made
   # from its definition now (as the official run does, #293); a table's own
   # likewise -- the builder's preview makes its ARD apart and leaves the
@@ -171,14 +184,29 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     tryCatch(.fig_ard_reads(p, id), error = function(e) character()))))
   need <- unique(c(need, ids[vapply(ids, function(id)
     identical(report_info(p, id)$type, "table") && .ard_from_definition(p, id), NA)]))
+  # the programs made from the SPEC as it is on file, never from the one before
+  if (is.null(study$ard_problem)) {
+    step <- .programs_in_step(study, unique(c(ids, need)))
+    study$ard_problem <- step$problem
+    ids <- setdiff(ids, step$stopped)
+    need <- setdiff(need, step$stopped)
+  }
+  # a package a report needs, not installed: said before anything runs (#682),
+  # from the programs just written, which are what runs
+  .need_report_pkgs(p, ids, study = study)
   if (length(need)) {
     st <- tryCatch(ard_status(study), error = function(e) NULL)
+    failed <- list()
     for (tb in need) {
       # (or from data or packages that are others now: R/ard_fresh.R)
       ok <- identical(st$state[match(tb, st$output_id)], "built") &&
         isTRUE(tryCatch(.work_ard_same(study, tb), error = function(e) FALSE))
-      if (!ok) update_study_ard(study, tb)
+      made <- if (!ok) .update_study_ard(study, tb)
+      if (!ok && !isTRUE(made$ok)) failed[[tb]] <- made$error %||% ""
     }
+    # (an ARD that could not be made again is the one of the definition
+    # before: no report is made from it, as in the official run)
+    ids <- .without_failed_ards(study, ids, failed)
   }
   progs <- vapply(ids, function(id) report_info(p, id)$program, "")
   lay <- study_layout()
@@ -194,19 +222,38 @@ run_study <- function(study, output_id = NULL, wait = TRUE) {
     "for (p in progs) {",
     paste0("  log <- file.path(", encodeString(lay[["logs_preview"]], quote = "\""),
            ", sub(\"[.][Rr]$\", \".log\", p))"),
-    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), c(\"--no-environ\", shQuote(file.path(",
+    paste0("  rc <- system2(file.path(R.home(\"bin\"), \"Rscript\"), c(\"--no-init-file\", \"--no-environ\", shQuote(file.path(",
            encodeString(lay[["programs_tfl"]], quote = "\""), ", p))),"),
     "                stdout = log, stderr = log)",
     "  cat(if (identical(rc, 0L)) \"OK   \" else \"ERROR\", p, \"\\n\")",
     "  if (!identical(rc, 0L)) bad <- bad + 1L",
     "}",
     "quit(status = if (bad) 1L else 0L)"), f)
-  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--no-environ", f),
-                              wd = study$path, env = .child_r_env(site_libs = TRUE, wd = study$path), stdout = NULL,
+  px <- processx::process$new(file.path(R.home("bin"), "Rscript"), c("--no-init-file", "--no-environ", f),
+                              wd = study$path, env = .child_r_env(site_libs = TRUE), stdout = NULL,
                               stderr = NULL, cleanup = TRUE)
   if (!wait) return(px)
   px$wait()
   study_status(study)
+}
+
+# Of `ids`, those that print no ARD of `failed` (its error, by the ARD's
+# report): the others are not run -- a message names them, and their preview
+# log says why (.preview_failed() reads it)
+.without_failed_ards <- function(study, ids, failed) {
+  if (!length(failed)) return(ids)
+  lay <- study_layout()
+  bad <- vapply(ids, function(id) intersect(.report_ard_ids(study$planner, id), names(failed))[1L], "")
+  for (k in which(!is.na(bad))) {
+    said <- sprintf("%s was not made: its analysis (ARD)%s stopped with an error.", ids[k],
+                    if (identical(bad[[k]], ids[k])) "" else paste(" of", bad[[k]]))
+    message(said, "\n", failed[[bad[[k]]]])
+    log <- file.path(study$path, lay[["logs_preview"]],
+                     sub("[.][Rr]$", ".log", report_info(study$planner, ids[k])$program))
+    dir.create(dirname(log), recursive = TRUE, showWarnings = FALSE)
+    .write_lf(c(said, failed[[bad[[k]]]], "Execution halted"), log)
+  }
+  ids[is.na(bad)]
 }
 
 # The newer of a report's logs that exist (the last preview's, the OK

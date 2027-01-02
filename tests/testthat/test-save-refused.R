@@ -75,3 +75,38 @@ test_that("tflspec still says an argument's errors in the forms the app knows", 
   tried("tflspec_v1/f_km", c(km, list(x_max = "far")), "x_max")
   tried("tflspec_v1/f_km", utils::modifyList(km, list(param = list("OS", "PFS"))), "param")
 })
+
+test_that("a report whose program cannot be written is held back and named; the rest is saved, and it is still there to change", {
+  skip_on_cran()
+  home <- local_home()
+  suppressMessages(sample_study_copy(home))
+  s <- suppressMessages(open_study("SAMPLE-01", home = home))
+  s <- suppressMessages(save_study(s, home = home))
+  args <- list(continuous = "AGE", value_labels = list(SEX = "Woman"))
+  bad <- tflspec::tfl_output("T-VL", "table", template = list(name = "tflspec_v1/t_dm_baseline", args = args))
+  notes <- list()
+  local_mocked_bindings(showNotification = function(ui, ...) notes[[length(notes) + 1L]] <<- as.character(ui),
+                        .package = "shiny")
+  shiny::testServer(server_for("SAMPLE-01"), {
+    session$flushReact()
+    rv <- session$userData$rv
+    o <- rv$p$spec$outputs[["F-14-2-3"]]
+    o$note <- "Another report's change"
+    rv$p <- .spec_add_output(.spec_set_output(rv$p, "F-14-2-3", o), bad)
+    notes <<- list()
+    session$setInputs(save = 1)
+    expect_true(session$userData$dirty())
+    expect_true("T-VL" %in% rv$p$outputs$output_id)
+    expect_false("T-VL" %in% rv$saved$outputs$output_id)
+    # (put right: saved too)
+    good <- tflspec::tfl_output("T-VL", "table", template = list(name = "tflspec_v1/t_dm_baseline", args = args["continuous"]))
+    rv$p <- .spec_set_output(rv$p, "T-VL", good)
+    now <- open_study("SAMPLE-01", home = home)$planner
+    expect_identical(now$spec$outputs[["F-14-2-3"]]$note, "Another report's change")
+    expect_false("T-VL" %in% now$outputs$output_id)
+    session$setInputs(save = 2)
+    expect_false(session$userData$dirty())
+  })
+  expect_match(paste(unlist(notes), collapse = " "), "Report T-VL was not saved, the rest was", fixed = TRUE)
+  expect_true("T-VL" %in% open_study("SAMPLE-01", home = home)$planner$outputs$output_id)
+})

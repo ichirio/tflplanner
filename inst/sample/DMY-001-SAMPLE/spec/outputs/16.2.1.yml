@@ -38,15 +38,5 @@ template:
   by: ~
   empty_text: No observations meet the reporting criteria.
   max_rows: 36
-  formats:
-    'N': 0
-    mean: 2
-    sd: 3
-    median: 1
-    min: 0
-    max: 0
-    p: xx.x%
-    AGE:mean: 1
-    AGE:sd: 2
 content: []
 

@@ -3,8 +3,8 @@
 imp_study <- function(id = "IM-1") {
   p <- add_output(new_planner(), "T-1", type = "table", description = "one")
   p <- add_output(p, "T-2", type = "table", description = "two")
-  p <- set_sheet_rows(p, "titles", "T-1", data.frame(line = "1", center = "Old title"))
-  p <- set_sheet_rows(p, "titles", "T-2", data.frame(line = "1", center = "Other"))
+  p <- .pgs_set_line(p, "T-1", "titles", "1", center = "Old title")
+  p <- .pgs_set_line(p, "T-2", "titles", "1", center = "Other")
   suppressMessages(new_study(id, planner = p))
 }
 
@@ -189,9 +189,8 @@ test_that("the workbooks of an earlier tflplanner are converted on import", {
   s <- imp_study()
   # the study's definition as the workbooks of before the YAML spec
   old <- file.path(home, "old")
-  old_books_write(set_sheet_rows(s$planner, "titles", "T-1",
-                                 data.frame(line = "1", center = "From the old workbook")),
-                  old)
+  old_books_write(s$planner, old, list(
+    titles = data.frame(output_id = "T-1", line = "1", center = "From the old workbook")))
   pv <- preview_spec_import("IM-1", old)
   expect_true(pv$ok)
   expect_true("spec/outputs/T-1.yml" %in% pv$parts)
@@ -313,5 +312,22 @@ test_that("an import whose save stops leaves the study and no backup", {
   expect_false(identical(taken, was))
   expect_false(dir.exists(file.path(s$path, "spec", ".backup")))
   expect_identical(readLines(file.path(s$path, std)), was)
+  expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "Old title")
+})
+
+test_that("a backup that cannot be made whole stops the import before a file is written over", {
+  home <- local_home()
+  s <- imp_study()
+  g <- file.path(home, "T-1.yml")
+  out <- file.path(home, "copy")
+  export_spec_files("IM-1", out)
+  file.copy(file.path(out, "spec", "outputs", "T-1.yml"), g)
+  edit_output(g, function(o) { o$page$titles[["1"]]$center <- "Changed"; o })
+  f <- .spec_files(s$path)
+  was <- tools::md5sum(file.path(s$path, f))
+  # (a file where the backups' folder would be)
+  writeLines("in the way", file.path(s$path, "spec", ".backup"))
+  expect_error(suppressWarnings(import_spec_files("IM-1", g)), "Could not keep a copy of", fixed = TRUE)
+  expect_identical(tools::md5sum(file.path(s$path, f)), was)
   expect_identical(sheet_rows(open_study("IM-1")$planner, "titles", "T-1")$center, "Old title")
 })

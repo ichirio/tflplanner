@@ -11,7 +11,8 @@
 #                                folder's definition files, with each file's
 #                                fingerprint (#274)
 #       history/<time>.json      each earlier saved state
-#       draft.json, ard/, facts/ unsaved changes; what input assistance and
+#       draft.json, ard/, facts/ unsaved changes (draft-base.json: the state they
+#                                were made from); what input assistance and
 #                                the review read
 #     studies/                   a new home's study folders (studies_root)
 #
@@ -405,39 +406,74 @@ studies_root <- function(home = tflplanner_home()) {
 .write_draft <- function(study, home = tflplanner_home()) {
   f <- .draft_file(study$meta$study_id, home)
   dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  study$planner <- .spec_put_study(study$planner, study$meta)
   st <- .state_of(study)
-  st$spec <- .draft_spec_of(study)
   st$style_edits <- .draft_style_edits(study$planner$style_edits)
   # (the series card's unsaved values: they are in no sheet and no spec
   # file until the study is saved, .series_save_edits())
   st$series_edits <- .draft_series_edits(study$planner$series_edits)
-  writeLines(enc2utf8(.json(st)), f, useBytes = TRUE)
+  st$origin <- as.list(study$planner$spec$origin)
+  # (whole or not at all: R ended while it writes leaves the draft before)
+  .write_lines_atomic(.json(st), f)
+  # (made from the study as it is now, not from an earlier state)
+  unlink(.draft_base_file(study$meta$study_id, home))
   invisible(f)
 }
 
-# A draft read back: the study with its sheets, and with its spec when
-# the draft holds one (`planner$spec`; NULL: the study folder's).  A draft
-# whose spec does not come back is no draft to take back -- a part of it
-# only, with nothing said --: the attribute `unread` says why.
-.read_draft <- function(id, home = tflplanner_home()) {
+# The state a draft was made from, kept beside it when opening the study
+# reads the files anew and writes another state (.adopt_spec()): what the
+# draft changed is what differs from it.  The first one stays until the
+# draft is taken back, written anew or dropped, so that an app closed
+# before the question is answered asks the same again.
+.draft_base_file <- function(id, home = tflplanner_home()) {
+  file.path(.store_dir(id, home), "draft-base.json")
+}
+.keep_draft_base <- function(id, home = tflplanner_home()) {
+  f <- .draft_base_file(id, home)
+  if (file.exists(.draft_file(id, home)) && !file.exists(f)) file.copy(.state_file(id, home), f)
+  invisible(NULL)
+}
+
+# A draft `d` (.read_draft()) as it is on the study `s` as opened now:
+# list(study, conflicts) -- the parts both the files and the draft changed.
+#   the files changed since the draft: merged unit by unit (.merge_studies())
+#   only the packages changed: the draft's files read by this build, nothing
+#     to ask
+#   neither: the draft as it is
+.draft_on <- function(d, s, home = tflplanner_home()) {
+  as_is <- list(study = d, conflicts = character())
+  f <- .draft_base_file(s$meta$study_id, home)
+  if (!file.exists(f)) return(as_is)
+  st <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  files <- .spec_diff(st$files, .spec_fingerprints(s$path, st$files))
+  if (all(files$status == "same")) {
+    if (!isTRUE(attr(d, "other_build"))) return(as_is)
+    d$planner <- .view_of_copy(d$planner, s$path)
+    return(list(study = d, conflicts = character()))
+  }
+  base <- .study_of_state(st, s$path)
+  if (is.null(base)) stop(.no_text_msg(st, "draft"), call. = FALSE)
+  .merge_studies(base, d, s, files)
+}
+
+# A draft read back: the study with its spec.  A draft that does not come
+# back whole is no draft to take back -- a part of it only, with nothing said
+# --: the attribute `unread` says why (one an earlier tflplanner wrote has no
+# files' text).  `root`: the study's folder now (NULL: where the draft was made)
+.read_draft <- function(id, home = tflplanner_home(), root = NULL) {
   f <- .draft_file(id, home)
   if (!file.exists(f)) return(NULL)
   st <- tryCatch(jsonlite::fromJSON(f, simplifyVector = FALSE),
                  error = function(e) NULL)
-  if (is.null(st)) return(NULL)
-  d <- .study_from_state(st)
-  # (`[[`: the state's `spec_text` is no spec of the draft's, which `$`
-  # takes for it when the draft has none)
-  sp <- st[["spec"]]
-  if (!is.null(sp)) {
-    d$planner$spec <- tryCatch(.draft_spec_back(sp, d$path), error = function(e) {
-      attr(d, "unread") <<- conditionMessage(e)
-      NULL
-    })
-    if (is.null(d$planner$spec) && is.null(attr(d, "unread"))) attr(d, "unread") <- "no study.yml"
-  }
+  if (!is.list(st)) return(structure(list(), unread = "The file is not whole."))
+  d <- tryCatch(.study_of_state(st, root %||% st$path), error = function(e) structure(list(), unread = conditionMessage(e)))
+  if (is.null(d)) return(structure(list(), unread = .no_text_msg(st, "draft")))
+  if (!is.null(attr(d, "unread"))) return(d)
   d$planner$style_edits <- .draft_style_edits_back(st$style_edits)
   d$planner$series_edits <- .draft_series_edits(st$series_edits)
+  # (a draft of an earlier build does not say it: its reports are the saved ones)
+  if (!is.null(st$origin)) d$planner$spec$origin <- unlist(st$origin)
+  attr(d, "other_build") <- .other_build(st)
   d
 }
 
@@ -468,65 +504,64 @@ studies_root <- function(home = tflplanner_home()) {
   if (length(out)) out
 }
 
-# The spec's part of a draft (#415): the spec's files whose text differs
-# from the study folder's (study.yml: but for the time it was updated),
-# the folder's files the spec no longer has, and the view and the study's
-# fields the spec was last in step with -- so that what only the spec
-# holds comes back with the draft.  NULL: the spec is the folder's.
-.draft_spec_of <- function(study) {
-  sp <- study$planner$spec
-  root <- study$path
-  if (is.null(sp) || is.null(sp$base) || is.null(root) || !dir.exists(root)) return(NULL)
-  drop <- function(r, x) if (identical(r, .study_file())) x[!startsWith(x, "updated:")] else x
-  disk <- function(r) {
-    f <- file.path(root, r)
-    if (file.exists(f)) readLines(f, encoding = "UTF-8", warn = FALSE)
-  }
-  changed <- Filter(function(r) !identical(drop(r, disk(r)), drop(r, sp$text[[r]])),
-                    names(sp$text))
-  gone <- setdiff(.spec_files_yaml(root), names(sp$text))
-  if (!length(changed) && !length(gone)) return(NULL)
-  list(text = sp$text[changed], gone = gone, base = .planner_state(sp$base),
-       meta = lapply(sp$meta, function(v) if (is.na(v)) NULL else v))
+# Why a state or a draft (`st`) does not say what the definition files were, by
+# what that means: a draft not taken back, a last save not written back, files
+# taken in whole (their English, the keys of their translations)
+.no_text_msgs <- list(
+  old = c(
+    draft = "They were written by an earlier tflplanner: the saved study is as it was, and what was not saved has to be made again.",
+    save = "The last save was made by an earlier tflplanner, which kept no copy of the files: they cannot be written back.",
+    adopt = "The last save was made by an earlier tflplanner, which kept no copy of the files, so no part can be left out this time: the study is now as the files say."),
+  unread = c(
+    draft = "The definition files could not be read when they were written: the saved study is as it was, and what was not saved has to be made again.",
+    save = "The definition files could not be read at the last save, so no copy of them was kept: they cannot be written back.",
+    adopt = "The files as they were at the last save cannot be read, so no part can be left out this time: the study is now as the files say."))
+.no_text_msg <- function(st, what) {
+  .no_text_msgs[[if ((st$format %||% 1L) < .state_format) "old" else "unread"]][[what]]
 }
+# What is said of a change of the study's copy of its series, taken in at an
+# opening (its English, the key of its translation)
+.copy_read_msg <- "The study's copy of its series (spec/series/) was changed, and the reports are read with it as it is now. No earlier copy of it is kept, so this change cannot be left out here."
+# Why the files cannot be written back from the last save (`st`: its state), or NULL
+.no_write_back <- function(st) if (!length(st$text)) .no_text_msg(st, "save")
 
-# The spec of a draft: the study folder's files with the draft's put in,
-# in step with the view the draft says
-.draft_spec_back <- function(x, root) {
-  sp <- .spec_load(root)
-  text <- if (is.null(sp)) list() else sp$text
-  for (r in names(x$text)) text[[r]] <- as.character(unlist(x$text[[r]]))
-  text[intersect(as.character(unlist(x$gone)), names(text))] <- NULL
-  tmp <- tempfile("tflplanner-draft")
-  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
-  # (the folder's other files first -- the study's copy of its series, the
-  # ADaM metadata: what the reader takes from them, the tokens and code
-  # lists, is the study's too, and a study read without them is saved
-  # without them)
-  dir <- file.path(root, study_layout()[["spec"]])
-  if (dir.exists(dir)) {
-    dir.create(tmp)
-    if (!all(file.copy(dir, tmp, recursive = TRUE))) stop("The study's spec/ folder could not be read.")
-    unlink(file.path(tmp, setdiff(.spec_files_yaml(tmp), names(text))))
+# A temporary folder with these files (`text`: their lines, by their paths in the study)
+# and the copy of its series of the study's folder `root`; the caller removes it
+.spec_text_folder <- function(text, root) {
+  tmp <- tempfile("tflplanner-text")
+  dir.create(tmp)
+  ok <- FALSE
+  on.exit(if (!ok) unlink(tmp, recursive = TRUE), add = TRUE)
+  if (!.stage_series(root, tmp) && dir.exists(.series_copy_root(root))) {
+    stop("The study's copy of its series could not be read.", call. = FALSE)
   }
   for (r in names(text)) {
     dir.create(dirname(file.path(tmp, r)), recursive = TRUE, showWarnings = FALSE)
-    writeLines(text[[r]], file.path(tmp, r), useBytes = TRUE)
+    .write_lf(text[[r]], file.path(tmp, r))
   }
-  new <- .spec_load(tmp)
-  if (is.null(new)) return(NULL)
+  ok <- TRUE
+  tmp
+}
+
+# The spec whose files have these lines (`text`, by their paths in the
+# study), read with the copy of its series of the study's folder `root`: the
+# tokens and code lists the reader takes from it are the study's too
+.spec_from_text <- function(text, root) {
+  text <- lapply(text, function(x) as.character(unlist(x)))
+  tmp <- .spec_text_folder(text, root)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  sp <- .spec_load(tmp)
+  if (is.null(sp)) stop("no study.yml", call. = FALSE)
   # (the texts of the study's copy of its series -- the Study tab's
-  # plan_cells: .spec_load() reads no spec/series/ file, so put back as the
-  # draft has them; review 2026-12-06, finding 4)
-  ser <- names(x$text)[startsWith(names(x$text), paste0(study_layout()[["spec"]], "/series/"))]
+  # plan_cells: .spec_load() reads no spec/series/ file; review 2026-12-06,
+  # finding 4)
+  ser <- names(text)[.is_series_file(names(text))]
   if (length(ser)) {
-    new$text[ser] <- text[ser]
-    new$text <- new$text[sort(names(new$text), method = "radix")]
+    sp$text[ser] <- text[ser]
+    sp$text <- sp$text[sort(names(sp$text), method = "radix")]
   }
-  new$study$dir <- if (is.null(sp)) root else sp$study$dir
-  new$base <- .planner_body(.study_spec_keys(.planner_from_state(list(planner = x$base))))
-  new$meta <- .spec_meta(x$meta)
-  new
+  sp$study$dir <- root
+  sp
 }
 
 # A draft that cannot be taken back, put aside under a name no later draft
@@ -540,6 +575,7 @@ studies_root <- function(home = tflplanner_home()) {
 .drop_draft <- function(id, home = tflplanner_home()) {
   f <- .draft_file(id, home)
   if (file.exists(f)) unlink(f)
+  unlink(.draft_base_file(id, home))
   invisible(NULL)
 }
 
@@ -547,61 +583,60 @@ studies_root <- function(home = tflplanner_home()) {
   file.path(.store_dir(id, home), "state.json")
 }
 
-.cols_df <- function(x) {
-  # a data frame as named columns; jsonlite keeps a zero-row frame's
-  # columns this way, which rows would lose
-  lapply(as.list(x), as.character)
+# The form of the state file.  5: the text of every definition file (`text`)
+# alone; 4 had the planner's rows beside it, which are not read
+.state_format <- 5L
+
+# (one with no text of the files is of an earlier form: they are read whole)
+.state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < 4L
+
+# Was a state (or a draft) made by other builds of the packages than this
+# session's (.made_by()), newer or older?  Its sheets are what those read in
+# the study's files: a tflspec that did not know a template of the study's
+# series read none of its reports' analyses, and the state kept that after
+# the update, as no file had changed.  The files are then read again
+# (open_study(), as for a state of an earlier form).  A state of before says
+# no builds: once.
+.other_build <- function(st) {
+  now <- .made_by()
+  !identical(as.character(unlist(st$made_by[names(now)])), as.character(unlist(now)))
 }
 
-# The form of the state file.  3: the ARD sheets conditions and ards have
-# their open columns (a state of form 2 may have lost them when it was read
-# back and saved)
-.state_format <- 3L
-
-.state_is_old <- function(st) !is.null(st$files) && (st$format %||% 1L) < .state_format
+# The packages that differ from those a state was made by, for people: a row
+# each, `was` and `now` the version and the time it was built (two builds may
+# have one version), `older` whether the one installed now was built before;
+# none for a state that names no packages
+.package_changes <- function(st) {
+  now <- .made_by()
+  built <- function(x) regmatches(x, regexpr("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}(:[0-9]{2})?", x))
+  say <- function(x) {
+    at <- substr(built(x), 1L, 16L)
+    paste0(sub(" .*$", "", x), if (length(at)) paste0(" (", at, ")"))
+  }
+  k <- Filter(function(p) length(st$made_by[[p]]) == 1L && !identical(st$made_by[[p]], now[[p]]), names(now))
+  data.frame(package = as.character(k), was = vapply(k, function(p) say(st$made_by[[p]]), "", USE.NAMES = FALSE),
+             now = vapply(k, function(p) say(now[[p]]), "", USE.NAMES = FALSE),
+             older = vapply(k, function(p) isTRUE(built(now[[p]]) < built(st$made_by[[p]])), NA, USE.NAMES = FALSE),
+             stringsAsFactors = FALSE)
+}
 
 .state_of <- function(study) {
+  # (the text says the study's fields as they are now: with those of before, the
+  # state read back passes for in step and a save writes nothing)
+  # (none for a planner whose files do not read: .study_of_state() then says so)
+  text <- if (!isTRUE(study$planner$spec$unread)) .spec_put_study(study$planner, study$meta)$spec$text
   list(format = .state_format,
        tflplanner = as.character(utils::packageVersion("tflplanner")),
+       made_by = .made_by(),
        saved = format(Sys.time(), "%Y-%m-%d %H:%M:%S"),
        path = study$path,
        meta = lapply(study$meta[.study_fields()], function(v)
          if (is.na(v)) NULL else v),
-       planner = .planner_state(study$planner),
-       spec_text = .state_template_text(study$planner))
-}
-
-# The files of the reports that name a template, as the study's spec has
-# them (by report: its file and lines): the state keeps them, because the
-# sheets hold such a report as its expanded items, and a write of the
-# spec from the state (write_spec(), a part kept when changes are taken
-# in) would otherwise write the items for the template, its arguments and
-# the report's own cards.  NULL: none.
-.state_template_text <- function(p) {
-  sp <- p$spec
-  if (is.null(sp) || !length(sp$outputs)) return(NULL)
-  dir <- sp$study$dir
-  out <- list()
-  for (id in names(sp$outputs)) {
-    rel <- unname(sp$where[id])
-    txt <- if (!is.na(rel)) sp$text[[rel]]
-    if (!is.null(txt) && .names_template(sp$outputs[[id]], dir)) {
-      out[[id]] <- list(file = rel, lines = as.character(txt))
-    }
-  }
-  if (length(out)) out
-}
-
-# A planner's sheets as the state keeps them (.planner_from_state() reads
-# them back)
-.planner_state <- function(p) {
-  list(study = as.list(p$study[!is.na(p$study)]),
-       setup = if (is.na(p$setup)) NULL else p$setup,
-       outputs = .cols_df(p$outputs),
-       sheets = lapply(p$sheets, .cols_df),
-       ard = lapply(p$ard %||% .empty_ard_spec(), .cols_df),
-       lf = lapply(p$lf %||% .empty_lf(), .cols_df),
-       fig_designs = if (length(p$fig_designs)) .fig_r_to_state(p$fig_designs))
+       refused = if (length(study$refused)) as.list(study$refused),
+       # (the copy of its series it was read with, .view_of_copy())
+       copy = study$planner$spec$copy,
+       # (in one order: the folder's list and a save's differ in it)
+       text = if (length(text)) text[order(names(text), method = "radix")])
 }
 
 .json <- function(x) {
@@ -609,58 +644,12 @@ studies_root <- function(home = tflplanner_home()) {
                    null = "null")
 }
 
-# (`open`: a sheet of open columns, .ard_open_sheets -- the columns the
-# state has beside the template's are kept, after them)
-.df_from <- function(cols, template, open = FALSE) {
-  if (open) for (cn in setdiff(names(cols), names(template))) template[[cn]] <- rep(NA_character_, nrow(template))
-  n <- if (length(cols)) max(0L, lengths(cols)) else 0L
-  out <- lapply(names(template), function(cn) {
-    v <- cols[[cn]]
-    if (is.null(v)) rep(NA_character_, n) else {
-      v <- as.character(unlist(lapply(v, function(e)
-        if (is.null(e)) NA_character_ else e)))
-      v
-    }
-  })
-  as.data.frame(stats::setNames(out, names(template)),
-                stringsAsFactors = FALSE)
-}
-
-.planner_from_state <- function(st) {
-  p <- new_planner()
-  ps <- st$planner
-  for (k in names(ps$study)) {
-    if (k %in% names(p$study)) p$study[[k]] <- as.character(ps$study[[k]])
-  }
-  if (!is.null(ps$setup)) p$setup <- as.character(ps$setup)
-  p$outputs <- .df_from(ps$outputs, .empty_outputs())
-  # (the report list's data code before 0.0.2.9206: a step's code now)
-  old <- .old_data_code(.df_from(ps$outputs, data.frame(output_id = character(),
-                                                        data_code = character())))
-  for (s in names(p$sheets)) {
-    p$sheets[[s]] <- .normalize_sheet(.df_from(ps$sheets[[s]],
-                                               p$sheets[[s]]), s)
-  }
-  if (!is.null(ps$lf)) {
-    for (s in names(p$lf)) {
-      p$lf[[s]] <- .normalize_lf_sheet(.df_from(ps$lf[[s]], p$lf[[s]]), s)
-    }
-  }
-  p <- .old_program_default(p)
-  p$fig_designs <- .fig_designs_from_state(ps$fig_designs)
-  if (!is.null(ps$ard)) {
-    for (s in names(p$ard)) {
-      p$ard[[s]] <- .normalize_ard_sheet(.df_from(ps$ard[[s]], p$ard[[s]], open = s %in% .ard_open_sheets), s)
-    }
-  }
-  p <- .migrate_step_code(p, old)
-  .renamed_outputs(p)
-}
-
 .read_state <- function(id, home = tflplanner_home()) {
   f <- .state_file(id, home)
   if (!file.exists(f)) return(NULL)
-  jsonlite::fromJSON(f, simplifyVector = FALSE)
+  # (its md5 before it is read: written meanwhile, it is not the one on disk)
+  md5 <- unname(tools::md5sum(f))
+  structure(jsonlite::fromJSON(f, simplifyVector = FALSE), md5 = md5)
 }
 
 # The state with the fingerprint of each definition file as it is now
@@ -669,15 +658,20 @@ studies_root <- function(home = tflplanner_home()) {
 # written without a history entry.
 # (`save`: the save that writes it, its journal's number: always written,
 # as it tells the save finished -- R/save_journal.R)
-.write_state <- function(study, home = tflplanner_home(), save = NULL) {
-  on.exit(.state_remember(study, home), add = TRUE)
+# (`history = FALSE`: the one before was a step of the same save)
+.write_state <- function(study, home = tflplanner_home(), save = NULL, history = TRUE) {
   id <- study$meta$study_id
   dir <- .store_dir(id, home)
   dir.create(file.path(dir, "history"), recursive = TRUE,
              showWarnings = FALSE)
   f <- .state_file(id, home)
   new <- .state_of(study)
-  new$files <- .spec_fingerprints(study$path)
+  # (for the study list, .study_summary())
+  new$reports <- length(study$planner$spec$outputs)
+  new$analyses <- nrow(study$planner$ard$analyses)
+  old <- if (file.exists(f)) jsonlite::fromJSON(f, simplifyVector = FALSE)
+  # (by the last record: a file of the series' copy as it was is not read)
+  new$files <- `attr<-`(.spec_fingerprints(study$path, old$files), "root", NULL)
   new$save <- save
   body <- function(x) {
     x$saved <- NULL
@@ -685,28 +679,34 @@ studies_root <- function(home = tflplanner_home()) {
     x$tflplanner <- NULL
     x$files <- NULL
     x$format <- NULL
+    x$made_by <- NULL
+    x$copy <- NULL
     x
+  }
+  # (remembered once it is on disk: one that stops is no last save)
+  done <- function(changed) {
+    .state_remember(study, home)
+    invisible(changed)
   }
   # (the new state as JSON once, and as read back once)
   nj <- .json(new)
-  if (file.exists(f)) {
-    old <- jsonlite::fromJSON(f, simplifyVector = FALSE)
+  if (!is.null(old)) {
     back <- .from_json(nj)
     # (both as read from JSON: compared as they are, not written again)
     if (identical(body(old), body(back))) {
       if (is.null(save) && identical(old$files, back$files) &&
-          identical(old$format, new$format)) {
-        return(invisible(FALSE))
+          identical(old$format, new$format) && !.other_build(old)) {
+        return(done(FALSE))
       }
       new$saved <- old$saved %||% new$saved
       .write_lines_atomic(enc2utf8(.json(new)), f)
-      return(invisible(FALSE))
+      return(done(FALSE))
     }
     stamp <- gsub("[^0-9]", "", old$saved %||% format(file.mtime(f)))
-    file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
+    if (history) file.copy(f, file.path(dir, "history", paste0(stamp, ".json")))
   }
   .write_lines_atomic(enc2utf8(nj), f)
-  invisible(TRUE)
+  done(TRUE)
 }
 
 .from_json <- function(txt) jsonlite::fromJSON(txt, simplifyVector = FALSE)
@@ -736,13 +736,14 @@ studies_root <- function(home = tflplanner_home()) {
   }
   st <- .read_state(id, home)
   if (is.null(st)) return(NULL)
+  # (a state of format 4 has the rows themselves)
   n <- function(x) length(x$output_id %||% list())
   s <- list(stamp = stamp, format = st$format %||% 1L, files = !is.null(st$files),
             tflplanner = st$tflplanner, saved = st$saved, path = st$path,
-            meta = st$meta, reports = n(st$planner$outputs),
-            analyses = n(st$planner$ard$analyses))
+            meta = st$meta, reports = st$reports %||% n(st$planner$outputs),
+            analyses = st$analyses %||% n(st$planner$ard$analyses))
   # (not written: the list is still right, made from the state next time)
-  try(writeLines(enc2utf8(.json(s)), sf, useBytes = TRUE), silent = TRUE)
+  try(.write_lf(.json(s), sf), silent = TRUE)
   s
 }
 
@@ -769,7 +770,7 @@ studies_root <- function(home = tflplanner_home()) {
 # all its files again).  Judged from the heads only, never by opening it
 # (1-1-8-6).  A folder not found is not judged (the list marks it).
 .study_is_old <- function(sm, head) {
-  state_old <- !isTRUE(sm$files) || (sm$format %||% 1L) < .state_format
+  state_old <- !isTRUE(sm$files) || (sm$format %||% 1L) < 4L
   spec_old <- isTRUE(head$found) &&
     !identical(head$spec_version, as.integer(.tflspec_spec_version()))
   state_old || spec_old
@@ -789,12 +790,13 @@ studies_root <- function(home = tflplanner_home()) {
 }
 
 # The state file as this process last wrote it, and the planner it wrote it
-# from (.merge_saved(): a save from that planner with the file unchanged
-# since has nothing to merge)
+# from -- or read it, nothing changed since, and the planner it opened
+# (`md5`: of the file as it was read) -- (.merge_saved(): a save from that planner with the file unchanged
+# since has nothing to merge; .last_save(): the study as saved, not read again)
 .state_seen <- new.env()
-.state_remember <- function(study, home) {
+.state_remember <- function(study, home, md5 = unname(tools::md5sum(f))) {
   f <- .state_file(study$meta$study_id, home)
   if (file.exists(f)) {
-    .state_seen[[f]] <- list(md5 = unname(tools::md5sum(f)), planner = study$planner)
+    .state_seen[[f]] <- list(md5 = md5, planner = study$planner, path = study$path)
   }
 }

@@ -168,10 +168,25 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   every <- which(is.na(o) | !nzchar(o) | startsWith(o, "@"))
   own <- split(seq_along(o), o)
   function(id) {
-    x <- d[sort(union(every, own[[id]])), , drop = FALSE]
-    rownames(x) <- NULL
-    x
+    i <- as.integer(own[[id]])
+    .rows_at(d, if (length(every)) sort(union(every, i)) else i)
   }
+}
+
+# d[i, , drop = FALSE] with its rows numbered anew, `i` row numbers: the same
+# value column by column (a sheet is cut for every report at each drawing of
+# the report list, and a data frame's own way takes four times as long)
+.rows_at <- function(d, i) {
+  if (any(vapply(d, function(v) !is.null(dim(v)), NA))) {
+    x <- d[i, , drop = FALSE]
+    rownames(x) <- NULL
+    return(x)
+  }
+  x <- lapply(unclass(d), `[`, i)
+  a <- attributes(d)
+  a$row.names <- .set_row_names(length(i))
+  attributes(x) <- a
+  x
 }
 
 # The ARD definition as one report's program reads it, by output ID: its
@@ -206,7 +221,8 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   spec_of <- .ard_specs_by_report(spec)
   lists_of <- .ard_rows_by_report(codelists)
   vapply(ids, function(id) {
-    own <- list(spec_of(id), lists_of(id))
+    # (a report with no list rows: the same whether it is asked for alone or with others)
+    own <- list(spec_of(id), .cl_rows_or_null(lists_of(id)))
     key <- paste(tag, id)
     k <- .ard_hash_cache$by[[key]]
     if (!is.null(k) && identical(k$own, own)) return(k$hash)
@@ -232,14 +248,18 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 # longer defined goes, and an ard_setup.R of before (one edited by hand
 # copied to programs/.edited/ first)
 # (`ids`: the reports that have one, .ard_report_ids())
+# (`look`: a function(code, f) given each program in place of the write; no
+# file is written or taken away then, R/run_programs.R)
 .save_ard_programs <- function(spec, root, codelists = NULL,
-                               ids = unique(stats::na.omit(spec$analyses$output_id))) {
+                               ids = unique(stats::na.omit(spec$analyses$output_id)),
+                               look = NULL) {
   lay <- study_layout()
   dir <- file.path(root, lay[["programs_ard"]])
   out <- data.frame(file = character(), status = character(),
                     stringsAsFactors = FALSE)
   put <- function(code, name) {
     f <- file.path(dir, name)
+    if (!is.null(look)) return(look(code, f))
     out[nrow(out) + 1L, ] <<- list(f, .put_program(code, f, root))
   }
   no_ard <- list()
@@ -247,7 +267,9 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   # the code lists and the day are the same: a save after an edit of a table
   # writes the same programs, #417.  Its own part: one report's analysis
   # edited made every report's program again, 6 s of a save, #1203 G3)
-  key <- list(root, Sys.Date(), .code_context$opts)
+  # (and the study's copy of its series: its methods and statistics are read
+  # into the code)
+  key <- list(root, Sys.Date(), .code_context$opts, .ard_standards(), .study_series_md5(root))
   if (!identical(.ard_prog_cache$key, key)) {
     .ard_prog_cache$key <- key
     .ard_prog_cache$code <- list()
@@ -288,8 +310,9 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
   # (the reports whose analyses make no `ard`: the save says them)
   if (length(no_ard)) attr(out, "no_ard") <- paste(unlist(no_ard), collapse = "\n")
   put(ard_autoexec_code(spec), .ard_autoexec_file)
+  if (!is.null(look)) return(out)
   keep <- c(.ard_autoexec_file, vapply(ids, .ard_prog_name, ""))
-  for (f in setdiff(list.files(dir, "\\.[Rr]$"), keep)) {
+  for (f in .save_unused(dir, list.files(dir, "\\.[Rr]$"), keep)) {
     p <- file.path(dir, f)
     have <- readLines(p, warn = FALSE, encoding = "UTF-8")
     chk <- sub("^#  Checksum   : *", "",
@@ -310,7 +333,8 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 #' own, from the study folder: it replaces the output's rows of the study's
 #' working ARD, so its table can be made, and keeps no log.  A program that
 #' fails leaves the ARD alone and records its error ([ard_status()]).  The
-#' official run is [run_batch()].
+#' official run is [run_batch()].  A program that is not made from the SPEC
+#' as it is on file is written again first, as [run_study()] does.
 #'
 #' @param study An `rtfstudy` (saved: the program runs from disk).
 #' @param output_id The output.
@@ -332,6 +356,14 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 #' options(old)
 #' @export
 update_study_ard <- function(study, output_id, timeout = 600) {
+  if (is.null(study$ard_problem)) {
+    study$ard_problem <- .programs_in_step(study, output_id, tfl = FALSE)$problem
+  }
+  .update_study_ard(study, output_id, timeout)
+}
+
+# (its program in step with the SPEC already: R/run_programs.R)
+.update_study_ard <- function(study, output_id, timeout = 600) {
   prog <- file.path(study_layout()[["programs_ard"]], .ard_prog_name(output_id))
   if (!file.exists(file.path(study$path, prog))) {
     stop("No ", prog, " yet: save the study first.", call. = FALSE)

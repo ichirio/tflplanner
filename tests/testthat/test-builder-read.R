@@ -23,7 +23,7 @@ test_that("a template's R value labels are no heading: not copied into content, 
   expect_false(any(c("SEX", "RACE") %in% vr_was$variable))
   # the form after the preview: SEX and RACE from the ARD, no heading of
   # the report's own -- nothing written
-  tb <- .builder_tables_own(p, id, its)
+  tb <- .builder_table(its)
   vr <- data.frame(variable = c("SEX", "RACE"), label = NA_character_, order = NA_character_,
                    levels = NA_character_, empty_levels = NA_character_, under = NA_character_)
   w <- .builder_items_from_rows(its, tb, vr, vr_was)
@@ -46,6 +46,8 @@ test_that("a function that makes the whole plan (sample_dm_fn's content): no tab
   on.exit(.cards_scope_set(NULL), add = TRUE)
   its <- list(list(fn = "normalize_ard", args = list()), list(fn = "sample_dm_table", args = list(by = "TRT01A")))
   expect_true(.content_makes_plan(its))
+  # (plan_empty() makes no plan: a report with it, as the AE tables by SOC and PT, has rows of its own to write)
+  expect_false(.content_makes_plan(list(list(fn = "plan_empty", args = list()), list(fn = "plan_cells", args = list()))))
   expect_false(.content_makes_plan(list(list(fn = "table_plan", args = list()), list(fn = "plan_cells", args = list()))))
   vr <- .builder_vars_rows(its, NULL)
   # (the table's key, as read from the ARD)
@@ -70,7 +72,7 @@ test_that("a column variable's levels given as R (t_pk_conc's code list) are no 
   expect_s3_class(.builder_args(its, "plan_levels")$ATPT, "tfl_r")
   vr <- .builder_vars_rows(its)
   expect_identical(vr$levels[vr$variable == "ATPT"], NA_character_)
-  tb <- .builder_tables_own(p, id, its)
+  tb <- .builder_table(its)
   expect_false("plan_levels" %in% vapply(.builder_items_from_rows(its, tb, vr, vr), function(x) x$fn, ""))
   # the values put in an order by hand: those, as values
   vr$levels[vr$variable == "ATPT"] <- "Pre-Dose | 1 hr"
