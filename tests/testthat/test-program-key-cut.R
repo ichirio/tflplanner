@@ -127,7 +127,8 @@ test_that("a record of before (every code list of the study in the key) counts a
     .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
     expect_false(.program_def_current(f, chk, now))
     expect_true(.program_banner_current(p, "T-A", s$path))
-    expect_identical(recorded(), now)
+    # (its lists are not known: every list counts)
+    expect_identical(recorded(), paste0(sub("^2:", "3:", old), ":*"))
     # a folder that cannot be written to: the answer all the same, the record as it was
     .program_defs_put(dirname(f), stats::setNames(list(c(chk, old)), basename(f)))
     with_mocked_bindings(expect_true(.program_def_current(f, chk, now, old)),

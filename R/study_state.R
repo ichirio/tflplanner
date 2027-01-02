@@ -71,8 +71,9 @@
 }
 
 # The study's code lists report `id`'s program asked for when it was last made
-# (tflspec notes them, .lists_asked()): made in this session, else as its record
-# says; NULL: not known, every list counts
+# (tflspec notes them, .lists_asked()): made in this session, else as the record
+# beside the programs says, or the home's (R/program_hashes.R); NULL: not known,
+# every list counts
 .program_lists <- function(p, id) {
   .program_cache_fresh()
   root <- .code_context$root
@@ -82,8 +83,17 @@
   if (is.null(root)) return(NULL)
   x <- .program_defs(file.path(root, study_layout()[["programs_tfl"]]))
   d <- x$definition[x$program == report_info(p, id)$program]
-  if (length(d) != 1L || !startsWith(d, "3:")) return(NULL)
-  .program_cache$lists[[at]] <- strsplit(sub("^3:[^:]*:", "", d), "\t", fixed = TRUE)[[1L]]
+  said <- if (length(d) == 1L && startsWith(d, "3:")) sub("^3:[^:]*:", "", d) else
+    .code_hash_get(paste(id, "lists"), "last")
+  if (is.null(said)) return(NULL)
+  .program_cache$lists[[at]] <- strsplit(said, "\t", fixed = TRUE)[[1L]]
+}
+# The study's lists a report's own code lists refer to ({list: SEX})
+.list_refs <- function(o) {
+  unlist(lapply(names(o$codelists), function(v) {
+    x <- o$codelists[[v]]
+    if (is.list(x) && any(c("list", "codes") %in% names(x))) x$list %||% v
+  }))
 }
 # The lists `names` of `cl` as a key has them: each one's codes, labels and looks,
 # and whose it is; nothing for one the study has not got
@@ -91,7 +101,7 @@
   plain <- .tflspec_fn(".lists_plain")(cl)
   if (is.null(names) || "*" %in% names) return(plain)
   lapply(stats::setNames(nm = names), function(nm) {
-    list(plain[[nm]], attr(plain, "display")[[nm]], attr(plain, "from")[nm] %in% "study")
+    list(plain[[nm]], attr(plain, "display")[[nm]], attr(plain, "unlabelled")[[nm]], attr(plain, "from")[nm] %in% "study")
   })
 }
 .ser_head <- function() length(serialize(NULL, NULL, xdr = FALSE, version = 3)) - 4L
@@ -141,8 +151,9 @@
   if (is.na(k) || is.na(chk) || !identical(x$checksum[k], chk)) return(FALSE)
   if (identical(x$definition[k], def)) return(TRUE)
   old <- !startsWith(x$definition[k], "3:") && x$definition[k] %in% def_old
+  # (as today's record of one whose lists are not known: every list in its key)
   # safe: a look at a study that cannot be written to does not stop: its record stays the one of before
-  if (old) tryCatch(.program_defs_put(dirname(f), stats::setNames(list(c(chk, def)), basename(f))), error = function(e) NULL)
+  if (old) tryCatch(.program_defs_put(dirname(f), stats::setNames(list(c(chk, paste0("3:", sub("^2:", "", def_old), ":*"))), basename(f))), error = function(e) NULL)
   old
 }
 # (whether a report's program is recorded as written from the definition
@@ -329,6 +340,7 @@
     .program_cache$hash[[id]] <- list(code = code, hash = .body_hash(code))
     # (its key as it is now: the lists it asked for are known once it is made)
     .code_hash_put(id, .code_hash_key("report", id, .program_key(p, id)), .program_cache$hash[[id]]$hash)
+    .code_hash_put(paste(id, "lists"), "last", paste(.program_lists(p, id), collapse = "\t"))
   }
   .program_cache$hash[[id]]$hash
 }

@@ -299,9 +299,11 @@ save_study <- function(study, home = tflplanner_home(), base = NULL,
   f <- file.path(root, study_layout()[["programs_tfl"]], report_info(p, id)$program)
   md5 <- unname(tools::md5sum(f))
   def <- .program_def_md5(p, id)
+  lists <- .program_lists(p, id)
   state <- .program_state(p, id, f, def)
-  # (made to compare: the lists it asked for are known now, .program_lists())
-  list(file = f, def = .program_def_md5(p, id), state = state, due = !state %in% c("current", "todo"), md5 = md5)
+  # (made to compare: the lists it asked for are known now)
+  if (!identical(.program_lists(p, id), lists)) def <- .program_def_md5(p, id)
+  list(file = f, def = def, state = state, due = !state %in% c("current", "todo"), md5 = md5)
 }
 
 # Are the programs of two planners the same, for all .program_due() asks of

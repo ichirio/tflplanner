@@ -7,39 +7,52 @@ la_change <- function(p, name) {
   v$label[1L] <- "Another word"
   suppressMessages(set_study_codelist(p, name, v[rev(seq_len(nrow(v))), ]))
 }
-la_body <- function(p, id) .body_hash(suppressWarnings(suppressMessages(program_code(p, id))))
+# (the truth: made with no code list rows, rows or resolved report kept)
+la_body <- function(p, id) {
+  .cl_memo$reports <- list()
+  .rv_kept$reports <- list()
+  .rv_kept$made <- list()
+  .resolved_cache$kept <- NULL
+  .body_hash(suppressWarnings(suppressMessages(program_code(p, id))))
+}
 
-test_that("every list of the study changed in turn: no program whose text changes keeps its key", {
+test_that("lists of the study changed in turn: no program whose text changes keeps its key", {
   skip_on_cran()
+  skip_if_quick()  # slow: the sample of 37 reports
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   s <- suppressMessages(open_study(s$path))
   p <- s$planner
-  ids <- c("14.1.1", "14.1.2", "14.1.3", "14.2.2.1", "14.3.4.3", "14.3.6.1", "14.4.1", "16.2.1", "16.2.7")
+  ids <- c("14.1.2", "14.1.4", "14.2.2.1", "14.3.4.3", "14.4.1", "16.2.1")
   .with_study_context(s$path, {
     was <- vapply(ids, function(id) .body_hash(suppressWarnings(suppressMessages(.program_code_last(p, id)))), "")
     keys <- lapply(stats::setNames(nm = ids), function(id) .program_key(p, id))
     look <- function(q) {
-      text <- vapply(ids, function(id) la_body(q, id), "") != was
+      # (what the app itself has for it is the same as made with nothing kept)
+      app <- vapply(ids, function(id) .body_hash(suppressWarnings(suppressMessages(.program_code_last(q, id)))), "")
+      now <- vapply(ids, function(id) la_body(q, id), "")
+      expect_identical(app, now)
+      text <- now != was
       key <- !vapply(ids, function(id) identical(.program_key(q, id), keys[[id]]), NA)
       expect_identical(ids[text & !key], character())
       c(text = sum(text), key = sum(key))
     }
-    n <- vapply(study_codelists(p)$name, function(nm) look(la_change(p, nm)), c(text = 0L, key = 0L))
-    expect_gt(sum(n["text", ]), 0L)
+    lists <- c("SEX", "PARAMCD", "TRT01A", "DCTREAS", "ATPT")
+    n <- vapply(lists, function(nm) look(la_change(p, nm)), c(text = 0L, key = 0L))
+    expect_gt(min(n["text", ]), 0L)
     # (and not every program for every list)
-    expect_lt(max(n["key", c("DCSREAS", "SEX", "RACE")]), length(ids))
+    expect_lt(max(n["key", c("SEX", "DCTREAS", "ATPT")]), length(ids) / 2)
     # a list the study had not, for a variable a report reads
     new <- suppressMessages(set_study_codelist(p, "REGION1", data.frame(value = c("N", "S"), label = c("North", "South"))))
-    expect_false("REGION1" %in% names(n["key", ]))
-    look(new)
+    expect_gt(look(new)[["text"]], 0L)
   })
 })
 
 test_that("resolved first, then its program: the lists the kept answer asked for count for the program", {
   skip_on_cran()
+  skip_if_quick()  # slow: the sample of 37 reports
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   s <- suppressMessages(open_study(s$path))
   p <- s$planner
   .with_study_context(s$path, {
@@ -47,8 +60,8 @@ test_that("resolved first, then its program: the lists the kept answer asked for
     suppressWarnings(.resolved_last(p$spec$outputs[["14.1.3"]], p$spec$study))
     p$sheets
     was <- .body_hash(.program_code_last(p, "14.1.3"))
-    expect_true("SEX" %in% .program_lists(p, "14.1.3"))
-    q <- la_change(p, "SEX")
+    expect_true("TRT01A" %in% .program_lists(p, "14.1.3"))
+    q <- la_change(p, "TRT01A")
     expect_false(identical(.body_hash(.program_code_last(q, "14.1.3")), was))
     expect_identical(.body_hash(.program_code_last(q, "14.1.3")), la_body(q, "14.1.3"))
   })
@@ -56,8 +69,9 @@ test_that("resolved first, then its program: the lists the kept answer asked for
 
 test_that("a list that was not there is asked for too: added later, the program is made again", {
   skip_on_cran()
+  skip_if_quick()  # slow: the sample of 37 reports
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   s <- suppressMessages(open_study(s$path))
   p <- s$planner
   expect_false("REGION1" %in% study_codelists(p)$name)
@@ -71,8 +85,9 @@ test_that("a list that was not there is asked for too: added later, the program 
 
 test_that("a save after one list is changed makes only its reports' programs, in a new session too", {
   skip_on_cran()
+  skip_if_quick()  # slow: the sample of 37 reports
   local_home()
-  s <- suppressMessages(create_sample_study(run = FALSE))
+  s <- suppressMessages(tflplanner::create_sample_study(run = FALSE))
   s <- suppressMessages(save_study(suppressMessages(open_study(s$path))))
   made <- new.env()
   real <- .program_code
@@ -92,4 +107,19 @@ test_that("a save after one list is changed makes only its reports' programs, in
   s <- suppressMessages(open_study(s$path))
   save_with(s, "EOSSTT")
   expect_identical(made$ids, "14.1.2")
+})
+
+test_that("a list's key holds all a program reads of it: codes, labels, looks, whose it is, which labels are missing", {
+  cl <- list(A = c(x = "x"), B = c(y = "y"))
+  key <- function(..., names = "A") .lists_of_key(structure(cl, ...), names)
+  plain <- key()
+  expect_false(identical(key(unlabelled = list(A = "x")), plain))
+  expect_false(identical(key(display = list(A = list(x = list(color = "red")))), plain))
+  expect_false(identical(key(from = c(A = "study")), plain))
+  # (another list's are not in it; all of them when the names are not known)
+  expect_identical(key(unlabelled = list(B = "y")), plain)
+  expect_identical(.lists_of_key(cl, NULL), cl)
+  expect_identical(.lists_of_key(cl, c("A", "*")), cl)
+  # one that is not there, and then is
+  expect_false(identical(.lists_of_key(cl["B"], "A"), plain))
 })

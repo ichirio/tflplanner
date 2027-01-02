@@ -5,8 +5,8 @@
 #
 # What is kept and by what.  A report's rows: its object, its TOC entry, the
 # whole of the study's object but the other TOC entries and the stamps of a save
-# (defaults, code lists, tokens, data: more than one report uses, so never too
-# little), and the study's copy of its series as the spec records it (p$spec$copy:
+# (defaults, tokens, data: more than one report uses, so never too little), the
+# study's code lists its rows were made of (.lists_of_key()), and the study's copy of its series as the spec records it (p$spec$copy:
 # .view_of_copy() renews it).  The study's own rows: the same without a report.
 # What the readers got of the last few specs is kept whole, so that asking again
 # costs nothing.  The reports' rows are kept for the next R session too (.rv_file()).
@@ -300,6 +300,11 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
   # (the study's code lists they are made of, kept with them)
   asked <- function(f) .tflspec_fn(".lists_asked")(f, outer = FALSE)
   note <- function(ids, lists) for (id in ids) kept[[id]]$lists <<- union(kept[[id]]$lists, lists)
+  # (several made together: a list some of them refer to is theirs, any other is all's)
+  note_together <- function(outs, lists) {
+    refs <- lapply(outs, .list_refs)
+    for (id in names(outs)) note(id, c(intersect(lists, refs[[id]]), setdiff(lists, unlist(refs))))
+  }
   # the definitions of `some` with their templates' items filled in, each once
   full <- function(some, study) {
     new <- some[vapply(some, function(id) is.null(kept[[id]]$full), NA)]
@@ -317,7 +322,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     study <- .spec_study_lean(m$spec$study, outputs[some])
     outs <- full(some, study)
     x <- asked(function() .rv_together(study, outs))
-    note(some, x$asked)
+    note_together(outs, x$asked)
     x <- x$value
     for (id in some) kept[[id]]$groups[names(x[[id]])] <- x[[id]]
   }
@@ -326,7 +331,7 @@ as.list.tflplanner_sheets <- function(x, ...) x[TRUE]
     study <- .spec_study_lean(m$spec$study, outputs[some])
     outs <- full(some, study)
     x <- asked(function() .rv_together(study, outs, "content"))
-    note(some, x$asked)
+    note_together(outs, x$asked)
     x <- x$value
     for (id in some) kept[[id]]$groups[names(x[[id]])] <- x[[id]]
   }
