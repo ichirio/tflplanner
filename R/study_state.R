@@ -313,6 +313,11 @@
   if (is.list(st) && is.list(st$options) && length(st$options$tokens)) {
     st$options$tokens <- .program_key_tokens(st$options$tokens)
   }
+  # (the R of a dataset, `then:`, is run by programs/study_setup.R: no report's
+  # program has it, and an ARD's definition counts it on its own)
+  if (is.list(st) && is.list(st$data$datasets) && isTRUE((.code_context$opts %||% options())[["tflspec.study_setup"]])) {
+    st$data$datasets <- lapply(st$data$datasets, function(d) if (is.list(d)) d[names(d) != "then"] else d)
+  }
   # (a report with no entry of its own -- a part taking its number's
   # entry -- keeps the whole TOC)
   if (!is.null(id) && is.list(st) && is.list(st$toc) && is.list(st$toc$outputs)) {

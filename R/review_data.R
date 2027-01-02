@@ -125,23 +125,12 @@
   out <- list()
   add <- function(r) out[[length(out) + 1L]] <<- r
   pops <- x$populations
-  # a dataset's own `derive` (the data catalog), against the file's own
-  # columns (the facts are of the file as it is, before the derive)
-  for (i in seq_len(NROW(x$datasets))) {
-    ds <- x$datasets$dataset[i]
-    cols <- .facts_cols(facts, ds)
-    for (v in intersect(tflspec::.derive_names(x$datasets$derive[i]), cols$name)) {
-      add(.rv("A16", NA_character_, "datasets", ds, "derive", args = c(v, ds)))
-    }
-  }
   # the analysis sets
   for (i in seq_len(nrow(pops))) {
     p <- pops$population_id[i]
     cols <- .facts_cols(facts, pops$dataset[i])
     if (is.na(p) || is.null(cols)) next
-    avail <- c(cols$name, tflspec::.derive_names(x$datasets$derive[
-      toupper(x$datasets$dataset) %in% toupper(pops$dataset[i])]))
-    miss <- .where_missing(pops$where[i], avail)
+    miss <- .where_missing(pops$where[i], cols$name)
     if (length(miss)) {
       add(.rv("A02", NA_character_, "populations", p, "where",
               args = c(pops$where[i], pops$dataset[i],
@@ -194,14 +183,11 @@
     avail <- c(cols$name, tflspec::.derive_names(above$derive), tflspec::.join_names(above[["join"]]),
                unlist(lapply(above$add, .split_bar)),
                unlist(lapply(th[-length(th)], function(z) z$made)),
-               tflspec::.derive_names(pops$derive[pops$population_id %in% pop]),
-               tflspec::.derive_names(x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(ds)]))
+               tflspec::.derive_names(pops$derive[pops$population_id %in% pop]))
     # `add` brings columns of the population's data (ADSL), by the subject
     pds <- pops$dataset[match(pop, pops$population_id)]
     pcols <- if (length(pds) && !is.na(pds[1L])) .facts_cols(facts, pds[1L])
-    # (and those its dataset is given when it is read, `datasets: derive:`)
-    from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]),
-                  tflspec::.derive_names(x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(pds)]))
+    from_pop <- c(pcols$name, tflspec::.derive_names(pops$derive[pops$population_id %in% pop]))
     # (what its join adds and its derive makes: after its condition)
     # (not the row's own `then:`: it runs after the row's keep, distinct and
     # arrange, so what it makes is for the rows below and the analyses)
@@ -413,18 +399,15 @@
   cols$values[[k]]
 }
 
-# The columns a listing's records have.  Of a dataset: the file's and those
-# its `derive:` gives when it is read.  Of an analysis data (`data`): those
+# The columns a listing's records have.  Of a dataset: its facts'.  Of an analysis data (`data`): those
 # of the dataset it is made from and what its rows and its analysis set
 # make, add or join on the way.  NULL when they cannot be known: the
 # dataset's facts are not there, or a data row on the way is code (`code`, a
 # data step `then`).  $dataset: what the rows of the review name
 .listing_columns <- function(x, facts, output_id, dataset, data) {
-  given <- function(ds) tflspec::.derive_names(
-    x$datasets$derive[toupper(x$datasets$dataset) %in% toupper(ds)])
   if (is.na(data)) {
     cols <- .facts_cols(facts, dataset)
-    return(if (!is.null(cols)) list(dataset = dataset, names = c(cols$name, given(dataset))))
+    return(if (!is.null(cols)) list(dataset = dataset, names = cols$name))
   }
   ad <- tflspec::.adata_of(x$analysis_data, output_id)
   ch <- tflspec::.adata_chain(ad, data)
@@ -436,7 +419,7 @@
   if (is.null(cols)) return(NULL)
   pop <- tflspec::.adata_pop(ad, data)
   list(dataset = ds, names = c(
-    cols$name, given(ds),
+    cols$name,
     tflspec::.derive_names(x$populations$derive[x$populations$population_id %in% pop]),
     tflspec::.derive_names(rows$derive), tflspec::.join_names(rows[["join"]]),
     unlist(lapply(rows$add, .split_bar))))

@@ -145,8 +145,11 @@
   po <- .study_rows(study$planner, "populations")
   po <- po[!is.na(po$population_id), , drop = FALSE]
   read <- function(d) {
-    pth <- ds$path[match(d, ds$dataset)]
+    k <- match(d, ds$dataset)
+    pth <- ds$path[k]
     if (is.na(pth)) return(NULL)
+    # (one with R of its own: as the programs have it)
+    if (!is.na(ds$then[k])) return(.dataset_made(study$path, study$planner, d))
     f <- .data_file(study$path, pth)
     if (!file.exists(f)) return(NULL)
     tryCatch(as.data.frame(read_data_head(f, n = .Machine$integer.max)),

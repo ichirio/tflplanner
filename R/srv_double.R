@@ -92,6 +92,8 @@
     d <- catalog()
     pth <- d$path[match(ds, d$dataset)]
     if (length(pth) != 1L || is.na(pth)) return(character())
+    made <- .dataset_made(rv$study$path, rv$p, ds)
+    if (!is.null(made)) return(names(made))
     f <- .data_file(rv$study$path, pth)
     if (!file.exists(f)) return(character())
     k <- paste(f, file.mtime(f))

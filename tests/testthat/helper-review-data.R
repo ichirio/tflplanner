@@ -25,7 +25,7 @@
   ard <- list(
     study = df(key = "id", value = "USUBJID"),
     datasets = df(dataset = c("ADSL", "ADAE"), level = "ADaM",
-                  path = c("adsl.rds", "adae.rds"), derive = NA),
+                  path = c("adsl.rds", "adae.rds"), then = NA),
     populations = df(population_id = "SAF", dataset = "ADSL",
                      where = 'SAFFL == "Y"', derive = NA),
     analysis_data = df(

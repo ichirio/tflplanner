@@ -211,7 +211,7 @@ first_columns <- list(
                 "shell_phase_suffix", "id_rule", "id_pattern", "type_from", "note"),
   ard_fn_keywords = c("fn", "lang", "keyword", "rank", "note_ja", "note_en"),
   populations = c("population_id", "dataset", "where", "derive", "note"),
-  datasets = c("dataset", "level", "path", "derive", "note"),
+  datasets = c("dataset", "level", "path", "note"),
   codelists = c("set", "variable", "value", "label", "order", "note"))
 
 test_that("no sheet requires a column it gained after its first version", {

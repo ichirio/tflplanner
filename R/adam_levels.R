@@ -1,8 +1,8 @@
 # ---- the study's ADaM levels (#742) -----------------------------------------
 #
 # Whether study$adam gets levels, and from which file: the user names one,
-# a define.xml or a Define Spec workbook, and applies it ([Data] -> ADaM
-# levels).  Not set is none: no levels are applied.  Applying reads the file
+# a define.xml or a Define Spec workbook ([Data] -> ADaM pre-processing, step
+# 2).  Not set is none: no levels are applied.  Applying reads the file
 # with tflspec (tfl_read_define() / tfl_read_define_spec()), keeps what was
 # read as spec/adam_meta/<source>.yml (with the file's md5), copies it into
 # defaults.yml `adam_meta:` (what tflspec reads), and sets study.yml's
@@ -64,13 +64,12 @@
   if (startsWith(tolower(f), tolower(paste0(d, "/")))) substring(f, nchar(d) + 2L) else f
 }
 
-# The one define.xml of the study's ADaM folder, offered when nothing is
-# chosen (its path in the study's folder); none, or more than one: NA
-.adam_levels_candidate <- function(study_dir) {
-  if (is.null(study_dir)) return(NA_character_)
-  d <- file.path(study_dir, study_layout()[["adam"]])
-  f <- if (dir.exists(d)) list.files(d, "[.]xml$", ignore.case = TRUE) else character()
-  if (length(f) == 1L) file.path(study_layout()[["adam"]], f) else NA_character_
+# The files of the study's ADaM folder that can be a define (their paths in
+# the study's folder)
+.adam_levels_files <- function(study_dir) {
+  d <- study_layout()[["adam"]]
+  f <- list.files(file.path(study_dir, d), "[.](xml|xlsx?)$", ignore.case = TRUE)
+  if (length(f)) file.path(d, f) else f
 }
 
 # A file's checksum as [Apply] keeps it: its bytes' md5, a define.xml's
@@ -109,42 +108,12 @@
   if (length(x)) sub("^# md5: *", "", x[1L]) else NA_character_
 }
 
-# Whether the file chosen (`chosen`, the field) is not what is applied:
-# "other" (a file other than the applied one, or none applied), "changed"
-# (the applied file's content changed since [Apply]), or "" (nothing)
-.adam_levels_pending <- function(p, chosen, study_dir) {
-  f <- .adam_levels_path(chosen, study_dir)
-  if (!nzchar(f)) return("")
-  st <- .adam_levels_state(p)
-  if (is.na(st$file) || !identical(tolower(f), tolower(.adam_levels_path(st$file, study_dir)))) {
-    return("other")
-  }
+# Whether the applied file's content changed since it was read (a file that is
+# gone: not known, no)
+.adam_levels_changed <- function(p, study_dir) {
+  now <- .adam_levels_md5(.adam_levels_path(.adam_levels_state(p)$file, study_dir))
   kept <- .adam_levels_md5_kept(p, study_dir)
-  now <- .adam_levels_md5(f)
-  if (!is.na(kept) && !is.na(now) && !identical(kept, now)) "changed" else ""
-}
-.adam_levels_pending_msg <- c(
-  other = "The file chosen is not applied yet",
-  changed = "The file changed after it was applied. Press [Apply] again.")
-
-# What the applied levels hold: variables with a code list, code lists
-.adam_levels_counts <- function(p) {
-  m <- p$spec$study$adam_meta
-  c(variables = NROW(m$variables), codelists = length(unique(m$codelists$codelist)))
-}
-
-# The status: a line saying what is applied, and (applied) one with the
-# file, when, and how much (`t` translating)
-.adam_levels_status_text <- function(st, t = identity, counts = NULL) {
-  when <- sub("T", " ", substr(st$applied %||% "", 1L, 16L), fixed = TRUE)
-  head <- switch(st$source,
-                 define_xml = t("The levels of a define.xml are applied"),
-                 define_spec = t("The levels of a Define Spec are applied"),
-                 t("No levels are applied"))
-  if (st$source == "none") return(head)
-  n <- counts %||% c(variables = NA_integer_, codelists = NA_integer_)
-  c(head, sprintf(t("%s, applied %s, %s variables, %s code lists"),
-                  st$file, when, n[["variables"]], n[["codelists"]]))
+  !is.na(now) && !is.na(kept) && !identical(kept, now)
 }
 
 # What a define gives the levels, as defaults.yml `adam_meta:` holds it:
@@ -353,12 +322,6 @@ clear_adam_levels <- function(study) {
   study
 }
 
-# Whether [Clear the choice] has anything to clear: levels applied, a file
-# in the field, or `adam_meta:` rows left
-.adam_levels_clearable <- function(p, field) {
-  .study_adam_levels(p) != "none" || nzchar(.adam_levels_clean(field)) || .adam_meta_has_rows(p)
-}
-
 # An old study's setting (before #742) on open: a value other than
 # define_xml / define_spec -- codelists, the old default, or none -- taken
 # away (not set is none; no alias).  `notice` when its levels were, or may
@@ -375,4 +338,4 @@ clear_adam_levels <- function(study) {
   }
   list(p = p, notice = notice)
 }
-.adam_levels_dropped_msg <- "The ADaM levels setting changed. Choose a file in [Data] -> [ADaM pre-processing] and apply it."
+.adam_levels_dropped_msg <- "The ADaM levels setting changed. Choose a file in [Data] -> [ADaM pre-processing]."

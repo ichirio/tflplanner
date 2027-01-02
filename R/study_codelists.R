@@ -141,7 +141,7 @@ study_codelists <- function(x) {
   v <- lapply(seq_len(nrow(d)), function(i) {
     at <- intersect(vars, columns(d$dataset[i]))
     if (!length(at)) return(NULL)
-    x <- read_data_head(.data_file(root, d$path[i]), n = Inf)
+    x <- .dataset_made(root, p, d$dataset[i]) %||% read_data_head(.data_file(root, d$path[i]), n = Inf)
     unlist(lapply(at, function(k) as.character(sort(unique(x[[k]])))))
   })
   v <- unique(unlist(v))

@@ -937,7 +937,7 @@ app_ui <- function(lang = "en") {
             bslib::card(
               bslib::card_header(with_tip(
                 paste0(t("Datasets"), " (datasets)"),
-                paste(t("The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file, columns derived. A file put in the folder gets a row; the list shows the datasets whose file is there. Defined once for the study, used by every report."),
+                paste(t("The data files of the folder (data/) and what the study's programs read of them (the data catalog): a name, its level, its file. A file put in the folder gets a row; the list shows the datasets whose file is there. Defined once for the study, used by every report."),
                       t("A row's file may also be outside the study folder, by its full path (C:/adam/adsl.rds)."),
                       t("A full path is read by the preview; the official run needs the file under data/ (data/adam/adsl.rds)."),
                       edit_note))),
@@ -969,30 +969,7 @@ app_ui <- function(lang = "en") {
               bslib::card_header(shiny::textOutput("data_preview_head", inline = TRUE)),
               shiny::uiOutput("data_dim"),
               DT::DTOutput("data_head")))),
-        # ADaM pre-processing: blanks to NA, and the one file whose levels study$adam gets (#742)
-        bslib::nav_panel(
-          t("ADaM pre-processing"), value = "adam_levels",
-          bslib::layout_columns(
-            col_widths = bslib::breakpoints(sm = 12, lg = 8),
-            bslib::card(
-              bslib::card_header(with_tip(
-                paste0(t("ADaM pre-processing"), " (settings.adam_levels)"),
-                t("A define.xml or a Define Spec workbook chosen and applied: study$adam gets the levels of its code lists (a blank is NA either way, and study$adam_org is the file as it is). Nothing applied: no levels. A report's own levels: / labels: apply either way."))),
-              shiny::uiOutput("adam_levels_status"),
-              shiny::p(class = "small text-muted mb-2",
-                       t("The study setup applies this to the ADaM once; each ARD, figure and listing program reads that ADaM.")),
-              shiny::div(
-                class = "d-flex gap-2 align-items-end",
-                shiny::div(class = "flex-grow-1",
-                           shiny::textInput("adam_levels_path",
-                                            with_tip(paste0(t("File"), " (settings.adam_levels_file)"),
-                                                     t("A define.xml, or a Define Spec .xls / .xlsx.")),
-                                            width = "100%")),
-                if (.ai_dialog_ok()) {
-                  shiny::div(class = "mb-3",
-                             .btn("adam_levels_browse", t("Browse..."), class = "btn-outline-secondary"))
-                }),
-              shiny::uiOutput("adam_levels_actions")))),
+        .adp_page(t),
         bslib::nav_item(shiny::div(class = "small text-muted fw-bold mt-3 px-2", "ARD")),
         bslib::nav_panel(
           shiny::span(t("Study ARD"), shiny::uiOutput("ard_cond_badge", inline = TRUE)),

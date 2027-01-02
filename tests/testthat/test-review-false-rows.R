@@ -7,9 +7,9 @@
   r[r$rule == rule, , drop = FALSE]
 }
 
-test_that("A01: a column `add` brings may be one the analysis set's dataset is given when read", {
+test_that("A01: a column `add` brings is one of the analysis set's dataset", {
   s <- .rv_study()
-  s$ard$datasets$derive <- c('TRTGRP = ifelse(TRT01A == "Placebo", "Placebo", "Drug A")', NA)
+  s$data$ADSL$TRTGRP <- ifelse(s$data$ADSL$TRT01A == "Placebo", "Placebo", "Drug A")
   s$ard$analysis_data$add <- c(NA, NA, "TRTGRP")
   expect_identical(nrow(.fr_rows(s, "A01")), 0L)
   s$ard$analysis_data$add[3] <- "TRTGRX"
@@ -21,7 +21,7 @@ test_that("A05: a number counted under a condition is not judged by the whole co
   s$data$ADVS <- data.frame(
     USUBJID = rep(s$data$ADSL$USUBJID, 6L), TRT01A = rep(s$data$ADSL$TRT01A, 6L),
     PARAMCD = rep(c("ECOG", "SYSBP"), c(8L, 40L)), AVAL = c(rep(0:1, 4L), 101:140))
-  s$ard$datasets <- rbind(s$ard$datasets, data.frame(dataset = "ADVS", level = "ADaM", path = "advs.rds", derive = NA))
+  s$ard$datasets <- rbind(s$ard$datasets, data.frame(dataset = "ADVS", level = "ADaM", path = "advs.rds", then = NA))
   add <- s$ard$analysis_data[1L, ]
   add[c("data_id", "from", "population_id", "subjects_in", "where")] <-
     list("advs_ecog", "ADVS", NA, "adsl_sub", 'PARAMCD == "ECOG"')

@@ -214,9 +214,9 @@
   # only the questions asked before somebody leaves, and the save's notice, are
   leaving_loses <- shiny::reactive(as.character(tryCatch(typed_unfinished(), error = function(e) NULL)))
   session$userData$leaving_loses <- leaving_loses
-  # ... and with the study: the code list rows typed and not taken, which
-  # another report or form leaves as they are
-  leaving_study <- shiny::reactive(c(leaving_loses(), scl_unfinished()))
+  # ... and with the study: the code list rows, and the R of a dataset, typed and
+  # not taken, which another report or form leaves as they are
+  leaving_study <- shiny::reactive(c(leaving_loses(), scl_unfinished(), adp_unfinished()))
   leaving_words <- function(l = shiny::isolate(leaving_loses()), then = t("If you go on, what you typed there is gone.")) {
     if (length(l)) paste(c(l, then), collapse = if (identical(lang, "ja")) "" else " ")
   }

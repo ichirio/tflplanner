@@ -826,7 +826,7 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
       next
     }
     if (is.function(progress)) progress(d)
-    u <- .facts_unit(p, d, path_of, pop_ds)
+    u <- .facts_unit(p, d, path_of, pop_ds, study$path)
     if (is.null(u)) next
     dir.create(dir, recursive = TRUE, showWarnings = FALSE)
     saveRDS(list(key = key, facts = u), cf)
@@ -840,15 +840,17 @@ review_facts <- function(study, refresh = FALSE, read = TRUE,
 
 # The facts of one dataset: its columns, the analysis sets made of it, and
 # the conditions on it (the analysis sets' datasets read too, for their
-# subjects)
-.facts_unit <- function(p, d, path_of, pop_ds) {
+# subjects).  `root`: the study's folder
+.facts_unit <- function(p, d, path_of, pop_ds, root) {
   need <- unique(c(toupper(d), pop_ds))
+  then <- toupper(.dataset_then(p)$dataset)
   data <- list()
   for (x in need) {
     f <- path_of(x)
     if (is.na(f) || !file.exists(f)) next
-    v <- tryCatch(as.data.frame(read_data_head(f, n = .Machine$integer.max)),
-                  error = function(e) NULL)
+    # (one with R of its own: as the programs have it, never the file)
+    v <- if (x %in% then) .dataset_made(root, p, x) else
+      tryCatch(as.data.frame(read_data_head(f, n = .Machine$integer.max)), error = function(e) NULL)
     if (!is.null(v)) data[[x]] <- v
   }
   if (is.null(data[[toupper(d)]])) return(NULL)

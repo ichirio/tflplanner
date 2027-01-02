@@ -170,8 +170,11 @@
   # -- column help of the ARD's sheets ---------------------------------
   for (sh in c("datasets", "populations")) local({
     sheet <- sh
-    output[[paste0("help_ard_", sheet)]] <- DT::renderDT(
-      .help_table(sheet), rownames = FALSE,
+    # (the R of a dataset is no column of the list: ADaM pre-processing has it)
+    output[[paste0("help_ard_", sheet)]] <- DT::renderDT({
+      h <- .help_table(sheet)
+      if (sheet == "datasets") h[!h$column %in% "then", , drop = FALSE] else h
+    }, rownames = FALSE,
       options = list(dom = "t", paging = FALSE, ordering = FALSE))
   })
   # step 2's table: its code lists are at the top of its data step

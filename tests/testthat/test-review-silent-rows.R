@@ -39,11 +39,7 @@ test_that("L02: a column the data's derive or data step makes is there", {
   s <- .sr_listing()
   s$listings$listing_cols$vars[2] <- "AEDUR"
   s$listings$listings$sort <- "AEDUR"
-  # given by the dataset's derive when it is read
-  s$ard$datasets$derive[2] <- "AEDUR = 1"
-  expect_identical(nrow(.sr_rows(s, "L02")), 0L)
   # by the data's derive
-  s$ard$datasets$derive[2] <- NA
   s$ard$analysis_data$derive[s$ard$analysis_data$data_id == "lst_sub"] <- "AEDUR = 1"
   expect_identical(nrow(.sr_rows(s, "L02")), 0L)
   # by a data step: what it leaves cannot be known
@@ -53,12 +49,9 @@ test_that("L02: a column the data's derive or data step makes is there", {
   expect_identical(nrow(.sr_rows(s, "L02")), 0L)
 })
 
-test_that("L02: a dataset listing's derived column is there; own code's columns are not judged", {
+test_that("L02: own code's columns are not judged", {
   s <- .rv_study()
   s$listings$listing_cols$vars[2] <- "AEDUR"
-  s$ard$datasets$derive[2] <- "AEDUR = 1"
-  expect_identical(nrow(.sr_rows(s, "L02")), 0L)
-  s$ard$datasets$derive[2] <- NA
   lf <- tflspec::tfl_listing_spec(s$listings, check = FALSE)
   x <- tflspec::.review_ard_sheets(s$ard)
   facts <- .cov_rv_facts(s)
@@ -70,7 +63,7 @@ test_that("L02: a dataset listing's derived column is there; own code's columns 
 test_that("D01: a listing's missing dataset is said under it, once for the study", {
   p <- add_output(new_planner(), "L-1", type = "listing")
   p <- set_ard_rows(p, "datasets", "", data.frame(
-    dataset = c("ADSL", "ADAE"), level = "ADaM", path = c("adsl.rds", "adae.rds"), derive = NA))
+    dataset = c("ADSL", "ADAE"), level = "ADaM", path = c("adsl.rds", "adae.rds"), then = NA))
   p <- set_ard_rows(p, "analysis_data", "L-1", data.frame(
     data_id = c("adsl_sub", "lst_sub"), from = c("ADSL", "ADAE"),
     population_id = NA, subjects_in = c(NA, "adsl_sub")))
@@ -115,21 +108,10 @@ test_that("C04: a code of a report's own list that the study's list does not hav
   expect_identical(nrow(.rules_study_codes(q)), 0L)
 })
 
-test_that("A16: a dataset's derive that replaces a column of the file", {
-  s <- .rv_study()
-  s$ard$datasets$derive[1] <- "AGEGR = ifelse(AGE < 65, 1, 2)"
-  expect_identical(nrow(.sr_rows(s, "A16")), 0L)
-  s$ard$datasets$derive[1] <- "AGE = AGE + 1"
-  r <- .sr_rows(s, "A16")
-  expect_identical(r$sheet, "datasets")
-  expect_identical(r$row, "ADSL")
-  expect_match(r$message, "AGE replaces the column of ADSL", fixed = TRUE)
-})
-
 test_that("U05: a table's content code has the ARD its program reads", {
   p <- add_output(new_planner(), "T-1")
   p <- set_ard_rows(p, "datasets", "", data.frame(dataset = "ADSL", level = "ADaM",
-                                                  path = "adsl.rds", derive = NA))
+                                                  path = "adsl.rds", then = NA))
   u05 <- function(p) {
     r <- .rules_step_code(p)
     r$output_id[r$rule == "U05"]

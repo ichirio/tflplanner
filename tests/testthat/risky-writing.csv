@@ -261,7 +261,7 @@ srv_ard_data.R,swallowed,9
 srv_ard_data.R,tables,8
 srv_ard_figure.R,swallowed,3
 srv_ard_figure.R,tables,4
-srv_ard_make.R,swallowed,9
+srv_ard_make.R,swallowed,8
 srv_ard_make.R,tables,8
 srv_ard_own.R,tables,2
 srv_builder_rows.R,suppressed,4

@@ -129,6 +129,7 @@
     shiny::req(nrow(d) > 0L)
     p <- .data_file(rv$study$path,
                     vapply(d$path, function(x) .dataset_delivered(rv$study$path, x), ""))
+    d$then <- NULL
     d$size_kb <- sprintf("%.1f", file.size(p) / 1024)
     # a file outside the study folder (ADaM kept elsewhere), said (its
     # folder under the grid)
@@ -158,9 +159,12 @@
     }
     full <- ard_rows(rv$p, "datasets", "")
     shown <- ds_keys(full) %in% ds_shown$keys
+    d$then <- .datasets_then(full[shown, , drop = FALSE], d)
     if (is.null(grid_write(rv$p <- set_ard_rows(
       rv$p, "datasets", "", .datasets_put_back(full, d, data_pill(), shown))))) return()
     ds_shown$keys <- ds_keys(d)
+    went <- setdiff(full$dataset[!is.na(full$then)], c(d$dataset[!is.na(d$then)], full$dataset[!shown]))
+    if (length(went)) notify(sprintf(t("The R code of %s (ADaM pre-processing) went with it."), paste(went, collapse = ", ")), "warning")
     # a row typed whose file is not there: it leaves the list when the list
     # is drawn again (said once a row)
     nm <- ifelse(is.na(d$dataset) | !nzchar(d$dataset), d$path, d$dataset)

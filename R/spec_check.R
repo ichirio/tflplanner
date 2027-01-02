@@ -76,6 +76,20 @@
   if (length(acc)) last else NULL
 }
 
+# ... as list(line, message): `line` NULL when the code ends before it is whole;
+# NULL: it reads
+.parse_at <- function(text) {
+  msg <- .parse_problem(text, "program")
+  if (is.null(msg)) return(NULL)
+  # ("2:6: words", or "words (<text>:2:6)")
+  at <- "^([0-9]+):[0-9]+: *| *[(]<[a-z]+>:([0-9]+):[0-9]+[)]"
+  msg <- sub("\n.*", "", msg)
+  line <- as.integer(paste(regmatches(msg, regexec(at, msg))[[1L]][-1L], collapse = ""))
+  # (code that ends too early: R names a line after the last one, or the string not closed)
+  open <- line > lengths(strsplit(text, "\n", fixed = TRUE)) || grepl("INCOMPLETE_STRING", msg, fixed = TRUE)
+  list(line = if (!open) line, message = sub(at, "", msg))
+}
+
 # Which file of the YAML spec a sheet's cells are in: a report's own file
 # (spec/outputs/<id>.yml), the data catalog's (spec/data.yml) or the study
 # defaults' (spec/defaults.yml)

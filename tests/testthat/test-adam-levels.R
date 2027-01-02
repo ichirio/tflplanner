@@ -51,23 +51,6 @@ test_that("the source comes from the file's extension; another is refused; ~ is 
   expect_false(startsWith(.adam_levels_rel("~/define.xml", d), "~"))
 })
 
-test_that("the status: what is applied, then the file, when and how much; none one line", {
-  p <- new_planner()
-  expect_identical(.study_adam_levels(p), "none")
-  expect_identical(.adam_levels_status_text(.adam_levels_state(p)), "No levels are applied")
-  expect_identical(.study_adam_levels(fake_levels("codelists")), "none")
-  p <- fake_levels("define_xml", "data/adam/define.xml", "2026-11-22T10:15:30", rows = 3L)
-  expect_identical(.adam_levels_counts(p), c(variables = 3L, codelists = 1L))
-  expect_identical(.adam_levels_status_text(.adam_levels_state(p), counts = .adam_levels_counts(p)),
-                   c("The levels of a define.xml are applied",
-                     "data/adam/define.xml, applied 2026-11-22 10:15, 3 variables, 1 code lists"))
-  ja <- .adam_levels_status_text(.adam_levels_state(p), function(x) tr(x, "ja"), .adam_levels_counts(p))
-  expect_identical(ja[2L], "data/adam/define.xml\u30fb2026-11-22 10:15 \u9069\u7528\u30fb3 \u5909\u6570\u30fb1 \u30b3\u30fc\u30c9\u30ea\u30b9\u30c8")
-  p <- .spec_set_study_values(p, list(c("settings", "adam_levels")), list("define_spec"))
-  expect_match(.adam_levels_status_text(.adam_levels_state(p))[1L], "^The levels of a Define Spec")
-  expect_identical(tr("No levels are applied", "ja"), "\u5024\u3092\u5f53\u3066\u3066\u3044\u307e\u305b\u3093")
-})
-
 test_that("an old study: codelists and none dropped to not set; a notice when its levels may have been applied", {
   # codelists: dropped, said
   lv <- .adam_levels_drop_old(fake_levels("codelists"))
@@ -91,52 +74,36 @@ test_that("an old study: codelists and none dropped to not set; a notice when it
   expect_identical(.adam_levels_drop_old(p), list(p = p, notice = FALSE))
 })
 
-test_that("Clear the choice has something to do: levels applied, a file chosen, or adam_meta: rows", {
-  expect_false(.adam_levels_clearable(fake_levels(), ""))
-  expect_true(.adam_levels_clearable(fake_levels(), "data/adam/define.xml"))
-  expect_true(.adam_levels_clearable(fake_levels(rows = 1L), ""))
-  expect_true(.adam_levels_clearable(fake_levels("define_xml", "x.xml", "2026-11-22T10:15:30", 1L), ""))
-})
-
-test_that("the ADaM folder's one define.xml is the candidate; two, or none, no candidate", {
+test_that("the ADaM folder's files that can be a define are offered", {
   d <- adam_folder()
-  expect_identical(.adam_levels_candidate(d), NA_character_)
-  writeLines("<x/>", file.path(d, study_layout()[["adam"]], "define.xml"))
-  expect_identical(.adam_levels_candidate(d), "data/adam/define.xml")
-  writeLines("<x/>", file.path(d, study_layout()[["adam"]], "define2.xml"))
-  expect_identical(.adam_levels_candidate(d), NA_character_)
-  expect_identical(.adam_levels_candidate(NULL), NA_character_)
+  expect_identical(.adam_levels_files(d), character())
+  for (f in c("define.xml", "spec.xlsx", "adsl.rds")) writeLines("<x/>", file.path(d, study_layout()[["adam"]], f))
+  expect_identical(.adam_levels_files(d), c("data/adam/define.xml", "data/adam/spec.xlsx"))
 })
 
-test_that("pending: another file chosen, or the applied file's content changed (not its time)", {
+test_that("1-11-2-5: the applied file's content changed since it was read (not its time, not its line ends)", {
   d <- adam_folder()
   f <- file.path(d, "data", "adam", "define.xml")
   writeBin(charToRaw("<x>\n<y/>\n</x>\n"), f)
-  writeLines("<x/>", file.path(d, "data", "adam", "other.xml"))
-  # nothing chosen: nothing; chosen, none applied: another file
-  expect_identical(.adam_levels_pending(fake_levels(), "", d), "")
-  expect_identical(.adam_levels_pending(fake_levels(), "data/adam/define.xml", d), "other")
+  expect_false(.adam_levels_changed(fake_levels(), d))
   kept <- stats::setNames(list(c(paste0("# md5: ", .adam_levels_md5(f)), "adam_meta: {}")),
                           .adam_meta_kept_rel("define_xml"))
   p <- fake_levels("define_xml", "data/adam/define.xml", "2026-11-22T10:15:30", 1L, kept)
-  expect_identical(.adam_levels_pending(p, "data/adam/define.xml", d), "")
-  # (the full path is the same file; a newer time with the same content too)
-  expect_identical(.adam_levels_pending(p, f, d), "")
   Sys.setFileTime(f, Sys.time() + 3600)
-  expect_identical(.adam_levels_pending(p, "data/adam/define.xml", d), "")
+  expect_false(.adam_levels_changed(p, d))
   # the same define.xml with CRLF line ends (a checkout's): the same
   writeBin(charToRaw("<x>\r\n<y/>\r\n</x>\r\n"), f)
-  expect_identical(.adam_levels_pending(p, "data/adam/define.xml", d), "")
-  expect_identical(.adam_levels_pending(p, "data/adam/other.xml", d), "other")
+  expect_false(.adam_levels_changed(p, d))
   writeBin(charToRaw("<x>\n<z/>\n</x>\n"), f)
-  expect_identical(.adam_levels_pending(p, "data/adam/define.xml", d), "changed")
-  expect_identical(tr(.adam_levels_pending_msg[["changed"]], "ja"),
-                   "\u9069\u7528\u3057\u305f\u5f8c\u306b\u30d5\u30a1\u30a4\u30eb\u304c\u5909\u308f\u3063\u3066\u3044\u307e\u3059\u3002\u3082\u3046\u4e00\u5ea6\uff3b\u9069\u7528\uff3d\u3057\u3066\u304f\u3060\u3055\u3044\u3002")
+  expect_true(.adam_levels_changed(p, d))
   # the kept file read from the study folder when the spec has none (saved)
   dir.create(file.path(d, "spec", "adam_meta"), recursive = TRUE)
   writeLines(c("# md5: 0", "adam_meta: {}"), file.path(d, .adam_meta_kept_rel("define_xml")))
   p$spec$text <- list()
-  expect_identical(.adam_levels_pending(p, "data/adam/define.xml", d), "changed")
+  expect_true(.adam_levels_changed(p, d))
+  # a file that is gone: not known
+  file.remove(f)
+  expect_false(.adam_levels_changed(p, d))
 })
 
 test_that("a define's code lists become adam_meta: rows tflspec reads back as they were", {
@@ -216,10 +183,10 @@ test_that("applying a define.xml, a Define Spec; a file with no code list, a bro
   expect_true("CL.SEX" %in% vapply(d$adam_meta$codelists, `[[`, "", "codelist"))
   s2 <- suppressMessages(open_study("LV1"))
   expect_identical(.study_adam_levels(s2$planner), "define_xml")
-  expect_identical(.adam_levels_pending(s2$planner, "data/adam/define.xml", s2$path), "")
-  # the applied file changed afterwards: pending, "changed"
+  expect_false(.adam_levels_changed(s2$planner, s2$path))
+  # the applied file changed afterwards
   cat("<!-- changed -->\n", file = file.path(adam, "define.xml"), append = TRUE)
-  expect_identical(.adam_levels_pending(s2$planner, "data/adam/define.xml", s2$path), "changed")
+  expect_true(.adam_levels_changed(s2$planner, s2$path))
   # a Define Spec workbook
   xlsx <- file.path(adam, "spec.xlsx")
   openxlsx::write.xlsx(list(
@@ -278,7 +245,7 @@ test_that("the screen: [Data] has ADaM levels; an old codelists is dropped on op
   skip_if_quick()
   skip_if_no_define_levels()
   html <- as.character(app_ui("ja"))
-  expect_match(html, "adam_levels_path", fixed = TRUE)
+  expect_match(html, "adp_levels", fixed = TRUE)
   expect_match(html, "ADaM \u306e\u4e8b\u524d\u52a0\u5de5", fixed = TRUE)
   local_home()
   suppressMessages(new_study("LV2", planner = add_output(new_planner(), "T1", description = "a table")))
@@ -298,35 +265,10 @@ test_that("the screen: [Data] has ADaM levels; an old codelists is dropped on op
     rv <- session$userData$rv
     expect_identical(.study_setting(rv$p, "adam_levels"), NA_character_)
     expect_true(session$userData$dirty())
-    expect_match(output$adam_levels_status$html, "No levels are applied", fixed = TRUE)
+    session$setInputs(nav = "study_data", data_nav = "adam_levels")
+    expect_false(grepl("adp_file", output$adp_levels$html, fixed = TRUE))
   }))
   expect_true(any(grepl("The ADaM levels setting changed", notes, fixed = TRUE)))
-})
-
-test_that("a file chosen and not applied stays in the field through a save, still pending", {
-  skip_on_cran()
-  skip_if_quick()
-  skip_if_no_define_levels()
-  local_home()
-  suppressMessages(new_study("LV5", planner = add_output(new_planner(), "T1", description = "a table")))
-  sent <- list()
-  local_mocked_bindings(updateTextInput = function(session, inputId, ...) {
-    sent[[length(sent) + 1L]] <<- list(id = inputId, value = list(...)$value)
-    invisible()
-  }, .package = "shiny")
-  suppressWarnings(shiny::testServer(server_for("LV5"), {
-    rv <- session$userData$rv
-    session$setInputs(adam_levels_path = "data/adam/define.xml")
-    expect_match(output$adam_levels_status$html, "The file chosen is not applied yet", fixed = TRUE)
-    n <- length(sent)
-    # another edit, then a save: the study is set again, the field is not
-    session$setInputs(study_treatment = "TRT01P")
-    session$setInputs(save = 1L)
-    expect_false(session$userData$dirty())
-    ids <- vapply(sent[-seq_len(n)], `[[`, "", "id")
-    expect_false("adam_levels_path" %in% ids)
-    expect_match(output$adam_levels_status$html, "The file chosen is not applied yet", fixed = TRUE)
-  }))
 })
 
 test_that("a definition written whole keeps the ADaM levels; an import's and a backup's defaults.yml is taken in, and said", {

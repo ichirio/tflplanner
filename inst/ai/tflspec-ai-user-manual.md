@@ -296,7 +296,7 @@ fix -- a typo: the key it means; an old form: where it moved; a note of
 your own: `note:` (a report) or a `#` comment; a new need: ask for the
 key in an Issue.
 
-**spec/data.yml** — `datasets:` (`dataset`, `level`, `path`, `derive`)
+**spec/data.yml** — `datasets:` (`dataset`, `level`, `path`, `then`)
 and `populations:` (`id`, `dataset`, `where`, `derive`, `label`): the
 `datasets` and `populations` sheets of §A.1, a population's id under `id`;
 `records:` (`id`, `dataset`, `where`, `label`, `any_label`): the study's
@@ -1212,7 +1212,7 @@ cat(tfl_report_code(sp, content = "plan"), sep = "\n")
 | Sheet | Columns | Meaning |
 |---|---|---|
 | `study` | `key`, `value` | `id`: the subject key (`USUBJID`); `source`: R files of the study's own analysis functions, relative to the study folder (`|` between them). The ARD's place is fixed (`output/ard/report/<id>.rds` a report, `output/ard/ard.rds` collected): a key `output` stops |
-| `datasets` | `dataset`, `level`, `path`, `derive` | a name for the data, its level (`SDTM` / `ADaM`), its file relative to the study folder, new columns (`NAME = R expression`, `|` between them) |
+| `datasets` | `dataset`, `level`, `path`, `then` | a name for the data, its level (`SDTM` / `ADaM`), its file relative to the study folder, and R piped onto the data once it is read (`dplyr::mutate(AGE65 = AGE >= 65)`): it may add or drop columns and records, for every report; another dataset is `study$adam$<NAME>` |
 | `populations` | `population_id`, `dataset`, `where`, `derive`, `label` | an analysis set: the subjects of `dataset` for which `where` (R) holds; `derive` adds columns (`TRTA = TRT01A`); `label` is the text a header prints (Safety Analysis Set) and the set's name in ARS (blank: the id). "Population" is tflspec's word for what ICH E9 and CDISC ARS call an analysis set: `tfl_ars()` writes it as an `AnalysisSet`, an analysis's `population_id` as `analysisSetId` |
 | `records` | `record_id`, `dataset`, `where`, `label`, `any_label` | named sets of records (CDISC ARS data subsets): an analysis's `records` reads the set's dataset under its condition (the analysis's `where` on top), instead of `dataset` and `where`; the program's data of it is commented with the set (`# adae_sub: TESAE — Treatment-emergent SAEs (...)`); `any_label` names the "any" row of a hierarchy of them (`normalize_ard(overall = )`) when the table says none, else `Any <record_id>` |
 | `objects` | `output_id`, `object_id`, `code`, `label` | named values the ARD program makes at its top (`object_id <- code`, `label` a comment above): the study's (`output_id` blank; data.yml `objects:`) before a report's own (its `analysis: objects:`); an analysis names one as its `denominator`, or in its `args` / `where`. YAML: `objects: [{id: n_saf_jp, code: !r 'c("Drug X" = 40, "Placebo" = 38)', label: ...}]` |

@@ -191,7 +191,7 @@
                                                "ADTTE", "ADRS")), ".rds"),
                paste0("data/sdtm/", tolower(c("DM", "AE", "CM", "MH", "EX",
                                                "LB", "VS", "DS")), ".rds")),
-      derive = NA_character_,
+      then = NA_character_,
       note = NA_character_),
     # the study's header, every report's: the study's words are tokens
     # (default_tokens), a report's own ({OUTPUT_LABEL} "Table 14.1.1", its
@@ -484,6 +484,7 @@ read_standards <- function(path) .std_notes_once(.read_standards(path))
 .std_optional <- list(ard_methods = c("formats", "label", "form",
                                       "blank_as_missing", "min_n", "makes"),
                       ard_statistics = "min_n",
+                      datasets = "then",
                       ard_fn_keywords = "args",
                       toc_map = "rule_set",
                       toc_rules = c("label", "sheet_names", "topline_sheet_names",

@@ -55,16 +55,8 @@
   f <- file.path(root, was$path)
   if (!was$edit) .program_file_refuse("encoding", was$path)
   if (!identical(unname(tools::md5sum(f)), was$md5)) .program_file_refuse("changed", was$path)
-  msg <- .parse_problem(text, "program")
-  if (!is.null(msg)) {
-    # ("2:6: words", or "words (<text>:2:6)")
-    at <- "^([0-9]+):[0-9]+: *| *[(]<[a-z]+>:([0-9]+):[0-9]+[)]"
-    msg <- sub("\n.*", "", msg)
-    line <- as.integer(paste(regmatches(msg, regexec(at, msg))[[1L]][-1L], collapse = ""))
-    # (code that ends too early: R names a line after the last one, or the string not closed)
-    open <- line > lengths(strsplit(text, "\n", fixed = TRUE)) || grepl("INCOMPLETE_STRING", msg, fixed = TRUE)
-    .program_file_refuse("parse", was$path, sub(at, "", msg), if (!open) line)
-  }
+  e <- .parse_at(text)
+  if (!is.null(e)) .program_file_refuse("parse", was$path, e$message, e$line)
   if (nzchar(text) && !endsWith(text, "\n")) text <- paste0(text, "\n")
   .write_bytes_staged(if (was$crlf) gsub("\n", "\r\n", text, fixed = TRUE) else text, f)
   .program_file_read(root, was$path, was$group)

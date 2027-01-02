@@ -190,13 +190,18 @@ ard_autoexec_code <- function(spec, date = Sys.Date()) {
 }
 
 # The ARD definition as one report's program reads it, by output ID: its
-# sheets cut to the report's rows, the lists of reports to the report
+# sheets cut to the report's rows, the lists of reports to the report, and of
+# the datasets' own R (`then`) that of the datasets it reads
 .ard_specs_by_report <- function(spec) {
   cut <- lapply(unclass(spec), .ard_rows_by_report)
   function(id) {
     x <- spec
     for (s in names(cut)) x[[s]] <- cut[[s]](id)
     for (s in intersect(c("figures", "no_ard"), names(x))) x[s] <- list(intersect(x[[s]], id))
+    if (any(!is.na(x$datasets$then))) {
+      read <- .tflspec_fn(".ard_datasets_read")(x$datasets, x$analyses, x$analysis_data, x$populations)
+      x$datasets$then[!toupper(x$datasets$dataset) %in% toupper(read)] <- NA_character_
+    }
     x
   }
 }

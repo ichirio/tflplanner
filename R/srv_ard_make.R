@@ -49,17 +49,7 @@
   ard_cols <- new.env()
   data_columns <- function() {
     if (!has_study()) return(character())
-    ds <- .study_rows(rv$p, "datasets")
-    unique(unlist(lapply(ds$path[!is.na(ds$path)], function(pth) {
-      f <- .data_file(rv$study$path, pth)
-      if (!file.exists(f)) return(NULL)
-      k <- paste(f, file.mtime(f))
-      if (is.null(ard_cols[[k]])) {
-        ard_cols[[k]] <- tryCatch(names(read_data_head(f, 1L)),
-                                  error = function(e) character())
-      }
-      ard_cols[[k]]
-    })))
+    unique(unlist(lapply(catalog()$dataset, dataset_columns)))
   }
   # (a function whose package is not installed stays in the list:
   # choosing it says which to install, #682)
@@ -394,7 +384,7 @@
     ds <- .study_rows(rv$p, "datasets")
     po <- .study_rows(rv$p, "populations")
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
-    key <- paste(c(rv$study$path, ds$dataset, ds$path, po$population_id, po$dataset, po$where,
+    key <- paste(c(rv$study$path, ds$dataset, ds$path, ds$then, po$population_id, po$dataset, po$where,
                    format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
     if (!identical(ard_cols[["counts_key"]], key)) {
       ard_cols[["counts"]] <- tryCatch(
@@ -528,6 +518,8 @@
     d <- .study_rows(rv$p, "datasets")
     pth <- d$path[match(ds, d$dataset)]
     if (!length(pth) || is.na(pth)) return(NULL)
+    made <- .dataset_made(rv$study$path, rv$p, ds)
+    if (!is.null(made)) return(utils::head(made, 5000L))
     f <- .data_file(rv$study$path, pth)
     if (!file.exists(f)) return(NULL)
     k <- paste("form", f, file.mtime(f))

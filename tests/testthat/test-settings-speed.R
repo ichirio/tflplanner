@@ -29,8 +29,8 @@ speed_actions <- function(id, count, reset) {
     # (no report open: the test's page shows every tab, so the open one's
     # program too, which a person sees in its own tab alone)
     session$setInputs(target = .default_rows)
-    session$setInputs(adam_levels_path = "data/adam/define.xml")
-    session$setInputs(adam_levels_apply = 1L)
+    session$setInputs(nav = "study_data", data_nav = "adam_levels")
+    if (.study_adam_levels(rv$p) == "none") session$setInputs(adp_levels_press = 1)
     session$setInputs(save = 1L)
     expect_identical(.study_adam_levels(rv$p), "define_xml")
     step <- function(name, ...) {
@@ -40,8 +40,11 @@ speed_actions <- function(id, count, reset) {
     }
     step("title", m_short_title = "Another short title")
     step("title_save", save = 2L)
-    step("levels", adam_levels_clear = 1L)
+    step("levels", adp_levels_press = 2)
     step("levels_save", save = 3L)
+    session$setInputs(adp_add = "ADSL")
+    step("then", adp_edit = list(dataset = "ADSL", text = "dplyr::mutate(NEWGRP = 1)"))
+    step("then_save", save = 4L)
     expect_identical(.study_adam_levels(rv$p), "none")
     expect_false(session$userData$dirty())
   }))
@@ -85,6 +88,8 @@ test_that("a settings change and its save count the same for any number of repor
     expect_lte(res$big[[a]][["ard"]], 1L, label = paste(a, "ARD reads"))
     expect_lte(res$small[[a]][["ard"]], 1L, label = paste(a, "ARD reads, two reports"))
   }
+  # the R of a dataset: each report's program once at most
+  expect_lte(res$big$then[["ard"]] + res$big$then_save[["ard"]], 2L)
   # the title is not in any report's program: none written again
   expect_identical(res$big$title[["prog"]], 0L)
   expect_identical(res$big$title_save[["prog"]], 0L)
