@@ -128,3 +128,62 @@ test_that("cards are added, written once filled, moved, removed and put back", {
     expect_null(html())
   })
 })
+
+test_that("a layer's own data is a field of its card: reading the card leaves it", {
+  defs <- spec_card_defs("geom_point")
+  expect_true("data" %in% setdiff(defs$formals, .data_args_of(defs)))
+  own <- list(data = structure("adsl[1:3, ]", class = "tfl_r"), size = 2)
+  page <- as.character(spec_card("c", "geom_point", list(fn = "geom_point", args = own), ctx = list()))
+  expect_match(page, "adsl[1:3, ]", fixed = TRUE)
+})
+
+test_that("an item put back keeps its when", {
+  x <- .fig_put(list(), "v", "geom_vline", list(xintercept = 6), 1, structure("has_ref", class = "tfl_r"))
+  expect_identical(as.character(x[[1L]]$when), "has_ref")
+})
+
+test_that("an unfinished card: kept as typed, asked about, let go with its study; the template's change draws the cards again", {
+  skip_on_cran()
+  fc <- fc_study()
+  shiny::testServer(server_for(fc$study$meta$study_id), {
+    rv <- session$userData$rv
+    press <- function(...) session$setInputs(...)
+    press(nav = "make", target = fc$KM, step = "data", content_nav = "content")
+    html <- function() output$fig_cards_form$html
+    loses <- function() shiny::isolate(session$userData$leaving_loses())
+    html()
+    press(fig_add_pick = "geom_vline")
+    expect_length(loses(), 0L)
+    # as R on a card not written yet: the card says it
+    press(b_card_r = list(path = "fig:geom_vline_1", t = 1))
+    press(b_r_text = "linetype = \"dotted\", colour = \"red\"", b_r_ok = 1)
+    expect_length(fc_content(rv$p, fc$KM), 0L)
+    expect_match(html(), "dotted", fixed = TRUE)
+    expect_match(loses(), "not in the report yet")
+    press(b_card_r = list(path = "fig:geom_vline_1", t = 2))
+    press(b_r_text = "xintercept = 6, colour = \"red\"", b_r_ok = 2)
+    expect_identical(fc_content(rv$p, fc$KM)[[1L]]$args$colour, "red")
+    expect_length(loses(), 0L)
+    # each card can be moved as soon as it is there
+    expect_match(html(), "rp-tool-up", fixed = TRUE)
+    expect_match(html(), "rp-tool-down", fixed = TRUE)
+    # removed, one of the same kind added, Undo: two cards with an id each
+    press(b_card_remove = list(path = "fig:geom_vline_1", t = 3))
+    press(fig_add_pick = "geom_vline", b_card_undo = 1)
+    expect_identical(.fig_ids(fc_content(rv$p, fc$KM)), "geom_vline_1")
+    expect_match(html(), "fig:geom_vline_1", fixed = TRUE)
+    expect_match(html(), "fig:geom_vline_2", fixed = TRUE)
+    # the risk table off in the template: it can be added
+    expect_no_match(html(), "data-fn=\"add_risktable\"", fixed = TRUE)
+    # another template: none of the KM's cards
+    p <- rv$p
+    p$spec$outputs[[fc$KM]]$template <- p$spec$outputs[[fc$BOX]]$template
+    rv$p <- p
+    session$flushReact()
+    expect_null(html())
+    # let go with the changes
+    rv$discard_ver <- (rv$discard_ver %||% 0L) + 1L
+    session$flushReact()
+    expect_length(loses(), 0L)
+  })
+})

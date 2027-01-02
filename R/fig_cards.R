@@ -96,7 +96,7 @@
 
 # The content with the item `id` written (`args`): in its place, a new one at
 # `at` (its place among the items when it was there before; the end)
-.fig_put <- function(content, id, fn, args, at = Inf) {
+.fig_put <- function(content, id, fn, args, at = Inf, when = NULL) {
   it <- tflspec::tfl_item(fn, args)
   it$id <- id
   k <- match(id, .fig_ids(content))
@@ -106,6 +106,7 @@
     content[[k]] <- it
     return(content)
   }
+  it$when <- when
   append(content %||% list(), list(it), after = min(at - 1, length(content)))
 }
 .fig_ids <- function(content) vapply(content %||% list(), function(it) it$id %||% "", "")
@@ -151,14 +152,12 @@
 # `cid`: a card's input id of its path; `bodies`: their forms
 .fig_cards_ui <- function(items, bodies, cid, base, new = NULL, lang = "en") {
   t <- function(x) tr(x, lang)
-  n <- length(items)
-  there <- which(vapply(items, function(it) isTRUE(it$present), NA))
   cards <- lapply(seq_along(items), function(k) {
     it <- items[[k]]
     builder_card(
       cid(it$path), it$fn, .verb_meaning(it$fn), from = "own", switchable = FALSE, revert = FALSE,
       body = bodies[[k]], summary = .fig_summary(it, lang), path = it$path, lang = lang,
-      tools = c(if (k %in% there[-1L]) "up", if (k %in% utils::head(there, -1L)) "down", "r", "remove"),
+      tools = c("up", "down", "r", "remove"),
       own_label = if (isTRUE(it$present)) "This figure", empty = if (!isTRUE(it$present)) "Not written yet",
       new = identical(it$path, new))
   })

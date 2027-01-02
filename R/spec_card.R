@@ -34,8 +34,9 @@
 
 # the arguments a card never shows: the data the call is given
 .data_args <- c("x", "plan", ".plan", "data", "ard", "...")
-# (an added layer's or label's `x` is its place or its text, no data)
-.data_args_of <- function(defs) if (any(defs$figure %in% c("layer", "labs"))) setdiff(.data_args, "x") else .data_args
+# (an added layer's or label's `x` is its place or its text, and a layer's
+# `data` its own: fields as any other)
+.data_args_of <- function(defs) if (any(defs$figure %in% c("layer", "labs"))) setdiff(.data_args, c("x", "data")) else .data_args
 
 # the function's own formals (rtfreporter's); NULL when it has none there
 .spec_fn_formals <- function(fn) {
