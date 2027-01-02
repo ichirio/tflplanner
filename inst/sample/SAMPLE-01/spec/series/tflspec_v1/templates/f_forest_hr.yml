@@ -309,8 +309,8 @@ params:
     step: content
     tier: other
     label: {en: "Fewest events", ja: "必要なイベント数"}
-    description: "The smallest number of events, of the two arms together, for which a row's hazard ratio is shown; a row with fewer is NC, with its N. None - every row that can be estimated (NE for one that cannot)."
-    help: {ja: "ハザード比を示すのに必要な、2 群のイベント数の合計。これより少ない行は、ハザード比の代わりに `NC` と示す（N は示す）。指定しない時は、推定できる行をすべて示す（推定できない行は `NE`）。"}
+    description: "The smallest number of events, of the two arms together, for which a row's hazard ratio is shown; a row with fewer is NC, with its N. None - every row that can be estimated (NE for one that cannot, and for one whose interval ends at 1000 or more; the log has its own numbers)."
+    help: {ja: "ハザード比を示すのに必要な、2 群のイベント数の合計。これより少ない行は、ハザード比の代わりに `NC` と示す（N は示す）。指定しない時は、推定できる行をすべて示す（推定できない行と、信頼区間の上限が 1000 以上の行は `NE`。元の値は実行のログに出る）。"}
   axis_title_width:
     type: number
     input: text
