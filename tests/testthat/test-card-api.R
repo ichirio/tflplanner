@@ -73,3 +73,74 @@ test_that("3-2-1-1: the card read back keeps a refused field out and names it; a
   inp <- list(c1__max_rows = "", c1__max_rows__r = "n_max", c1__max_rows__isr = TRUE, c1__split = "rows")
   expect_null(attr(spec_card_read(inp, "c1", "plan_paginate_rows"), "problems"))
 })
+
+# values typed in a card's fields on the figure's screen (the browser sends
+# every field: those the card starts with are typed too)
+fc_type <- function(session, html, path, ...) {
+  m <- regmatches(html, regexpr(sprintf("id=\"g[0-9]+_card_%s\"", gsub("[^A-Za-z0-9_]", "_", path)), html))
+  v <- list(...)
+  do.call(session$setInputs, stats::setNames(v, paste0(sub("^id=\"(.*)\"$", "\\1", m), "__", names(v))))
+  session$elapse(400)
+}
+
+test_that("add_card() and set_card_arg() write a KM figure's cards as the screen does", {
+  skip_on_cran()
+  fc <- fc_study()
+  shiny::testServer(server_for(fc$study$meta$study_id), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", target = fc$KM, step = "data", content_nav = "content")
+    output$fig_cards_form$html
+    p <- rv$p
+    session$setInputs(fig_add_pick = "geom_vline")
+    fc_type(session, output$fig_cards_form$html, "fig:geom_vline_1", xintercept = "6", linetype = "dashed")
+    q <- add_card(p, fc$KM, "geom_vline", list(xintercept = 6))
+    expect_identical(q$spec$outputs[[fc$KM]]$content, rv$p$spec$outputs[[fc$KM]]$content)
+    expect_identical(q$spec$text, rv$p$spec$text)
+    fc_type(session, output$fig_cards_form$html, "fig:geom_vline_1", colour = "red")
+    q <- set_card_arg(q, fc$KM, "geom_vline", "colour", "red")
+    expect_identical(q$spec$outputs[[fc$KM]]$content, rv$p$spec$outputs[[fc$KM]]$content)
+
+    # a second one is another card, and is set by k
+    q <- add_card(q, fc$KM, "geom_vline", list(xintercept = 12))
+    q <- set_card_arg(q, fc$KM, "geom_vline", "xintercept", 18, k = 2)
+    now <- q$spec$outputs[[fc$KM]]$content
+    expect_identical(.fig_ids(now), c("geom_vline_1", "geom_vline_2"))
+    expect_equal(c(now[[1L]]$args$xintercept, now[[2L]]$args$xintercept), c(6, 18))
+
+    expect_error(add_card(p, fc$KM, "geom_vline"), "xintercept")
+    expect_error(set_card_arg(q, fc$KM, "geom_vline", "xintercept", NULL), "xintercept")
+    expect_error(set_card_arg(p, fc$KM, "geom_vline", "colour", "red"), "add_card()", fixed = TRUE)
+    expect_error(add_card(p, fc$KM, "plan_cells"), "not a card function of a figure")
+    expect_error(add_card(p, fc$KM, "geom_vline", list(nope = 1)), "has no argument")
+    expect_error(set_card_arg(q, fc$KM, "geom_vline", "lineend", "zzz"), "one of butt")
+    expect_error(add_card(p, fc$KM, "geom_vline", list(xintercept = 6), plot = "box"), "no plot")
+    expect_error(add_card(p, fc$FOREST, "geom_vline", list(xintercept = 6)), "no cards")
+  })
+})
+
+test_that("... and those of a named plot and of the arrangement of the plots", {
+  skip_on_cran()
+  fc <- fc_study(plots = TRUE)
+  shiny::testServer(server_for(fc$study$meta$study_id), {
+    rv <- session$userData$rv
+    session$setInputs(nav = "make", target = fc$BOX, step = "data", content_nav = "content")
+    output$fig_cards_form$html
+    p <- rv$p
+    session$setInputs(fig_add_pick = "geom_hline")
+    fc_type(session, output$fig_cards_form$html, "fig:geom_hline_1", yintercept = "120", linetype = "dashed")
+    q <- add_card(p, fc$BOX, "geom_hline", list(yintercept = 120))
+    expect_identical(q$spec$outputs[[fc$BOX]]$content, rv$p$spec$outputs[[fc$BOX]]$content)
+    expect_identical(add_card(p, fc$BOX, "geom_hline", list(yintercept = 120), plot = "box")$spec$text, q$spec$text)
+    n <- add_card(p, fc$BOX, "theme_bw", plot = "n_plot")$spec$outputs[[fc$BOX]]$content
+    expect_identical(n[[1L]]$fn, "n_plot")
+
+    session$setInputs(fig_part = .fig_whole)
+    fc_type(session, output$fig_cards_form$html, "fig:wrap_plots", plots = c("box", "n_plot"), ncol = 1L, heights = c("1", "5"))
+    q <- set_card_arg(q, fc$BOX, "wrap_plots", "heights", c(1, 5))
+    expect_identical(q$spec$outputs[[fc$BOX]]$content, rv$p$spec$outputs[[fc$BOX]]$content)
+
+    expect_error(add_card(p, fc$BOX, "theme_bw", plot = "zzz"), "box, n_plot")
+    expect_error(set_card_arg(p, fc$BOX, "wrap_plots", "plots", "zzz"), "box, n_plot")
+    expect_error(add_card(p, "T-14-1-1", "plan_paginate_rows", plot = "box"), "figure")
+  })
+})
