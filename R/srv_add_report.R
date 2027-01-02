@@ -638,7 +638,7 @@
       full <- .report_is_full(rv$p, id)
       o <- .tpl_output(rv$p, id, args, name = name)
       if (full) o <- tflspec::tfl_report_params(o, rv$p$spec$study, params = "full")
-      if (!is.null(name) && identical(o$kind, "figure")) o <- .fig_refit(o, rv$p$spec$study)
+      if (identical(o$kind, "figure")) o <- fig_refit(id, o, if (!is.null(name)) rv$p$spec$outputs[[id]])
       .write_report_population(rv$p, id, population, output = o)
     })
     if (is.null(p2)) return(invisible(FALSE))
