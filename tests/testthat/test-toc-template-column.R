@@ -90,7 +90,7 @@ test_that("no column, or empty cells: as before", {
 
 test_that("taken in again: a report with none gets it, one with a template keeps its own", {
   p <- open_study(sample_for_add())$planner
-  rows <- c("T-91,Table,Disposition,Safety Analysis Set,,ADSL,",
+  rows <- c("T-91,Table,Disposition,Safety Analysis Set,TOC footnote,ADSL,",
             "T-92,Table,Demographics,,,,")
   a <- toc_read_for(p, rows)
   y <- toc_take(p, a)
@@ -110,6 +110,16 @@ test_that("taken in again: a report with none gets it, one with a template keeps
   w <- toc_take(z, c_)
   expect_identical(tpl_name(w, "T-91"), "tflspec_v1/t_disposition")
   expect_null(attr(w, "no_template"))
+  # a new report that got it at once: the same TOC again changes nothing
+  # (t_disposition has a fixed footnote line, the TOC's stands after it)
+  d <- toc_read_for(p, named[1L])
+  v <- toc_take(p, d)
+  again <- toc_read_for(v, named[1L], last = toc_snapshot(d$spec, toc_title_offset(p)))
+  expect_identical(again$changes$reports$status, "same")
+  expect_identical(nrow(again$changes$lines), 0L)
+  # ... and a template chosen by hand after an import
+  h <- .spec_choose_template(y, "T-91", "tflspec_v1/t_disposition")
+  expect_identical(toc_read_for(h, rows[1L], last = last)$changes$reports$status, "same")
 })
 
 test_that("an AI request names the template the study's report has", {
@@ -120,7 +130,7 @@ test_that("an AI request names the template the study's report has", {
               titles = data.frame(output_id = c("T-91", "T-93"),
                                   title = c("Disposition", "Demographics")))
   l <- .ai_files_lines("table", NULL, ctx)
-  expect_true("- T-91: `tflspec_v1/t_disposition` (the TOC's: use this one)" %in% l)
+  expect_true("- T-91: `tflspec_v1/t_disposition` (the report's: use this one)" %in% l)
   # (no template in its file: those likely from its title)
   expect_match(grep("^- T-93:", l, value = TRUE), "t_dm_baseline", fixed = TRUE)
   expect_false(any(grepl("T-93.*use this one", l)))

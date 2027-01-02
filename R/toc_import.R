@@ -566,6 +566,12 @@ toc_changes <- function(x, spec, last = NULL, title_offset = toc_title_offset(x)
   fixed <- if (!is.null(fx)) suppressWarnings(as.integer(now$line)) %in% c(fx$first, fx$last)
   if (!is.null(fx)) now <- now[!fixed, , drop = FALSE]
   was <- last[[id]][[sh]]
+  # (the last TOC's footnotes were numbered after the fixed lines the report
+  # had then: a template chosen since has others)
+  if (!is.null(fx) && NROW(was)) {
+    n <- as.integer(was$line)
+    was$line <- as.character(n - min(n) + base)
+  }
   t_txt <- .toc_text(toc)
   n_txt <- .toc_text(now)
   w_txt <- .toc_text(was)
@@ -848,9 +854,14 @@ toc_apply <- function(x, spec, changes, use_toc = character(), types = character
   # the analysis set's text: the one the data's set gives is not written,
   # or the header would go on saying it after the set is changed)
   prints <- if (any(lengths(attr(spec, "populations")))) .toc_printed(x) else function(id) character()
-  for (id in rep$output_id[rep$status %in% c("new", "changed", "same")]) {
-    inf <- .toc_info_changes(x, spec, last, id, prints(id)["OUTPUT_POPULATION"])
+  # (every report's read first, then written: a write has every report's rows
+  # worked out again at the next reading)
+  info <- lapply(rep$output_id[rep$status %in% c("new", "changed", "same")], function(id) {
+    .toc_info_changes(x, spec, last, id, prints(id)["OUTPUT_POPULATION"])
+  })
+  for (inf in info) {
     for (j in seq_len(nrow(inf))) {
+      id <- inf$output_id[j]
       k <- inf$name[j]
       if (inf$action[j] %in% c("add", "update") ||
           paste(id, "info", k, sep = "|") %in% use_toc) {

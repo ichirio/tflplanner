@@ -646,7 +646,7 @@
                title = paste(ctx$titles, collapse = " "), stringsAsFactors = FALSE)
   likely <- if (isTRUE(ctx$ai_templates)) vapply(seq_len(nrow(t)), function(i) {
     has <- .ai_report_template(t$output_id[i], ctx$study_dir)
-    if (!is.null(has)) return(sprintf("`%s` (the TOC's: use this one)", has))
+    if (!is.null(has)) return(sprintf("`%s` (the report's: use this one)", has))
     x <- .ai_templates_likely(if (is.na(t$title[i])) "" else t$title[i], task,
                               study_dir = ctx$study_dir)
     if (length(x)) paste(sprintf("`%s`", x), collapse = ", ") else "none from its title"

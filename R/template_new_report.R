@@ -93,11 +93,23 @@
     o <- empty
   }
   o$template <- .new_template_output(output_id, o$kind, c(list(name = name), given), p$spec$study)$template
+  fixed <- .toc_first_count(p, output_id)
   p <- if (is.na(set)) .spec_set_output(p, output_id, o) else {
     .write_report_population(p, output_id, set, output = o)
   }
   own <- names(o$page$footnotes)
-  if (length(own)) for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
+  if (!length(own)) return(p)
+  # its own lines stand after the template's fixed ones, where the next TOC
+  # looks for them (a change of a fixed line the report had stays on it)
+  more <- .toc_first_count(p, output_id) - fixed
+  i <- which(grepl("^[0-9]+$", own) & suppressWarnings(as.integer(own)) > fixed)
+  if (more != 0L && length(i)) {
+    own[i] <- as.character(as.integer(own[i]) + more)
+    o <- p$spec$outputs[[output_id]]
+    names(o$page$footnotes) <- own
+    p <- .spec_set_output(p, output_id, o)
+  }
+  for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
     p <- .pgs_set_line(p, output_id, "footnotes", line, omit = TRUE)
   }
   p
