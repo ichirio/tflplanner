@@ -2,14 +2,9 @@
 # the official run's, byte for byte but for the time stamp and the program's
 # path in the footer; its ARD file is the run's.
 
-tro_held <- new.env()
-tro_study <- function() {
-  if (is.null(tro_held$id)) {
-    tro_held$id <- suppressMessages(sample_study_copy())$meta$study_id
-  }
-  s <- suppressMessages(open_study(tro_held$id))
-  unlink(file.path(s$path, "trial"), recursive = TRUE, force = TRUE)
-  s
+tro_study <- function(env = parent.frame()) {
+  home <- local_home(env)
+  suppressMessages(sample_study_copy(home))
 }
 tro_wait <- function(s, id, secs = 300) {
   t0 <- Sys.time()
@@ -25,7 +20,8 @@ tro_rtf <- function(f) {
   x <- paste(readLines(f, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
   x <- gsub("[0-9]{2}[A-Za-z]{3}[0-9]{4}[ :]*([0-9]{2}:[0-9]{2}(:[0-9]{2})?)?", "<time>", x)
   x <- gsub("[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}(:[0-9]{2})?", "<time>", x)
-  gsub("[^ \\\\{}\"]*programs/tfl/[^ \\\\{}\"]*", "<program>", x)
+  # (on Windows the footer has the path with backslashes, each doubled in RTF)
+  gsub("[^ {}\"]*programs(/|\\\\\\\\)tfl(/|\\\\\\\\)[^ {}\"]*", "<program>", x)
 }
 tro_official <- function(s, ids) {
   b <- suppressMessages(run_batch(s, c("ard", "tfl"), only = ids))
