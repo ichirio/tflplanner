@@ -150,7 +150,7 @@
           search = list(search = .report_dt_search(shiny::isolate(input$status_q)))),
       names(v)[3L],
       color = DT::styleEqual(t(unname(.ard_state_labels)),
-                             c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
+                             c("#15803d", "#b45309", "#6b7280", "#b91c1c", "#6b7280")))
   })
   # a report's Open: the RTF its latest good run made, in this computer's
   # program for it
@@ -236,7 +236,11 @@
   })
   start_batch <- function(parts, code, exclude = NULL, set = NULL, data = FALSE) {
     if (!is.null(rv$job)) return(notify(t("A run is going on"), "warning"))
-    if (dirty() && !do_save()) return()
+    # (saved first, then run: now, or once the save's question is answered)
+    if (dirty()) return(do_save(then = function() start_saved(parts, code, exclude, set, data)))
+    start_saved(parts, code, exclude, set, data)
+  }
+  start_saved <- function(parts, code, exclude, set, data) {
     parts <- if (identical(parts, "all")) c("ard", "tfl") else parts
     before <- list_batches(rv$study)$batch
     # the programs written again before the run, or edited by hand (5-2-11,
@@ -681,8 +685,13 @@
   # a row's ZIPs (#790, Q-C6): the output ZIP downloaded at once; the
   # all-files ZIP too at or under the limit (zip_download_limit_mb), over it
   # made in the background as runs/<folder>.zip and said when it is ready.
-  # The link names the folder; the hidden download button gives its ZIP.
+  # The link names the folder; the hidden download button gives its ZIP:
+  # the file picked, its `name` and how it is made (`make(file)`).
   zip_pick <- shiny::reactiveVal(NULL)
+  zip_give <- function(name, make) {
+    zip_pick(list(name = name, make = make))
+    session$sendCustomMessage("rp-batch-zip", "batch_zip_dl")
+  }
   zip_mine <- shiny::reactiveVal(character())
   shiny::observeEvent(input$batch_zip_row, {
     x <- input$batch_zip_row
@@ -711,21 +720,46 @@
           file.path(study_layout()[["runs"]], paste0(d$batch[i], ".zip")))))
       }
     }
-    zip_pick(list(path = d$path[i], what = what))
-    session$sendCustomMessage("rp-batch-zip", "batch_zip_dl")
+    path <- d$path[i]
+    zip_give(paste0(basename(path), if (identical(what, "output")) "_output", ".zip"), function(file) {
+      if (!dir.exists(path)) stop("No run folder")
+      zip_batch(rv$study, basename(path), file, what)
+    })
+  })
+  # a report's Download (5-2-8-2): of its latest good run, the RTF alone or
+  # a ZIP of its files there
+  shiny::observeEvent(input$status_get, {
+    id <- input$status_get$id %||% ""
+    if (!has_study() || !id %in% output_ids(rv$p)) return()
+    study <- current_study()
+    f <- .run_rtf(study, id)
+    if (is.na(f) || !file.exists(f)) {
+      return(notify(sprintf(t("The run's file of %s is no longer there: %s"), id, if (is.na(f)) "-" else f), "warning"))
+    }
+    if (!identical(input$status_get$what, "zip")) {
+      return(zip_give(basename(f), function(file) {
+        if (!file.copy(f, file, overwrite = TRUE)) stop("The RTF could not be copied.", call. = FALSE)
+      }))
+    }
+    dir <- .latest_ok(study, id)$path[1L]
+    files <- guarded(.report_run_files(study, id, dir))
+    if (is.null(files)) return()
+    if (!any(startsWith(files, "programs/"))) {
+      notify(sprintf(t("The run %s kept no programs: the ZIP has none."), basename(dir)), "warning")
+    }
+    zip_give(paste0(id, "_", basename(dir), ".zip"), function(file) {
+      zip::zip(file, file.path(basename(dir), files), root = dirname(dir))
+    })
   })
   output$batch_zip_dl <- shiny::downloadHandler(
     filename = function() {
-      z <- zip_pick()
-      if (is.null(z)) return("none.zip")
-      paste0(basename(z$path), if (identical(z$what, "output")) "_output", ".zip")
+      zip_pick()$name %||% "none.zip"
     },
     content = function(file) {
       z <- zip_pick()
-      if (is.null(z) || !dir.exists(z$path)) stop("No run folder")
-      zip_batch(rv$study, basename(z$path), file, z$what)
-    },
-    contentType = "application/zip")
+      if (is.null(z)) stop("No run folder")
+      z$make(file)
+    })
   shiny::outputOptions(output, "batch_zip_dl", suspendWhenHidden = FALSE)
   # the ZIPs this session started: said when each is ready (or failed)
   shiny::observe({
@@ -1215,16 +1249,30 @@
 }
 
 # The Run tab's When: the time of the run a report was made by, an outdated
-# one's too, and on this computer (`local`) a link that opens its RTF.  A
-# report whose last run failed has none.  HTML
+# one's too, on this computer (`local`) a link that opens its RTF, and its
+# download.  A report whose last run failed has none.  HTML
 .run_when <- function(d, word, local, t) {
   has <- word %in% c("built", "outdated") & !is.na(d$rtf)
-  open <- local & has & !is.na(d$rtf_path) & file.exists(ifelse(is.na(d$rtf_path), "", d$rtf_path))
+  there <- has & !is.na(d$rtf_path) & file.exists(ifelse(is.na(d$rtf_path), "", d$rtf_path))
+  esc <- function(x) htmltools::htmlEscape(x, attribute = TRUE)
   # (DT chooses a row on mousedown: the link keeps it to itself)
   link <- sprintf(paste0('<a href="#" class="ms-2 rp-run-open" title="%s" onmousedown="event.stopPropagation();" ',
                          'onclick="event.stopPropagation(); Shiny.setInputValue(\'status_open\', this.dataset.id, ',
                          '{priority: \'event\'}); return false;" data-id="%s">%s</a>'),
-                  htmltools::htmlEscape(t("Open the RTF of this run"), attribute = TRUE),
-                  htmltools::htmlEscape(d$output_id, attribute = TRUE), htmltools::htmlEscape(t("Open")))
-  paste0(ifelse(has, sprintf('<span class="text-nowrap">%s</span>', d$rtf), ""), ifelse(open, link, ""))
+                  esc(t("Open the RTF of this run")), esc(d$output_id), esc(t("Open")))
+  # (the menu placed by the window: the list scrolls in its card, and would cut it)
+  item <- function(what, label) {
+    sprintf(paste0('<li><a href="#" class="dropdown-item" onclick="event.preventDefault(); ',
+                   "Shiny.setInputValue('status_get', {id: this.closest('[data-id]').dataset.id, what: '%s'}, ",
+                   '{priority: \'event\'});">%s</a></li>'), what, esc(label))
+  }
+  get <- sprintf(paste0('<span class="dropdown ms-2 rp-run-get" data-id="%s" onmousedown="event.stopPropagation();">',
+                        '<button type="button" class="btn btn-sm btn-outline-primary py-0 dropdown-toggle" ',
+                        'data-bs-toggle="dropdown" data-bs-popper-config=\'{"strategy":"fixed"}\' title="%s" ',
+                        'aria-expanded="false" aria-label="%s"><i class="fas fa-download"></i></button>',
+                        '<ul class="dropdown-menu">%s</ul></span>'),
+                 esc(d$output_id), esc(t("Download")), esc(t("Download")),
+                 paste0(item("rtf", "RTF"), item("zip", t("ZIP (RTF, R, ARD, log)"))))
+  paste0(ifelse(has, sprintf('<span class="text-nowrap">%s</span>', d$rtf), ""),
+         ifelse(local & there, link, ""), ifelse(there, get, ""))
 }

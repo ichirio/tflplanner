@@ -31,7 +31,8 @@ the report leaves it out) -- and \code{to}, the
 line it will be), \code{kept} (the lines edited here the TOC did not
 change: kept unless chosen), \code{info} (one row an item of a report's
 information that differs: \code{output_id}, \code{name} (\code{"OUTPUT_LABEL"},
-\code{"OUTPUT_TITLE"}, \code{"OUTPUT_POPULATION"}, \code{"OUTPUT_SECTION"}), \code{now},
+\code{"OUTPUT_TITLE"}, \code{"OUTPUT_POPULATION"}, \code{"OUTPUT_SECTION"},
+\code{"REPORT_LABEL"}, \code{"TEMPLATE"} (added to a report with none)), \code{now},
 \code{toc}, \code{action} -- \code{"add"}, \code{"update"}, \code{"keep"} (edited or cleared
 here, the TOC unchanged) or \code{"ask"}); and the \code{last} and
 \code{title_offset} it was given.

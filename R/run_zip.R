@@ -1,10 +1,11 @@
 # The ZIPs of a run folder (#790, Q-C6): a run's results are downloaded as a
-# ZIP of its folder runs/<date>_<time>_<what>/, not report by report.
+# ZIP of its folder runs/<date>_<time>_<what>/.
 #
 #   output ZIP     output/, logs/, run.csv and batch.txt: downloaded at once
 #   all-files ZIP  the whole folder: downloaded at once at or under the
 #                  limit (config.yml's zip_download_limit_mb, 500 MB);
 #                  over it, made in the background as runs/<folder>.zip
+#   report ZIP     one report's files of its latest good run (5-2-8-2)
 #
 # Each ZIP's entries are under the folder's name (<folder>/run.csv ...), so
 # it unpacks as the folder.
@@ -30,6 +31,21 @@
                              call. = FALSE)
   zip::zip(zipfile, entries, root = dirname(dir), recurse = TRUE)
   invisible(zipfile)
+}
+
+# One report's files in the folder of a run that made it, relative to it: its
+# RTF, and the programs, the ARDs and the logs of the report and of each ARD
+# it reads, as run.csv names them -- those that are there (a run may keep no
+# programs), an empty log left out
+.report_run_files <- function(study, id, dir) {
+  x <- study$planner
+  r <- utils::read.csv(file.path(dir, "run.csv"), colClasses = "character")
+  ards <- unique(c(id, stats::na.omit(.batch_reads_one(x, id)$reads)))
+  r <- r[(r$part == "tfl" & r$output_id == id) | (r$part == "ard" & r$output_id %in% ards), , drop = FALSE]
+  f <- c(report_info(x, id)$file, r$program, file.path("output", "ard", "report", paste0(ards, ".rds")),
+         r$log, sub("[.]log$", ".err", r$log))
+  f <- unique(f[!is.na(f) & nzchar(f)])
+  f[(file.size(file.path(dir, f)) > 0) %in% TRUE]
 }
 
 # A folder's size in MB (every file in it)

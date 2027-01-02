@@ -604,8 +604,12 @@ test_that("a made report's row opens its run's RTF, an outdated one's too, a fai
   h <- .run_when(d, c("built", "outdated", "error", "not built", "built"), TRUE, same)
   expect_identical(grepl("rp-run-open", h), c(TRUE, TRUE, FALSE, FALSE, FALSE))
   expect_identical(grepl("10:39", h), c(TRUE, TRUE, FALSE, FALSE, TRUE))
-  # on a server: the time alone
-  expect_false(any(grepl("rp-run-open", .run_when(d, rep("built", 5), FALSE, same))))
+  # its download where its file is there, once a row
+  expect_identical(lengths(regmatches(h, gregexpr("rp-run-get", h))), c(1L, 1L, 0L, 0L, 0L))
+  # on a server: the time and the download
+  far <- .run_when(d, rep("built", 5), FALSE, same)
+  expect_false(any(grepl("rp-run-open", far)))
+  expect_identical(grepl("rp-run-get", far), c(TRUE, TRUE, TRUE, FALSE, FALSE))
   # the click: the run's file goes to this computer's opener
   s <- dr_study()
   r <- dr_batch(s, "20261224_103716_all")
@@ -622,6 +626,60 @@ test_that("a made report's row opens its run's RTF, an outdated one's too, a fai
     # one with no run: nothing opened
     session$setInputs(status_open = "VS")
     expect_length(got, 1L)
+  })
+})
+
+test_that("a report's Download gives its RTF, or a ZIP of its own files of its latest good run", {
+  dr_home()
+  s <- dr_study()
+  r <- dr_batch(s, "20261224_103716_all")
+  run <- data.frame(part = c("ard", "ard", "tfl", "tfl"), output_id = c("DM", "AE", "DM", "AE"), status = "OK", md5 = NA)
+  run$program <- sprintf("programs/%s/%s.R", run$part, run$output_id)
+  run$log <- sprintf("logs/%s/%s.log", run$part, run$output_id)
+  utils::write.csv(run, file.path(r, "run.csv"), row.names = FALSE)
+  rtf <- report_info(s$planner, "DM")$file
+  put <- function(f, x = "x") {
+    dir.create(dirname(file.path(r, f)), recursive = TRUE, showWarnings = FALSE)
+    writeLines(x, file.path(r, f))
+  }
+  for (f in c(run$program, run$log, "output/ard/report/DM.rds", "output/ard/report/AE.rds", "output/ard/ard.rds")) put(f)
+  put(rtf, "{\\rtf1 DM}")
+  file.create(file.path(r, "logs/tfl/DM.err"))
+  notes <- dr_notes()
+  # (a run's files are looked for when a ZIP is asked for, never to draw the list)
+  looked <- 0L
+  files_of <- .report_run_files
+  testthat::local_mocked_bindings(.report_run_files = function(...) {
+    looked <<- looked + 1L
+    files_of(...)
+  }, .runs_state_bg_start = function(s) NULL, .runs_state_bg_running = function(...) FALSE)
+  shiny::testServer(server_for("DR"), {
+    session$setInputs(nav = "results")
+    expect_match(output$status, "<table", fixed = TRUE)
+    session$setInputs(status_get = list(id = "DM", what = "rtf"))
+    expect_identical(looked, 0L)
+    f <- output$batch_zip_dl
+    expect_identical(basename(f), basename(rtf))
+    expect_identical(readLines(f), "{\\rtf1 DM}")
+    session$setInputs(status_get = list(id = "DM", what = "zip"))
+    z <- output$batch_zip_dl
+    expect_identical(basename(z), "DM_20261224_103716_all.zip")
+    expect_identical(looked, 1L)
+    # its own files alone, no empty one, no other report's
+    expect_setequal(grep("/$", zip::zip_list(z)$filename, value = TRUE, invert = TRUE), file.path(basename(r), c(
+      rtf, "programs/tfl/DM.R", "programs/ard/DM.R", "output/ard/report/DM.rds", "logs/tfl/DM.log", "logs/ard/DM.log")))
+    expect_length(notes(), 0L)
+    # a run without its programs says so; the rest is there
+    unlink(file.path(r, "programs"), recursive = TRUE)
+    session$setInputs(status_get = list(id = "DM", what = "zip", again = 1))
+    expect_match(notes()[[1L]]$text, "kept no programs", fixed = TRUE)
+    expect_false(any(grepl("programs", zip::zip_list(output$batch_zip_dl)$filename)))
+    # one with no run, one not of the study: said, or nothing
+    session$setInputs(status_get = list(id = "VS", what = "rtf"))
+    expect_match(notes()[[length(notes())]]$text, "no longer there", fixed = TRUE)
+    n <- length(notes())
+    session$setInputs(status_get = list(id = "no such", what = "rtf"))
+    expect_length(notes(), n)
   })
 })
 

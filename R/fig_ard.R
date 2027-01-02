@@ -143,8 +143,9 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
 #
 # `roots`: a named vector, output id to the folder to read (a batch folder:
 # a figure's own run); each figure's two files are then read there, and a
-# figure with no folder (NA, not in it) is left "".  NULL: the study's
-# working files, as the builder and the figure preview read them.
+# figure with no folder (NA, not in it) is left "", one whose folder's record of
+# the ARDs does not read is NA.  NULL: the study's working files, as the builder
+# and the figure preview read them.
 .fig_ard_why <- function(study, ids, roots = NULL) {
   p <- study$planner
   out <- stats::setNames(rep("", length(ids)), ids)
@@ -164,7 +165,11 @@ set_fig_ard_source <- function(x, output_id, source = NULL) {
   with <- .ard_made_now(study, unique(unlist(need)), now_of)
   for (rt in unique(stats::na.omit(where))) {
     in_rt <- which(where %in% rt)
-    st <- .read_ard_status(study, root = rt)
+    st <- if (is.null(roots)) .read_ard_status(study) else .run_ard_record(study, rt)
+    if (is.null(st)) {
+      out[in_rt[lengths(need[in_rt]) > 0L]] <- NA
+      next
+    }
     from <- .report_ard_recorded(rt, ids)
     for (tb in unique(unlist(need[in_rt]))) {
       now <- now_of[[tb]]

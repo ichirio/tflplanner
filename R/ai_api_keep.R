@@ -299,7 +299,7 @@ tfl_ai_api_draft_back <- function(study_dir, output_id, back = TRUE) {
 }
 
 # One report checked and built again, and the kept check brought up to it
-# (step 3 shows the same); the report's row of it
+# (step 3 shows the same), the others as they were known; the report's row of it
 .ai_check_again <- function(study_dir, id) {
   f <- .ai_check_keep_file(study_dir)
   co <- if (file.exists(f)) tryCatch(readRDS(f)$collected, error = function(e) NULL)
@@ -319,7 +319,7 @@ tfl_ai_api_draft_back <- function(study_dir, output_id, back = TRUE) {
   co$time <- Sys.time()
   co$confirm <- .ai_confirm(study_dir)
   co$checks <- ck
-  co$reports <- .ai_add_state(study_dir, .ai_merge_levels(fresh$reports, ck), ck)
+  co$reports <- .ai_add_state(study_dir, .ai_merge_levels(fresh$reports, ck), ck, checked = id)
   .ai_check_keep(study_dir, co)
   co$reports[match(id, co$reports$output_id), ]
 }

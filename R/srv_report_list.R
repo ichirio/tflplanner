@@ -405,7 +405,7 @@
     switch_done(TRUE)
   })
   # (a save that could not be made says why in its own dialog: the report
-  # stays)
+  # stays; asked there and answered "Save as it is", the other one is opened)
   shiny::observeEvent(input$switch_save, {
     shiny::req(switch_mine())
     shiny::removeModal()
