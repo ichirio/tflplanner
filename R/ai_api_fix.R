@@ -32,8 +32,10 @@
 
 # What the check says of the report, as the copy button gives it
 .ai_api_fix_findings <- function(study_dir, fix, request) {
-  # (the last check, while the drafts are the same; else this one checked now)
-  chk <- .ai_check_kept(study_dir)$checks %||% .ai_check_drafts(study_dir, build = TRUE, output_id = fix)
+  # (the last check, while the drafts are the same and it looked at this one;
+  # else this one checked now)
+  chk <- .ai_check_kept(study_dir)$checks
+  if (!fix %in% chk$reports$output_id) chk <- .ai_check_drafts(study_dir, build = TRUE, output_id = fix)
   # (without its last paragraph: "say so here when it is saved" is for an
   # agent's chat, which copies the text whole)
   text <- sub("\n\n[^\n]*$", "", chk$fix[fix])

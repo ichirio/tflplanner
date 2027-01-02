@@ -925,9 +925,8 @@
       s0 <- stt$state[k]
       # (no working ARD, the official runs' then: a run made it, the
       # working one -- Preview's -- not yet, #1203 G9)
-      ran <- if (identical(s0, "not built")) tryCatch(
-        .ard_status(shiny::isolate(current_study()), "run", only = tg)$state[1L],
-        error = function(e) NA_character_) else NA_character_
+      ran <- if (identical(s0, "not built")) .run_ard_states(shiny::isolate(current_study()), tg)[[1L]] else NA
+      if (ran %in% "not known") s0 <- ran
       # what the state means, and the next step (the Preview button makes
       # this report's ARD)
       words <- if (identical(ran, "built")) t("made by an official run (Trial run makes the working one)") else
@@ -935,6 +934,7 @@
         switch(s0,
         outdated = t("needs making again (its definition has changed)"),
         `not built` = t("not made yet (nothing to show)"),
+        `not known` = t(.report_state_words[[s0]]),
         t(.ard_state_labels[[s0]]))
       why <- if (!is.na(ran) && ran %in% c("built", "outdated")) t("The official run's ARD is on the Runs tab. Trial run makes the working ARD this step shows.") else switch(s0,
         outdated = t("Since this report's ARD was made, something it is made from has changed: its analyses, their populations or datasets, the study's settings, the study's own ARD functions or the code lists. Press Trial run (it makes the working ARD to look at), or start an official run (Runs)."),
@@ -1374,9 +1374,6 @@
       if (tg %in% shiny::isolate(output_ids(rv$p))) cur %||% tg else tg
     ard_target(v)
   }, priority = 99)
-  ard_scope_id <- shiny::reactive({
-    if (identical(input$ard_scope, "study")) NULL else ard_target()
-  })
   # another report is open: the analysis data form of the one before is
   # closed (what [Save] writes follows ard_target(), not the form's report)
   # (the server's own choice -- a report added, copied, gone -- is not asked
@@ -1572,8 +1569,7 @@
     p_ard()
     rv$status_ver
     rv$ard_ver
-    tryCatch(.ard_status(shiny::isolate(current_study()), "run", only = id)$state,
-             error = function(e) character())
+    .run_ard_states(shiny::isolate(current_study()), id)[[1L]]
   })
   output$step_mark_ard <- shiny::renderUI({
     id <- current()
@@ -1598,6 +1594,7 @@
       built = step_mark("\u25cf", t("ARD: made"), "text-success"),
       outdated = step_mark("\u27f3", t("ARD: outdated (make it again)"), "text-warning"),
       error = step_mark("!", t("ARD: stopped with an error"), "text-danger"),
+      `not known` = step_mark(.report_state_marks[[s0]], t(.report_state_words[[s0]]), .report_state_class[[s0]]),
       step_mark("\u25cb", t("ARD: not made yet"), "text-muted"))
   })
   ard_state_view <- function() {
@@ -1616,7 +1613,7 @@
     DT::formatStyle(
       .dt(v, selection = "single"), names(v)[3L],
       color = DT::styleEqual(t(unname(.ard_state_labels)),
-                             c("#15803d", "#b45309", "#6b7280", "#b91c1c")))
+                             c("#15803d", "#b45309", "#6b7280", "#b91c1c", "#6b7280")))
   }
   output$ard_state <- DT::renderDT(ard_state_view())
   # the reports' ARDs' errors and warnings, read again when a file changes

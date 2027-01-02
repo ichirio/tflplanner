@@ -65,7 +65,9 @@
   k <- c(if (need) sprintf(t("questions that need an answer: %d"), need),
          if (n[1L]) sprintf(t("reports at ERROR: %d"), n[1L]), if (n[2L]) sprintf(t("reports at WARNING: %d"), n[2L]))
   paste(c(if (length(k)) sprintf(t("Left to do first: %s."), paste(k, collapse = sep)),
-          if (old) t("The drafts have changed since this check: check again.")), collapse = " ")
+          if (old) t("The drafts have changed since this check: check again.")
+          else if (any(status[names(status) %in% "not known"] > 0L))
+            t("The check stopped before it was done: check again.")), collapse = " ")
 }
 
 # `x` the dry run's list, `adopted` whether the report is in the study
