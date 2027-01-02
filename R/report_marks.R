@@ -119,10 +119,6 @@
   # (the programs as they were source the same files)
   src <- if (!is.null(was) && identical(was$files, files)) was$src else .marks_sourced(study$path)
   at <- .files_stamp(src)
-  # (a state not known: from a record that did not read, looked at too -- and
-  # still while the rows are made a few at a time, or each one found so would
-  # begin them again)
-  held <- if (!is.null(was$held) || "not known" %in% was$d$state) .run_records_stamp(study$path)
   # (rows of analyses that do not read as a definition, half edited: nothing
   # is kept of such a pass; a report whose sources cannot be told reads itself)
   # safe: NULL: nothing of the pass is kept
@@ -132,7 +128,7 @@
   redo <- NULL
   touched <- if (!is.null(was)) .marks_touched(study, was$files, files)
   if (!is.null(was) && !is.null(makes) && !is.null(touched) && identical(was$ard, ard) &&
-      identical(was$ver, ver) && identical(was$held, held) && identical(was$at, at)) {
+      identical(was$ver, ver) && all(was$unread %in% .still_unread(study$path)) && identical(was$at, at)) {
     redo <- .marks_changed(p, was$p)
     if (!is.null(redo)) redo <- union(redo, touched)
   }
@@ -182,7 +178,8 @@
   # (a pass with an error is not kept: the next one works all out again)
   if (failed && !length(todo)) files <- NULL
   attr(d, "failed") <- NULL
-  list(d = d, p = p, files = files, held = if (length(todo) || "not known" %in% d$state) held,
+  # (`unread`: the runs' records some states are not known for)
+  list(d = d, p = p, files = files, unread = names(.run_unread[[study$path]]),
        src = src, at = at, ver = ver, ard = ard, makes = makes, reads = rd,
        path = study$path, todo = todo, failed = failed)
 }

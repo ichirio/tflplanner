@@ -66,6 +66,7 @@ test_that("a draft whose check stopped is not known, not OK, and that check is n
   good <- suppressWarnings(suppressMessages(.ai_collect(d)))
   ok <- good$reports$output_id[good$reports$state == "ok"]
   expect_gt(length(ok), 0L)
+  expect_true(.ai_check_keep(d, good))
   local_mocked_bindings(tfl_check_spec = function(path, output_id = NULL, build = FALSE, ...) stop("made-up stop"),
                         .package = "tflspec")
   co <- suppressWarnings(suppressMessages(.ai_collect(d)))
@@ -79,7 +80,9 @@ test_that("a draft whose check stopped is not known, not OK, and that check is n
   expect_identical(.ai_check_level("not known"), "not known")
   n <- .ai_counts(data.frame(outputs = paste(ok, collapse = ","), drafted = paste(ok, collapse = ",")), co)
   expect_identical(n$status[["ok"]], 0L)
+  # (nor is the one before it, with its OK, when the app is opened again)
   expect_false(isTRUE(.ai_check_keep(d, co)))
+  expect_null(.ai_check_kept(d))
   # (a build that stops, the check before it well: not known either)
   local_mocked_bindings(tfl_check_spec = function(path, output_id = NULL, build = FALSE, ...) {
     if (build) stop("made-up stop")
@@ -211,4 +214,53 @@ test_that("what stops the reading of the runs is in the log", {
   local_mocked_bindings(.ard_status = function(...) stop("no such record"))
   expect_message(a <- .run_ard_states(s, "DM"), "tflplanner: no such record", fixed = TRUE)
   expect_identical(a, c(DM = "not known"))
+})
+
+test_that("one draft checked again: the others stay as they were known, or are not checked yet, and it is kept", {
+  skip_on_cran()
+  skip_if_not_installed("haven")
+  d <- outs_study(withr_tempdir())
+  suppressMessages(tfl_ai_collect_answers(d))
+  good <- suppressWarnings(suppressMessages(.ai_collect(d)))
+  ok <- good$reports$output_id[good$reports$state == "ok"]
+  expect_gt(length(ok), 1L)
+  asked <- character()
+  local_mocked_bindings(tfl_check_spec = function(path, output_id = NULL, build = FALSE, ...) {
+    asked <<- c(asked, output_id)
+    structure(data.frame(output_id = character(), level = character(), part = character(),
+                         item = character(), message = character()),
+              ids = output_id, kinds = stats::setNames(rep("table", length(output_id)), output_id))
+  }, .package = "tflspec")
+  again <- function(id) suppressWarnings(suppressMessages(.ai_check_again(d, id)))$state
+  said <- function() {
+    r <- .ai_check_kept(d)$reports
+    r[match(ok[1:2], r$output_id), c("state", "first")]
+  }
+  expect_identical(again(ok[1L]), "ok")
+  expect_identical(said()$state, c("ok", "not known"))
+  expect_identical(said()$first[2L], "Not checked yet.")
+  expect_false(identical(.ai_reason_words("Not checked yet.", function(x) tr(x, "ja")), "Not checked yet."))
+  # (to mend one not checked yet: it is checked, not said to have nothing)
+  expect_false(ok[2L] %in% asked)
+  expect_error(suppressMessages(.ai_api_fix_findings(d, ok[2L], "r")), "finds nothing")
+  expect_true(ok[2L] %in% asked)
+  # the next one: the first is as it was
+  expect_identical(again(ok[2L]), "ok")
+  expect_identical(said()$state, c("ok", "ok"))
+})
+
+test_that("a run's ARD record that does not read: what was made with it is not known, the others are; said once", {
+  local_home()
+  p <- add_output(new_planner(), "DM", process_code = "x <- 1")
+  s <- new_study("NK7", planner = add_output(p, "VS", process_code = "x <- 1"))
+  d <- fake_run(s$path, "20260101_100000_all", "tfl", "DM")
+  fake_run(s$path, "20260102_100000_all", "tfl", "VS")
+  f <- file.path(d, "output", "ard", "ard_status.csv")
+  dir.create(dirname(f), recursive = TRUE, showWarnings = FALSE)
+  writeLines(character(), f)
+  local_mocked_bindings(.fig_ard_reads = function(p, output_id, ...) "A")
+  expect_message(m <- .report_marks_next(s), "tflplanner: ", fixed = TRUE)
+  expect_identical(m$d$state, c("not known", "ok"))
+  expect_false(is.null(m$files))
+  expect_no_message(expect_identical(.report_marks_next(s, was = m)$d$state, c("not known", "ok")))
 })

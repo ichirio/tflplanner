@@ -168,10 +168,37 @@ test_that("a copy that failed leaves nothing to be taken for the kept store, nor
 test_that("a study whose state can be kept nowhere stays registered", {
   home <- sl_home()
   s <- suppressMessages(new_study("UK"))
-  local_mocked_bindings(.copy_store = function(from, to) FALSE)
-  expect_error(unregister_study("UK"), "stays registered", fixed = TRUE)
+  # (the copy is made, and cannot take its place)
+  local_mocked_bindings(.rename_retry = function(from, to, ...) stop("another program holds ", basename(to)))
+  expect_error(unregister_study("UK"), "stays registered.*another program holds .tflplanner.*another program holds UK")
   expect_true("UK" %in% list_studies()$study_id)
   expect_true(file.exists(file.path(.store_dir("UK", home), "state.json")))
+  # a store with nothing but what is made again: not taken for copied either
+  from <- file.path(home, "from")
+  dir.create(file.path(from, "ard"), recursive = TRUE)
+  expect_identical(.copy_store(from, file.path(home, "to")), "another program holds to")
+})
+
+test_that("unregistering in the app: what is set aside is said on the screen", {
+  skip_on_cran()
+  local_home()
+  new_study("UA", planner = new_planner())
+  s <- new_study("UB", planner = new_planner())
+  dir.create(.kept_dir(s$path))
+  writeLines("an earlier state", file.path(.kept_dir(s$path), "state.json"))
+  said <- character()
+  local_mocked_bindings(showNotification = function(ui, ...) {
+    said <<- c(said, paste(as.character(ui), collapse = ""))
+    "note"
+  }, .package = "shiny")
+  shiny::testServer(server_for("UA"), {
+    session$setInputs(studies_rows_selected = match("UB", list_studies()$study_id), unregister = 1)
+    session$setInputs(unregister_ok = 1)
+  })
+  expect_identical(list_studies()$study_id, "UA")
+  aside <- grep("-before$", list.files(s$path, all.files = TRUE), value = TRUE)
+  expect_length(aside, 1L)
+  expect_true(any(grepl("is set aside in", said, fixed = TRUE) & grepl(aside, said, fixed = TRUE)))
 })
 
 test_that("a save leaves the user's own programs in programs/ alone", {

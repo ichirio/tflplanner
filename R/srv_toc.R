@@ -683,12 +683,11 @@
     if (is.null(rec)) return(toc_btn_ver(toc_btn_ver() + 1L))
     was_dirty <- isTRUE(shiny::isolate(dirty()))
     rv$p <- p
-    if (was_dirty) {
-      notify(t("Saved at once, with the other unsaved changes: the record of TOCs taken in and the reports must agree."))
-    }
-    saves <- saves_made()$n
+    saves <- save_mark()
     saved <- function() saved_since(saves, r$output_id)
-    do_save()
+    do_save(then = function() if (was_dirty) {
+      notify(t("Saved at once, with the other unsaved changes: the record of TOCs taken in and the reports must agree."))
+    })
     if (isTRUE(input[[toc_id("remember")]])) {
       det <- res$detection
       k <- which(!is.na(det$sheet))[1L]

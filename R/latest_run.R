@@ -66,7 +66,7 @@ tfl_run_index <- function(study_dir) {
   if (!length(id) || !dir.exists(root)) return(.empty_run_index())
   id <- as.character(id)[[1L]]
   rows <- lapply(list.dirs(root, full.names = FALSE, recursive = FALSE),
-                 function(d) .run_index_one(file.path(root, d), d, id))
+                 function(d) .run_index_one(study_dir, d, id))
   unread <- vapply(rows, isTRUE, NA)
   ends <- lapply(rows[unread], attr, "finished")
   rows <- rows[!unread]
@@ -90,7 +90,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 
 # one batch folder's rows, or NULL when it does not count; TRUE for an official
 # run that counts and whose run.csv does not read: what it made is not known
-.run_index_one <- function(path, run, study_id) {
+.run_index_one <- function(study_dir, run, study_id) {
+  path <- file.path(study_dir, "runs", run)
   bt <- file.path(path, "batch.txt")
   csv <- file.path(path, "run.csv")
   if (!file.exists(bt) || !file.exists(csv)) return(NULL)
@@ -108,8 +109,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
     return(NULL)
   }
   # (cut short, or held by another program: any error is "it does not read")
-  r <- tryCatch(tflspec::.csv_read(csv, colClasses = "character"),
-                error = function(e) NULL)
+  r <- .read_record(study_dir, csv, tflspec::.csv_read(csv, colClasses = "character"))
   if (is.null(r)) return(structure(TRUE, finished = fin))
   need <- c("part", "program", "output_id", "status", "md5")
   if (!nrow(r) || !all(need %in% names(r))) return(NULL)
@@ -133,29 +133,53 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 
 # `expr`; NULL when it stops, whatever stops it: what the runs say is not
 # known then.  The reason is in the log, as a message of its own class: an
-# answer made without it is not kept (.report_marks_rows())
-.read_or_say <- function(expr) {
+# answer made without it is not kept (.report_marks_rows()).  `kept`: it is,
+# till the file is another (.read_record())
+.read_or_say <- function(expr, kept = FALSE) {
   tryCatch(expr, error = function(e) {
-    message(structure(class = c("tflplanner_not_read", "message", "condition"),
+    message(structure(class = c(if (!kept) "tflplanner_not_read", "message", "condition"),
                       list(message = paste0("tflplanner: ", conditionMessage(e), "\n"), call = NULL)))
     NULL
   })
 }
 
-# The runs' records that may not read, with their sizes and times and whether
-# each opens (a program that holds one changes neither): while it is the same,
-# what did not read is not read again
-.run_records_stamp <- function(path) {
-  f <- Sys.glob(file.path(path, "runs", "*", c("run.csv", file.path("output", "ard", "ard_status.csv"))))
-  opens <- function(x) {
-    # (either says it does not open)
-    no <- function(e) FALSE
-    tryCatch({
-      close(file(x, "rb"))
-      TRUE
-    }, error = no, warning = no)
-  }
-  list(.files_stamp(f), vapply(f, opens, NA))
+# The runs' records that did not read, by study folder: each file as it was
+# then.  While it is the same it is not read again, nor said again
+.run_unread <- new.env(parent = emptyenv())
+
+# A record as it is: its size, its time and whether it opens (a program that
+# holds it changes neither)
+.record_look <- function(f) {
+  # (either says it does not open)
+  no <- function(e) FALSE
+  list(.files_stamp(f), tryCatch({
+    close(file(f, "rb"))
+    TRUE
+  }, error = no, warning = no))
+}
+
+# The record `f` of a run of the study in `path`, as `expr` reads it; NULL when
+# it does not read
+.read_record <- function(path, f, expr) {
+  # (looked at before the reading: one that changes meanwhile is read again)
+  now <- .record_look(f)
+  if (identical(.run_unread[[path]][[f]], now)) return(NULL)
+  x <- .read_or_say(expr, kept = TRUE)
+  .run_unread[[path]][[f]] <- if (is.null(x)) now
+  x
+}
+# ... its ard_status.csv
+.run_ard_record <- function(study, root) {
+  .read_record(study$path, file.path(root, "output", "ard", "ard_status.csv"),
+               .read_ard_status(study, root = root))
+}
+
+# The records that did not read and are still as they were; the others are
+# taken off, to be read again
+.still_unread <- function(path) {
+  was <- .run_unread[[path]]
+  .run_unread[[path]] <- was[vapply(names(was), function(f) identical(.record_look(f), was[[f]]), NA)]
+  names(.run_unread[[path]])
 }
 
 .run_index_memo <- new.env(parent = emptyenv())
@@ -163,18 +187,16 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 # Every finished run of the study, newest first (tfl_run_index()), read
 # again only when a run ended since.  Its attribute `unread`: the end of the
 # latest run that does not read (Inf: none does), whose reports are not known
-# (.not_known_since()); such an index is read again when a record changed.
+# (.not_known_since()); such an index is read again when that record changed.
 .run_index <- function(study) {
   path <- study$path
   key <- .run_index_stamp(path)
   hit <- .run_index_memo[[path]]
-  # (taken before the reading: an index first found so is read once more)
-  held <- if (!is.null(attr(hit$idx, "unread"))) .run_records_stamp(path)
-  if (!is.null(hit) && identical(hit$key, key) && identical(hit$held, held)) return(hit$idx)
+  if (!is.null(hit) && identical(hit$key, key) && all(hit$unread %in% .still_unread(path))) return(hit$idx)
   idx <- .read_or_say(tfl_run_index(path))
   # (what stopped it is not told: not kept)
   if (is.null(idx)) return(structure(.empty_run_index(), unread = as.POSIXct(Inf)))
-  .run_index_memo[[path]] <- list(key = key, held = if (!is.null(attr(idx, "unread"))) held, idx = idx)
+  .run_index_memo[[path]] <- list(key = key, unread = names(.run_unread[[path]]), idx = idx)
   idx
 }
 
@@ -288,7 +310,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
 # The ARD `ard_id`'s definition now, or its program or setup, is not the one
 # of the run at `run_path` (FALSE: no record of it)
 .ard_changed_since <- function(study, ard_id, run_path) {
-  r <- .read_ard_status(study, root = run_path)
+  r <- .run_ard_record(study, run_path) %||% .ard_status_empty()
   r <- r[match(ard_id, r$output_id), ]
   was <- r$definition
   if (is.na(was) || !nzchar(was)) return(FALSE)
@@ -431,8 +453,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k], ok$path[k],
                                  !is.na(rec) && nzchar(rec))) "program",
              if (.report_setup_changed(rec, root, now)) "setup",
-             if (nzchar(ard_why[[k]])) ard_why[[k]])
-      state[k] <- if (length(w)) "outdated" else "ok"
+             if (!is.na(ard_why[[k]]) && nzchar(ard_why[[k]])) ard_why[[k]])
+      state[k] <- if (length(w)) "outdated" else if (is.na(ard_why[[k]])) "not known" else "ok"
       why[k] <- paste(w, collapse = " ")
     }
   }

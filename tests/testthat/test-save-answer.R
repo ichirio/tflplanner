@@ -31,9 +31,13 @@ test_that("a TOC taken in whose save is refused is not said to be taken in; save
                       toc1_map_program = "", toc1_map_file = "", toc1_map_note = "")
     session$setInputs(toc1_do = 1)
   }
+  notes <- sa_notes()
+  at_once <- function() sum(grepl("Saved at once, with the other unsaved changes", notes$said, fixed = TRUE))
   shiny::testServer(server_for("SA"), {
     rv <- session$userData$rv
+    rv$meta$title <- "Another"
     take_in(session)
+    expect_identical(at_once(), 0L)
     html <- function() paste(as.character(output$toc1_result$html), collapse = "")
     expect_true(session$userData$dirty())
     expect_no_match(html(), "alert-success", fixed = TRUE)
@@ -57,7 +61,9 @@ test_that("a TOC taken in whose save is refused is not said to be taken in; save
   # saved at once
   new_study("SA2", planner = new_planner())
   shiny::testServer(server_for("SA2"), {
+    session$userData$rv$meta$title <- "Another"
     take_in(session)
+    expect_identical(at_once(), 1L)
     html <- paste(as.character(output$toc1_result$html), collapse = "")
     expect_false(session$userData$dirty())
     expect_match(html, "alert-success", fixed = TRUE)
@@ -65,6 +71,19 @@ test_that("a TOC taken in whose save is refused is not said to be taken in; save
     expect_no_match(html, "not saved", fixed = TRUE)
   })
   expect_identical(open_study("SA2")$planner$outputs$output_id, "T-1")
+  # refused, then another study opened and saved: that is no save of this one
+  new_study("SA3", planner = new_planner())
+  refuse <- TRUE
+  shiny::testServer(server_for("SA3"), {
+    take_in(session)
+    k <- match("SA2", list_studies()$study_id)
+    session$setInputs(studies_rows_selected = k, studies_dbl = k)
+    session$setInputs(open_discard = 1)
+    expect_identical(session$userData$rv$study$meta$study_id, "SA2")
+    refuse <<- FALSE
+    session$setInputs(save = 1)
+    expect_match(paste(as.character(output$toc1_result$html), collapse = ""), "not saved", fixed = TRUE)
+  })
 })
 
 test_that("a company's function put to use: said only when the study was saved", {
@@ -100,13 +119,18 @@ test_that("an ARD put to use whose save is refused is not said to be used", {
   saveRDS(ard, f)
   suppressMessages(import_ard(s, f, output_id = "T1"))
   notes <- sa_notes()
-  local_mocked_bindings(.save_study = function(...) stop("the disk is full"))
+  real <- .save_study
+  refuse <- TRUE
+  local_mocked_bindings(.save_study = function(...) if (refuse) stop("the disk is full") else real(...))
   shiny::testServer(server_for("SI"), {
     session$setInputs(nav = "make", step = "ard", target = "T1")
     session$setInputs(imp_list_rows_selected = 1L)
     session$setInputs(imp_use = 1)
     expect_true(session$userData$dirty())
-    expect_false(any(grepl("now uses", notes$said, fixed = TRUE)))
+    expect_false(any(grepl("now uses|Saved at once", notes$said)))
+    refuse <<- FALSE
+    session$setInputs(imp_use = 2)
+    for (x in c("now uses", "Saved at once")) expect_true(any(grepl(x, notes$said, fixed = TRUE)), info = x)
   })
 })
 

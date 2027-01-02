@@ -183,7 +183,7 @@ home.R,swallowed,6
 home.R,tables,3
 i18n.R,swallowed,1
 latest_run.R,suppressed,1
-latest_run.R,swallowed,5
+latest_run.R,swallowed,4
 latest_run.R,tables,1
 launcher.R,suppressed,6
 launcher.R,swallowed,2
@@ -294,7 +294,7 @@ study_codelists.R,suppressed,3
 study_codelists.R,swallowed,1
 study_codelists.R,tables,2
 study_registry.R,suppressed,1
-study_registry.R,swallowed,2
+study_registry.R,swallowed,1
 study_save.R,swallowed,2
 study_settings.R,tables,1
 study_setup.R,pasted_code,1

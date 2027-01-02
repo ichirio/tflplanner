@@ -271,14 +271,22 @@
   output$cc_check <- shiny::renderUI(code_check_ui("content"))
   # the code run as its program runs it, up to the report: what it left
   uc_res <- shiny::reactiveVal(NULL)
-  # (of the study, the report, its data and its content: another of these, and
-  # the result goes)
-  uc_of <- .changed_only(function() {
+  # (of the study, the report, the code run and the lines it reads of the setup,
+  # the last save's: another of these, and the result goes)
+  uc_of <- function() {
     id <- current()
-    list(study_open(), id, if (!is.null(id) && has_study()) list(
-      rv$p$spec$outputs[[id]][c("data", "content")], report_datasets(rv$p, id)))
-  })
-  shiny::observeEvent(uc_of(), uc_res(NULL), ignoreNULL = FALSE, priority = 9000)
+    s <- rv$study
+    s$planner <- rv$p
+    # safe: code that cannot be made is not the code that was run
+    list(study_open(), id, tryCatch(
+      list(data_lines(s$planner, id, todo = FALSE), .ard_made_now(s, id)$setup_code(id, s$path)),
+      error = function(e) NULL))
+  }
+  uc_ran <- new.env(parent = emptyenv())
+  shiny::observe({
+    rv$saved
+    if (!is.null(uc_res()) && !identical(uc_of(), uc_ran$of)) uc_res(NULL)
+  }, priority = 9000)
   uc_run <- function() {
     id <- current()
     shiny::req(!is.null(id))
@@ -287,6 +295,7 @@
     # (a note from an earlier run, "no code yet", is gone once it has run)
     res <- guarded(preview_code(s, id), note_id = "uc_run_error", duration = 6)
     if (!is.null(res)) shiny::removeNotification("uc_run_error")
+    uc_ran$of <- uc_of()
     uc_res(res)
   }
   shiny::observeEvent(input$dc_run, uc_run())

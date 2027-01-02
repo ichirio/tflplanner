@@ -106,3 +106,29 @@ test_that("the result of 'Run the code' goes with the code, the data it reads an
     expect_no_match(html(), "It ran", fixed = TRUE)
   })
 })
+
+test_that("the result of 'Run the code' goes with the setup the code reads, not with the widths a save fills", {
+  local_home()
+  p <- add_output(new_planner(), "T-1", type = "table")
+  p <- set_step_code(p, "T-1", "data", "data <- 1")
+  new_study("RC3", planner = p)
+  local_mocked_bindings(preview_code = function(study, output_id, ...) list(error = NULL, content = NULL, log = ""))
+  shiny::testServer(server_for("RC3"), {
+    rv <- session$userData$rv
+    session$setInputs(target = "T-1", nav = "make", step = "content", content_nav = "content")
+    html <- function() output$dc_result$html
+    session$setInputs(dc_run = 1)
+    expect_match(html(), "It ran", fixed = TRUE)
+    p <- rv$p
+    k <- length(p$spec$outputs[["T-1"]]$content) + 1L
+    p$spec$outputs[["T-1"]]$content[[k]] <- list(fn = "plan_columns", args = list(widths = c(3, 2)))
+    rv$p <- p
+    session$flushReact()
+    expect_match(html(), "It ran", fixed = TRUE)
+    # a line more in the setup the code starts with (the last save's)
+    rv$p <- set_study_setup_text(rv$p, "cutoff <- 1")
+    session$setInputs(save = 1)
+    expect_false(session$userData$dirty())
+    expect_no_match(html(), "It ran", fixed = TRUE)
+  })
+})

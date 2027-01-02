@@ -167,11 +167,12 @@
 }
 
 # `reports` with `state` (ok, warning, error, no answer; not known: nothing
-# was found, but the check has no row of it, having stopped): the one function
+# was found, but the check has no row of it: it stopped, or the draft is none of
+# `checked`, those it was to check): the one function
 # of the copy (.ai_draft_state()) says which drafts do not read or are not
 # allowed (ERROR); the others with a finding are WARNING, the rest as
 # their level.  A report with no title says where its title comes from.
-.ai_add_state <- function(path, reports, checks = NULL) {
+.ai_add_state <- function(path, reports, checks = NULL, checked = reports$output_id) {
   if (is.null(reports) || !nrow(reports)) return(reports)
   a <- .ai_area(path) %||% tflspec::.study_path("outputs")
   st <- .ai_draft_state(path, a, reports$output_id)
@@ -180,7 +181,7 @@
   reports$state[st$state[k] %in% "error"] <- "error"
   lost <- reports$state %in% "ok" & !reports$output_id %in% checks$reports$output_id
   reports$state[lost] <- "not known"
-  reports$first[lost] <- .ai_check_stopped_text
+  reports$first[lost] <- ifelse(reports$output_id[lost] %in% checked, .ai_check_stopped_text, .ai_not_checked_text)
   # (`noprog`: the finding that makes it WARNING still stops a program -- an
   # error finding other than the missing title, which no program waits for)
   reports$noprog <- reports$status %in% "error" & reports$state %in% "warning"
@@ -206,6 +207,7 @@
 
 # (said of a draft whose check stopped; in the app's words: .ai_reason_words())
 .ai_check_stopped_text <- "the check stopped before it was done with this draft: check again"
+.ai_not_checked_text <- "Not checked yet."
 
 # The level a report is shown at: its state (6-5-1-8) where the check has
 # made one, else its status
@@ -231,10 +233,13 @@
 }
 
 # (written after each check; a failure to write only loses the keeping.  A
-# check that stopped is no answer to keep)
+# check that stopped is no answer to keep, and the one before it is none now)
 .ai_check_keep <- function(path, co) {
-  if (is.null(path) || is.null(co) || !dir.exists(file.path(path, "ai")) ||
-      "not known" %in% co$reports$state) return(invisible(FALSE))
+  if (is.null(path) || is.null(co) || !dir.exists(file.path(path, "ai"))) return(invisible(FALSE))
+  if (.ai_check_stopped_text %in% co$reports$first) {
+    unlink(.ai_check_keep_file(path))
+    return(invisible(FALSE))
+  }
   ok <- tryCatch({
     saveRDS(list(sig = .ai_check_sig(path), collected = co), .ai_check_keep_file(path))
     TRUE

@@ -335,10 +335,11 @@
   # save the reports touched, and their programs (the other unsaved changes
   # go with them: said so); `then` once they are saved
   imp_save <- function(then = NULL) {
-    if (isTRUE(shiny::isolate(dirty()))) {
-      notify(t("Saved at once, with the other unsaved changes: the record of ARDs taken in and the reports must agree."))
-    }
-    do_save(then = then)
+    others <- isTRUE(shiny::isolate(dirty()))
+    do_save(then = function() {
+      if (others) notify(t("Saved at once, with the other unsaved changes: the record of ARDs taken in and the reports must agree."))
+      if (is.function(then)) then()
+    })
   }
   imp_data <- shiny::reactive({
     imp_ver()
@@ -492,7 +493,7 @@
       for (id in outs) use_ard(id, res$row$file)
       touched <- outs
     }
-    saves <- saves_made()$n
+    saves <- save_mark()
     if (length(touched)) imp_save()
     imp_done(TRUE)
     imp_ver(imp_ver() + 1L)

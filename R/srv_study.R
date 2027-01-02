@@ -73,7 +73,7 @@
           paste(utils::head(deparse(cl, width.cutoff = 80L), 1L), collapse = ""), "")
         message("tflplanner: ", conditionMessage(e), "\n  ",
                 paste(calls, collapse = "\n  "))
-      }),
+      }, tflplanner_aside = function(m) notify(.error_text(m, t), "warning", duration = Inf)),
       error = function(e) {
         # a problem's full output (a program that failed) is for the log
         if (inherits(e, "tflplanner_problem") && length(e$detail)) {
@@ -908,13 +908,18 @@
     f <- setdiff(unlist(lapply(was, `[[`, "files")), unlist(lapply(now, function(id) .report_files(p, id))))
     f[file.exists(file.path(shiny::isolate(rv$study$path), f))]
   }
-  # The saves made: how many, and the reports the last one held back.  What was
-  # to be saved with the reports `ids` is saved once one was made after the
-  # `n` of then, by this save or a later one, and it held none of them back
-  saves_made <- shiny::reactiveVal(list(n = 0L, held = character()))
-  saved_since <- function(n, ids) {
-    x <- saves_made()
-    x$n > n && !any(ids %in% x$held)
+  # The saves made, by study: how many, and the reports the last one held back.
+  # What was to be saved with the reports `ids` is saved once one of its study was
+  # made after `mark` (save_mark() of then), by this save or a later one, and it
+  # held none of them back
+  saves_made <- shiny::reactiveVal(list())
+  save_mark <- function() {
+    id <- rv$study$meta$study_id
+    list(id = id, n = saves_made()[[id]]$n %||% 0L)
+  }
+  saved_since <- function(mark, ids) {
+    x <- saves_made()[[mark$id]]
+    (x$n %||% 0L) > mark$n && !any(ids %in% x$held)
   }
   # The study saved: TRUE; FALSE when it was not (it has said why), with the
   # attribute `held` when only those reports were not (.saved_but()).  What is to
@@ -1037,7 +1042,9 @@
       rv$p <- now
     }
     rv$saved <- s$planner
-    saves_made(list(n = shiny::isolate(saves_made())$n + 1L, held = names(refused)))
+    made <- shiny::isolate(saves_made())
+    made[[s$meta$study_id]] <- list(n = shiny::isolate(save_mark())$n + 1L, held = names(refused))
+    saves_made(made)
     # (the forms' Undo: back to the study as saved from now on)
     forms_rebase()
     # (the widths the save gave reports: drawn, but not others' changes)

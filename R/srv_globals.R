@@ -21,7 +21,7 @@ utils::globalVariables(c(
   "current_study", "data_choices", "data_counts", "data_files",
   "data_pill", "data_words", "data_words_list", "dataset_columns", "den_choices", "dirty",
   "discard_now", "forms_rebase",
-  "do_preview", "do_save", "save_next", "saves_made", "saved_since", "take_planner", "ds_sub", "exc_ver", "fig_ard_ui", "first_data",
+  "do_preview", "do_save", "save_next", "save_mark", "saved_since", "ds_sub", "exc_ver", "fig_ard_ui", "first_data",
   "first_subjects", "first_subjects_file", "fn_code", "fn_entries",
   "fn_label", "form_data", "go", "grids_drawn", "guarded", "has_study",
   "hdr_uid", "hdr_ver", "imp_row", "imp_study", "imp_ver", "input",

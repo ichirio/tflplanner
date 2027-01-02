@@ -1099,9 +1099,8 @@ ard_status <- function(study, from = c("working", "run")) {
       pth <- ok$path[i]
       r <- if (is.na(pth)) .ard_status_empty()[1L, ] else {
         # (the run's record does not read: any error is that)
-        if (is.null(seen[[pth]])) seen[[pth]] <<- tryCatch(
-          .read_ard_status(study, root = pth),
-          error = function(e) structure(.ard_status_empty(), unread = TRUE))
+        if (is.null(seen[[pth]])) seen[[pth]] <<- .run_ard_record(study, pth) %||%
+          structure(.ard_status_empty(), unread = TRUE)
         if (isTRUE(attr(seen[[pth]], "unread"))) lost[i] <<- TRUE
         root <- pth
         seen[[pth]][seen[[pth]]$output_id == id, , drop = FALSE][1L, ]
