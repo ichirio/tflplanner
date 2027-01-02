@@ -27,6 +27,8 @@ skip_if_quick()  # slow: it writes and opens the sample study (helper.R)
 dm <- "T-14-1-3"
 
 test_that("a save alone keeps the review's rows, and they are the ones made anew", {
+  # covr writes its counts into the library meanwhile, and the rules run again
+  skip_on_covr()
   s <- .rk_study()
   s$planner <- .set_report_info(s$planner, dm, "OUTPUT_LABEL", "Another label")
   s$planner <- set_ard_rows(s$planner, "populations", "",

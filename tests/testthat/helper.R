@@ -11,7 +11,7 @@ withr_tempdir <- function(env = parent.frame()) {
     }
     unlink(d, recursive = TRUE)
   }
-  do.call(on.exit, list(substitute(withr_defer()), add = TRUE), envir = env)
+  do.call(on.exit, list(substitute(withr_defer()), add = TRUE, after = FALSE), envir = env)
   d
 }
 
@@ -43,7 +43,7 @@ local_code_context <- function(env = parent.frame()) {
     .code_context$opts <- old$opts
     .code_context$root <- old$root
   }
-  do.call(on.exit, list(substitute(restore()), add = TRUE), envir = env)
+  do.call(on.exit, list(substitute(restore()), add = TRUE, after = FALSE), envir = env)
   invisible(old)
 }
 
