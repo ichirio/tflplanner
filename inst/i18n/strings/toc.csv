@@ -106,3 +106,5 @@
 "Use the TOC's text for everything edited here","ここで編集したものを全部 TOC の文にする"
 "left out of the report (a template line the TOC does not have)","帳票から外します（TOC に無いテンプレートの行）"
 "No analysis data made for the reports made from a template (theirs are the template's): %s.","テンプレートの帳票の解析データは作っていません（テンプレートのものを使います）：%s"
+"No such template, the report has none: %s.","TOC のテンプレート名がシリーズに無い帳票（テンプレートなしになります）：%s"
+"The template is for another type of report: %s.","TOC のテンプレートが別の種類用の帳票（テンプレートなしになります）：%s"

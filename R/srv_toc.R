@@ -275,7 +275,7 @@
               label = t("Report ID as printed (Table 14.1.1)"),
               phase = t("Phase"), topline = t("Topline flag"), sap_no = t("SAP number"),
               std_shell = t("Standard shell"), reference = t("Reference"),
-              shell = t("Shell sheet"), number = t("Number"))
+              shell = t("Shell sheet"), number = t("Number"), template = t("Template"))
     items <- c(tflspec::.toc_fields, intersect(.toc_extra_items, res$rule_set$map$item))
     choices <- c(stats::setNames("", t("(none)")), stats::setNames(h, h))
     miss <- attr(res$map, "missing") %||% character()
@@ -344,6 +344,9 @@
     show <- seq_len(min(nrow(r), if (isTRUE(input[[toc_id("show_all")]])) nrow(r) else 8L))
     titles <- vapply(r$titles, function(v) paste(v[!is.na(v)], collapse = " / "), "")
     shell <- ifelse(is.na(r$shell_sheet), "\u2014", paste0(r$shell_file, ": ", r$shell_sheet))
+    has_tpl <- .toc_has_item(res, "template")
+    sp <- toc_spec()
+    no_tpl <- if (has_tpl && !inherits(sp, "error")) .toc_no_template_lines(.toc_templates(rv$p, sp), t)
     shiny::div(
       class = "mb-2",
       shiny::h6(t("The reports")),
@@ -353,12 +356,14 @@
       shiny::tags$table(
         class = "table table-sm small",
         shiny::tags$thead(shiny::tags$tr(lapply(
-          t(c("Report ID (output_id)", "Phase", "Label", "Titles", "Shell", "Report sets")), shiny::tags$th))),
+          c(t(c("Report ID (output_id)", "Phase", "Label", "Titles", "Shell", "Report sets")),
+            if (has_tpl) t("Template")), shiny::tags$th))),
         shiny::tags$tbody(lapply(show, function(i) shiny::tags$tr(
           shiny::tags$td(r$output_id[i]),
           shiny::tags$td(if (is.na(r$phase[i])) "\u2014" else r$phase[i]),
           shiny::tags$td(.or_na(r$label[i], "")), shiny::tags$td(titles[i]),
-          shiny::tags$td(shell[i]), shiny::tags$td(.or_na(r$batches[i], "")))))),
+          shiny::tags$td(shell[i]), shiny::tags$td(.or_na(r$batches[i], "")),
+          if (has_tpl) shiny::tags$td(.or_na(r$template[i], "\u2014")))))),
       if (nrow(r) > 8L) shiny::checkboxInput(toc_id("show_all"), sprintf(t("Show all %d reports"), nrow(r)),
                                              isTRUE(input[[toc_id("show_all")]])),
       if (nrow(hand)) shiny::div(
@@ -368,6 +373,7 @@
       if (nrow(chk)) shiny::div(
         class = "small text-warning", shiny::span(class = "fw-bold", sprintf(t("Warnings (%d):"), nrow(chk))),
         " ", paste(chk$message, collapse = " \u00b7 ")),
+      lapply(no_tpl, function(s) shiny::div(class = "small text-warning", s)),
       if (nrow(res$notes)) shiny::div(class = "small text-muted", paste(
         # a way of making the IDs is said by its label
         sprintf(t(res$notes$template), toc_note_arg(res$notes$file), toc_note_arg(res$notes$sheet)),
@@ -502,7 +508,7 @@
     # (the report's title: t("Title") is the study's)
     info_lab <- c(OUTPUT_LABEL = t("Label"), OUTPUT_TITLE = t("Report title"),
                   OUTPUT_POPULATION = t("Analysis set text"), OUTPUT_SECTION = t("Section"),
-                  REPORT_LABEL = t("Report label"))
+                  REPORT_LABEL = t("Report label"), TEMPLATE = t("Template"))
     # an item edited here: the TOC's taken only when ticked (or all)
     choose <- function(input_id) {
       if (use_all) shiny::span(class = "text-primary", t("(the TOC's: all chosen above)"))
@@ -671,7 +677,12 @@
     set_lines <- .toc_set_lines(attr(p, "set_moved"), t)
     of_tpl <- attr(p, "of_template")
     left <- attr(p, "left")
-    if (!is.null(p)) attr(p, "made") <- attr(p, "set_moved") <- attr(p, "of_template") <- attr(p, "left") <- NULL
+    # (the names the TOC gave that are no template for their reports)
+    tpl_lines <- .toc_no_template_lines(attr(p, "no_template"), t)
+    if (!is.null(p)) {
+      attr(p, "made") <- attr(p, "set_moved") <- attr(p, "of_template") <- attr(p, "left") <-
+        attr(p, "no_template") <- NULL
+    }
     if (is.null(p)) return(toc_btn_ver(toc_btn_ver() + 1L))
     res <- toc_result()
     # the Topline batch into the report list's batches
@@ -726,7 +737,7 @@
       if (length(of_tpl)) shiny::tagList(shiny::br(), sprintf(
         t("No analysis data made for the reports made from a template (theirs are the template's): %s."),
         paste(of_tpl, collapse = ", "))),
-      lapply(set_lines, function(s) shiny::tagList(shiny::br(), s))))
+      lapply(c(set_lines, tpl_lines), function(s) shiny::tagList(shiny::br(), s))))
   })
   .srv_keep(environment())
 }

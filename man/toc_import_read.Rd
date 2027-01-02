@@ -47,7 +47,8 @@ wrong (\code{toc_problems()}).  Nothing is written.
 }
 \details{
 \code{toc_import_spec()} gives the reports as \code{\link[tflspec:tfl_read_toc]{tflspec::tfl_read_toc()}} gives
-a TOC, for \code{\link[=toc_changes]{toc_changes()}} and \code{\link[=toc_apply]{toc_apply()}}.
+a TOC, for \code{\link[=toc_changes]{toc_changes()}} and \code{\link[=toc_apply]{toc_apply()}}, with the names of the
+templates a \code{template} column gives (\code{\link[=toc_rules]{toc_rules()}}).
 
 What the user chose in the dialog (\code{choices}), else what the study's
 profile remembers (\code{profile}), wins over what is found: \code{rule_set},

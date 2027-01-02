@@ -51,8 +51,11 @@ analysis set (\verb{adsl_<set>}), found or made.}
 \value{
 The \code{tflplanner}, with attributes \code{made} (the analysis data
 made), \code{set_moved} and \code{of_template} (the reports made from a template,
-whose analysis data stay the template's), and \code{left} (\verb{<report>: <data>},
-data of all subjects the report's set was not put on).
+whose analysis data stay the template's), \code{left} (\verb{<report>: <data>},
+data of all subjects the report's set was not put on), and \code{no_template}
+(a data frame \code{output_id}, \code{given}, \code{template}, \code{why}: the reports left
+without a template, the TOC's name being none of the study's series
+(\code{"series"}) or for another type (\code{"kind"})).
 }
 \description{
 Adds the TOC's new reports (their type, program, file, titles and
@@ -67,6 +70,9 @@ those of its page style) that the footnotes do not have are left out of
 the report (\code{!unset}); a footnote equal to a template line is that line
 (blanks at the ends and case aside), not printed twice.  A report the TOC
 gives no footnote keeps its template's lines.
+A report with no template yet gets the one the TOC names for it (a
+template of the study's series, of the report's type): its first
+template.  One that has a template keeps its own.
 }
 \examples{
 # a home in the temporary folder: used in this R session only, nothing

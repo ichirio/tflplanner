@@ -64,15 +64,19 @@
           .usual_styles(o$kind, sub("/.*$", "", nm)))
 }
 
-# Has the report nothing to make it from yet: no template, and no data,
-# analysis or content of its own?
-.report_empty <- function(p, output_id) {
+# A report with nothing to make it from yet -- no template, and no data,
+# analysis or content of its own --, without its import's rows; NULL for
+# any other
+.empty_report <- function(p, output_id) {
   tp <- .tpl_from(p, output_id)
   if (is.null(tp) || !is.null(tp$name) || length(p$spec$outputs[[output_id]]$content) ||
-      !is.null(.ard_import_of(p, output_id))) return(FALSE)
+      !is.null(.ard_import_of(p, output_id))) return(NULL)
   o <- .o_without_toc_rows(p, output_id)
-  !length(o$data) && !length(o$ard)
+  if (!length(o$data) && !length(o$ard)) o
 }
+
+# Has the report nothing to make it from yet?
+.report_empty <- function(p, output_id) !is.null(.empty_report(p, output_id))
 
 # A report of style templates only given the template `name` (2-4-8-2),
 # written as a new report of it is.  Its label, page, own rows and cards stay,
@@ -83,16 +87,30 @@
   o <- p$spec$outputs[[output_id]]
   set <- .o_population(o, p$spec$study)
   given <- list()
-  if (.report_empty(p, output_id)) {
+  empty <- .empty_report(p, output_id)
+  if (!is.null(empty)) {
     if (identical(o$kind, "listing")) given$from <- .toc_dataset(p, output_id)
-    o <- .o_without_toc_rows(p, output_id)
+    o <- empty
   }
   o$template <- .new_template_output(output_id, o$kind, c(list(name = name), given), p$spec$study)$template
+  fixed <- .toc_first_count(p, output_id)
   p <- if (is.na(set)) .spec_set_output(p, output_id, o) else {
     .write_report_population(p, output_id, set, output = o)
   }
   own <- names(o$page$footnotes)
-  if (length(own)) for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
+  if (!length(own)) return(p)
+  # its own lines stand after the template's fixed ones, where the next TOC
+  # looks for them (a change of a fixed line the report had stays on it)
+  more <- .toc_first_count(p, output_id) - fixed
+  i <- grep("^[0-9]+$", own)
+  i <- i[as.integer(own[i]) > fixed]
+  if (more != 0L && length(i)) {
+    own[i] <- as.character(as.integer(own[i]) + more)
+    o <- p$spec$outputs[[output_id]]
+    names(o$page$footnotes) <- own
+    p <- .spec_set_output(p, output_id, o)
+  }
+  for (line in setdiff(.toc_template_footnotes(p, output_id)$line, own)) {
     p <- .pgs_set_line(p, output_id, "footnotes", line, omit = TRUE)
   }
   p
