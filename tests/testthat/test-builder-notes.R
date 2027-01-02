@@ -149,7 +149,7 @@ test_that("the builder's form: the Layers bar, the groups, the pages as fields, 
   })
 })
 
-test_that("a new table only drawn in the builder is no change: nothing saved until one is made (#417)", {
+test_that("a new table only drawn in the builder is no change; a save writes the cards as they are shown", {
   skip_on_cran()
   local_home()
   ard <- cards::ard_stack(cards::ADSL, .by = TRT01A, cards::ard_categorical(variables = SEX))
@@ -162,9 +162,12 @@ test_that("a new table only drawn in the builder is no change: nothing saved unt
     session$flushReact()
     # the description the builder shows is in the planner (its preview's)
     expect_true("table_plan" %in% .content_fns(.spec_output(rv$p, "T-NEW")$content))
-    # ... held: no change, saved as it was
+    # ... held: no change, the file as it was, until the study is saved
     expect_false(session$userData$dirty())
-    session$setInputs(save = 1)
     expect_identical(readLines(f), y0)
+    shown <- .content_fns(.spec_output(rv$p, "T-NEW")$content)
+    session$setInputs(save = 1)
+    expect_identical(.content_fns(.spec_output(open_study("BN")$planner, "T-NEW")$content), shown)
+    expect_false(session$userData$dirty())
   })
 })
