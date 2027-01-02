@@ -762,7 +762,7 @@
     msg <- t(switch(st,
       missing = "No file yet. Saving writes the program below.",
       current = "The saved program is the one below.",
-      todo = "The saved program is the one below (its data part is a TODO).",
+      todo = "The saved program is the one below (the report is not defined yet).",
       generated = "The definition has changed: saving rewrites the program as below (a program nobody edited follows the definition).",
       unwritten = "No program can be written from this definition: the saved one is of an earlier definition.",
       edited = "The saved program was edited by hand. Saving writes it again from the definition (the edited one is kept in programs/.edited/)."))

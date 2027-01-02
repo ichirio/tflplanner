@@ -124,7 +124,7 @@
 
 .status_labels <- c(
   "no program" = "Not written (save)", unsaved = "Unsaved (save)",
-  todo = "TODO (data part)", "not run" = "Not run", error = "Error",
+  todo = "Not defined yet (no analyses)", "not run" = "Not run", error = "Error",
   outdated = "Rerun needed", "not known" = "Its last run cannot be read", ok = "OK")
 
 #' Start the tflplanner app

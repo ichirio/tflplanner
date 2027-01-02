@@ -137,6 +137,7 @@ test_that("a record of before (the planner's rows in the key, with or without th
     .program_defs_put(dirname(f), stats::setNames(list(c(chk, now)), basename(f)))
     # today's record of another definition: the keys of before are not made
     expect_false(.program_def_current(f, chk, "2:another", stop("made")))
-    expect_identical(.program_state(p, "T-A", f), "current")
+    # (a table with no analyses: what it would be written as now, and not defined yet)
+    expect_identical(.program_state(p, "T-A", f), "todo")
   })
 })
