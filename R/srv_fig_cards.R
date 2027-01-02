@@ -93,9 +93,9 @@
       own <- .fig_items(content, fig$base)
       wait <- Filter(function(it) identical(it$rid, id) && identical(it$plot, fig$base$plot), shiny::isolate(fig_pend()))
       # (every value is this figure's own: the card's head says it, no field again)
-      lapply(c(lapply(own[.fig_added(own, fig$base)], function(it) c(unclass(it), list(present = TRUE))),
+      lapply(c(lapply(own[c(.fig_over(own, fig$base), .fig_added(own, fig$base))], function(it) c(unclass(it), list(present = TRUE))),
                lapply(wait, c, list(present = FALSE))),
-             function(it) c(it, list(path = paste0("fig:", it$id), arg_from = lapply(it$args, function(v) "own"))))
+             function(it) c(it, list(over = it$id %in% names(fig$base$tpl), path = paste0("fig:", it$id), arg_from = lapply(it$args, function(v) "own"))))
     }
     fig$rid <- id
     fig$n <- fig$n + 1L
@@ -200,6 +200,18 @@
     it$path <- fig$just_added <- paste0("fig:", it$id)
     it$from <- .fig_starter[[fn]] %||% list()
     fig_set(it, it$from, redraw = TRUE)
+  })
+  # a card in the place of one of the template's: its values, to be changed
+  shiny::observeEvent(input$fig_over_pick, {
+    id <- as.character(input$fig_over_pick)
+    .waiting_take(session)
+    shiny::req(identical(fig$rid, current()), id %in% names(fig$base$tpl), !id %in% .fig_ids(fig_now()))
+    x <- builder_guard(.fig_tpl_item(rv$p$spec$outputs[[fig$rid]], rv$p$spec$study, fig$base$plot, id))
+    shiny::req(x)
+    it <- list(id = id, fn = x$fn, path = paste0("fig:", id), when = x$when)
+    fig$just_added <- it$path
+    it$from <- x$args
+    fig_set(it, x$args, redraw = TRUE)
   })
   shiny::observeEvent(input$b_card_remove, {
     it <- fig_item(input$b_card_remove$path)

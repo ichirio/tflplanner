@@ -64,7 +64,8 @@
 # figure of one plot without a name), `layout` the template's arrangement of
 # its plots (its arguments; NULL: none, or one plot only), `ids` that plot's items' ids, `fns` its functions that one more takes
 # the place of, `once` those that are drawn twice or stop the figure when added
-# again; NULL where a card cannot be added: the report's content is its own R,
+# again, `tpl` its items the report's can take the place of (functions, by id);
+# NULL where a card cannot be added: the report's content is its own R,
 # or its template does not give a plot's items (a function that draws it)
 .fig_base <- function(o, study, part = NULL) {
   if (inherits(o$content, "tfl_r")) return(NULL)
@@ -87,7 +88,16 @@
   adds <- kinds %in% "ggsurvfit_layer" |
     kinds %in% "layer" & !vapply(fns, function(f) identical(.schema_entry_of(f)$package, "ggplot2"), NA)
   list(plots = plots, plot = if (length(named)) plots[[at]], layout = layout, ids = ids[nzchar(ids)],
-       fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]))
+       fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]),
+       tpl = stats::setNames(fns, ids)[nzchar(ids) & kinds %in% .fig_kinds])
+}
+# The template's own item `id`, its arguments filled in for the report `o`: what
+# a card in its place starts with
+.fig_tpl_item <- function(o, study, plot, id) {
+  o$content <- NULL
+  x <- .resolved_last(o, study)$content
+  if (!is.null(plot)) x <- Find(function(it) inherits(it, "tfl_plot") && identical(it$fn, plot), x)$items
+  Find(function(it) identical(it$id, id), x)
 }
 
 # The card that arranges the plots, and what the page calls the whole figure
@@ -178,6 +188,11 @@
   which(vapply(content %||% list(), function(it) !isTRUE(it$id %in% base$ids) && .fig_kind(it$fn) %in% .fig_kinds, NA))
 }
 
+# ... those in the place of one of the template's: the same id and function
+.fig_over <- function(content, base) {
+  which(vapply(content %||% list(), function(it) isTRUE(it$id %in% names(base$tpl)) && identical(base$tpl[[it$id]], it$fn), NA))
+}
+
 # an id no other item has: geom_vline_1, geom_vline_2 ...
 .fig_new_id <- function(fn, taken) {
   k <- 1L
@@ -250,10 +265,14 @@
       cid(it$path), it$fn, .verb_meaning(it$fn), from = if (whole && !it$present) "template" else "own",
       switchable = FALSE, revert = whole && it$present,
       body = bodies[[k]], summary = .fig_summary(it, lang), path = it$path, lang = lang,
-      tools = if (whole) "r" else c("up", "down", "r", "remove"),
+      tools = if (whole) "r" else c(if (!isTRUE(it$over)) c("up", "down"), "r", "remove"),
       own_label = if (isTRUE(it$present)) "This figure", empty = if (!whole && !isTRUE(it$present)) "Not written yet",
       new = identical(it$path, new))
   })
+  over <- vapply(items, function(it) isTRUE(it$over), NA)
+  sep <- function(label, note) shiny::div(
+    class = "rp-card-sep", shiny::tags$span(class = "rp-card-sep-label", t(label)),
+    shiny::tags$span(class = "rp-card-sep-note", t(note)))
   shiny::div(
     class = "rp-builder-cards rp-fig-cards mt-3",
     if (length(left)) shiny::div(
@@ -263,11 +282,11 @@
           .item_summary(it, lang = lang)))),
       .btn("fig_left_out", t("Take them out"), class = "btn-sm btn-outline-secondary")),
     if (!is.null(base$layout)) .fig_parts_ui(base, whole, lang),
-    if (!whole) shiny::div(
-      class = "rp-card-sep",
-      shiny::tags$span(class = "rp-card-sep-label", t("Cards added")),
-      shiny::tags$span(class = "rp-card-sep-note", t("Laid on the template's figure, in this order."))),
-    cards, if (!whole) .fig_add_menu(base, lang))
+    if (any(over)) list(sep("Cards replaced",
+                            "The template's fields do not reach them. Remove: the template's again."),
+                        cards[over]),
+    if (!whole) sep("Cards added", "Laid on the template's figure, in this order."),
+    cards[!over], if (!whole) .fig_add_menu(base, lang, had = vapply(items[over], function(it) it$id, "")))
 }
 # ... which plot's cards they are: the whole figure, or a plot by its name
 .fig_parts_ui <- function(base, whole, lang = "en") {
@@ -307,10 +326,12 @@
     onclick = "event.preventDefault(); Shiny.setInputValue('fig_add_pick', this.dataset.fn, {priority: 'event'})",
     builder_label(.verb_meaning(fn), fn, "fn", lang)))
 }
-.fig_add_menu <- function(base, lang = "en") {
+# `had`: the template's items a card stands in the place of already
+.fig_add_menu <- function(base, lang = "en", had = character()) {
   t <- function(x) tr(x, lang)
   head <- function(x) shiny::tags$li(shiny::tags$h6(class = "dropdown-header", t(x)))
   more <- setdiff(base$fns, .fig_usual)
+  tpl <- base$tpl[setdiff(names(base$tpl), had)]
   shiny::div(
     class = "dropdown rp-add-menu mt-2",
     shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary dropdown-toggle",
@@ -323,7 +344,14 @@
                                                       placeholder = t("Search all by name or meaning"))),
       shiny::tags$li(shiny::uiOutput("fig_add_hits")),
       head("Often used"), lapply(.fig_usual, .fig_add_item, lang = lang),
-      if (length(more)) list(head("Of the template's figure: one more, after it"), lapply(more, .fig_add_item, lang = lang))))
+      if (length(more)) list(head("Of the template's figure: one more, after it"), lapply(more, .fig_add_item, lang = lang)),
+      # (the last choice: one more card keeps the template's)
+      if (length(tpl)) shiny::tags$li(shiny::tags$details(
+        class = "px-3 rp-fig-over", shiny::tags$summary(class = "small text-muted", t("Replace a card of the template")),
+        shiny::tags$ul(class = "list-unstyled mb-0", lapply(names(tpl), function(id) shiny::tags$li(shiny::tags$a(
+          href = "#", class = "dropdown-item", `data-id` = id,
+          onclick = "event.preventDefault(); Shiny.setInputValue('fig_over_pick', this.dataset.id, {priority: 'event'})",
+          builder_label(.verb_meaning(tpl[[id]]), tpl[[id]], "fn", lang), " ", shiny::tags$span(class = "small text-muted", id)))))))))
 }
 # ... what the search found: the first 12, and how many more there are; not
 # what the template's figure has and can have only once (`once`)

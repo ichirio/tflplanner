@@ -372,3 +372,40 @@ test_that("a KM figure changed to a box plot on the screen: its cards come along
     expect_no_match(html(), "fig_left_out", fixed = TRUE)
   })
 })
+
+test_that("a card in the place of the template's: it starts with the template's values, and Remove gives the template's back", {
+  skip_on_cran()
+  fc <- fc_study()
+  shiny::testServer(server_for(fc$study$meta$study_id), {
+    rv <- session$userData$rv
+    press <- function(...) suppressWarnings(suppressMessages(session$setInputs(...)))
+    html <- function() output$fig_cards_form$html
+    drawn <- function() {
+      r <- suppressWarnings(.resolved_last(rv$p$spec$outputs[[fc$KM]], rv$p$spec$study))$content
+      list(ids = .fig_ids(r), y = Find(function(i) identical(i$id, "y_scale"), r)$args)
+    }
+    press(nav = "make", target = fc$KM, step = "data", content_nav = "content")
+    expect_match(html(), "data-id=\"y_scale\"", fixed = TRUE)
+    was <- drawn()
+    press(fig_over_pick = "y_scale")
+    expect_identical(.fig_ids(fc_content(rv$p, fc$KM)), "y_scale")
+    # the figure is the same one: the values, and the card's place among the template's
+    expect_identical(drawn(), was)
+    expect_match(html(), "fig:y_scale", fixed = TRUE)
+    expect_no_match(html(), "data-id=\"y_scale\"", fixed = TRUE)
+    press(b_card_r = list(path = "fig:y_scale", t = 1))
+    press(b_r_text = "breaks = c(0, 0.5, 1)", b_r_ok = 1)
+    expect_identical(drawn()$ids, was$ids)
+    expect_identical(as.numeric(unlist(drawn()$y$breaks)), c(0, 0.5, 1))
+    # one more card beside it, then the template's again
+    press(fig_add_pick = "labs")
+    press(b_card_remove = list(path = "fig:y_scale", t = 2))
+    expect_identical(drawn(), was)
+    expect_match(html(), "data-id=\"y_scale\"", fixed = TRUE)
+    press(b_card_undo = 1)
+    expect_identical(as.numeric(unlist(drawn()$y$breaks)), c(0, 0.5, 1))
+    # no id that the template's figure has not
+    press(fig_over_pick = "no_such")
+    expect_identical(.fig_ids(fc_content(rv$p, fc$KM)), "y_scale")
+  })
+})
