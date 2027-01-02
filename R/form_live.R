@@ -135,9 +135,11 @@
   if (identical(x0, x1)) return(now)
   if (identical(now, x1)) return(x0)
   map <- function(x) is.null(x) || (is.list(x) && !is.null(names(x)) && !inherits(x, c("tfl_r", "tfl_unset")))
-  # (an item's name: its `id:`; a dataset of the study's catalogue, its `dataset:`)
+  # (an item's name: its `id:`; a dataset of the study's catalogue, its `dataset:`;
+  # a card of the content, its function)
   ids <- function(x) vapply(x %||% list(), function(e) {
-    if (is.na(i <- .item_id(e)) && is.list(e) && is.character(e[["dataset"]])) e[["dataset"]][1L] else i
+    if (!is.na(i <- .item_id(e)) || !is.list(e)) return(i)
+    Find(is.character, e[c("dataset", "fn")])[1L] %||% NA_character_
   }, "")
   items <- function(x) is.null(x) || (is.list(x) && is.null(names(x)) && !anyNA(ids(x)) && !anyDuplicated(ids(x)))
   if (!is.null(now) && map(now) && map(x0) && map(x1)) {

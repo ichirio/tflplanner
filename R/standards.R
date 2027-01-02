@@ -264,7 +264,8 @@
 # sheets named by the output number)
 .toc_map_builtin <- function() {
   std_items <- c("output_id", "type", "title", "population", "footnote",
-                 "program", "file", "note", "section", "datasets", "label")
+                 "program", "file", "note", "section", "datasets", "label",
+                 "template")
   std_cols <- c("Output ID | Output | Output No. | No. | Number | TLF ID | TFL ID | ID",
                 "Type | Kind | Output Type",
                 "Title | Title 1 | Title 2 | Title 3 | Title 4",
@@ -275,7 +276,8 @@
                 "Note | Notes | Comment | Comments",
                 "Section | Heading | Section Heading",
                 "Datasets | Dataset | Data | Source Data | Input Data | ADaM",
-                "Label | Output Label | Display ID | Table Number")
+                "Label | Output Label | Display ID | Table Number",
+                "Template | Template Name | TFL Template")
   two_items <- c(std_items, "phase", "topline", "sap_no", "std_shell",
                  "reference", "shell")
   two_cols <- c(
@@ -285,6 +287,7 @@
     "Title | Title1 | Title2 | Title3 | Title4 | Title 1 | Title 2 | Title 3 | Title 4",
     std_cols[4:10],
     "Label | Output Label | Display ID",
+    std_cols[12],
     "g- | Phase | Phases | Part",
     "Topline | Top-line | TL | Topline Flag",
     "SAP NO. | SAP No | SAP Section | SAP",
@@ -332,7 +335,7 @@
         "the code written where a report says none: table_data (its rows of the study ARD), table_process (normalize, rework), figure_plot, setup; {OUTPUT_ID} {ARD} {ARD_PROGRAM} {PROGRAM} {STUDY_ID} are filled in",
         "not used: the code every program of a new study runs first is setup_code.yml of the study's series. Lines changed here belong there (a new study says so once)",
         "the listing types a listing may use (rtfreporter's)",
-        "a TOC in the company's layout: for each rule set (blank: standard) and item (output_id, type, title, population, footnote, program, file, note, section, datasets, label; phase, topline, sap_no, std_shell, reference, shell, number), the column names it may have, | between them; an item with no column in a TOC is skipped",
+        "a TOC in the company's layout: for each rule set (blank: standard) and item (output_id, type, title, population, footnote, program, file, note, section, datasets, label, template; phase, topline, sap_no, std_shell, reference, shell, number), the column names it may have, | between them; an item with no column in a TOC is skipped",
         "the TOC rule sets, a row a set (blank: the default): sheet_names and topline_sheet_names (the TOC's and the Topline sheet's names, * a wildcard), header_rows (rows scanned for the header), phase_values (both=1,2 | ph1=1 | ph2=2), phase_blank (none / all / a value), number_suffix and title_suffix (a phase's, | between), title_line (1, 2, last), topline_values, topline_batch, shell_phase_suffix (-1 | -2), id_rule (column / normalised / type_number / title; blank: the one that gives unique IDs), id_pattern ({type}.{number}, {TYPE}-{number-}), type_from (column / id / title)",
         "the company's words for the ARD form's function search, added to tflplanner's: fn (cards::ard_tabulate, cardx::ard_stats_t_test, a method keyword), lang (en / ja / sas / r), keyword, rank (1 the function for the word, 2 related, 3 near: say why in the notes), note_ja, note_en, args (the arguments the word means, which the form can start from: method = \"glm\", exponentiate = TRUE); empty by default",
         "the populations (population flags) the company may use, its own too: id, dataset, condition, label (note); a new study gets them all, and a report's set chosen (the TOC's, in the data step) makes its analysis data (adsl_<set>)",
@@ -355,7 +358,7 @@
         "\u5e33\u7968\u304c\u4f55\u3082\u66f8\u304b\u306a\u3044\u3068\u304d\u306e\u30b3\u30fc\u30c9\uff1atable_data\uff08ARD \u304b\u3089\u306e\u53d6\u5f97\uff09\u3001table_process\uff08normalize\u30fb\u52a0\u5de5\uff09\u3001figure_plot\u3001setup",
         "\u4f7f\u3044\u307e\u305b\u3093: \u65b0\u3057\u3044\u8a66\u9a13\u306e\u3069\u306e\u30d7\u30ed\u30b0\u30e9\u30e0\u3082\u6700\u521d\u306b\u52d5\u304b\u3059\u30b3\u30fc\u30c9\u306f\u3001\u8a66\u9a13\u306e\u30b7\u30ea\u30fc\u30ba\u306e setup_code.yml \u3067\u3059\u3002\u3053\u3053\u3067\u5909\u3048\u305f\u884c\u306f\u3001\u305d\u3053\u306b\u66f8\u3044\u3066\u304f\u3060\u3055\u3044\uff08\u65b0\u3057\u3044\u8a66\u9a13\u3092\u4f5c\u308b\u6642\u306b\u4e00\u5ea6\u3060\u3051\u77e5\u3089\u305b\u307e\u3059\uff09",
         "Listing \u306e\u7a2e\u985e\uff08rtfreporter \u306e\u3082\u306e\uff09",
-        "\u81ea\u793e\u69d8\u5f0f\u306e TOC\uff1a\u30eb\u30fc\u30eb\u30bb\u30c3\u30c8\uff08\u7a7a\u6b04\u306f standard\uff09\u3068\u9805\u76ee\uff08output_id\u3001type\u3001title\u3001population\u3001footnote\u3001program\u3001file\u3001note\u3001section\u3001datasets\u3001label\u3001phase\u3001topline\u3001sap_no\u3001std_shell\u3001reference\u3001shell\u3001number\uff09\u3054\u3068\u306e\u5217\u540d\u306e\u5019\u88dc\uff08| \u533a\u5207\u308a\uff09\u3002TOC \u306b\u5217\u306e\u306a\u3044\u9805\u76ee\u306f\u4f7f\u308f\u306a\u3044",
+        "\u81ea\u793e\u69d8\u5f0f\u306e TOC\uff1a\u30eb\u30fc\u30eb\u30bb\u30c3\u30c8\uff08\u7a7a\u6b04\u306f standard\uff09\u3068\u9805\u76ee\uff08output_id\u3001type\u3001title\u3001population\u3001footnote\u3001program\u3001file\u3001note\u3001section\u3001datasets\u3001label\u3001template\u3001phase\u3001topline\u3001sap_no\u3001std_shell\u3001reference\u3001shell\u3001number\uff09\u3054\u3068\u306e\u5217\u540d\u306e\u5019\u88dc\uff08| \u533a\u5207\u308a\uff09\u3002TOC \u306b\u5217\u306e\u306a\u3044\u9805\u76ee\u306f\u4f7f\u308f\u306a\u3044",
         "TOC \u306e\u30eb\u30fc\u30eb\u30bb\u30c3\u30c8\uff081 \u884c 1 \u30bb\u30c3\u30c8\u3001\u7a7a\u6b04\u306f\u65e2\u5b9a\u5024\uff09\uff1asheet_names \u3068 topline_sheet_names\uff08TOC \u3068 Topline \u30b7\u30fc\u30c8\u306e\u540d\u524d\u3001* \u306f\u30ef\u30a4\u30eb\u30c9\u30ab\u30fc\u30c9\uff09\u3001header_rows\uff08\u898b\u51fa\u3057\u884c\u3092\u63a2\u3059\u884c\u6570\uff09\u3001phase_values\uff08both=1,2 | ph1=1 | ph2=2\uff09\u3001phase_blank\uff08none / all / \u5024\uff09\u3001number_suffix \u3068 title_suffix\uff08\u76f8\u3054\u3068\u3001| \u533a\u5207\u308a\uff09\u3001title_line\uff081\u30012\u3001last\uff09\u3001topline_values\u3001topline_batch\u3001shell_phase_suffix\uff08-1 | -2\uff09\u3001id_rule\uff08column / normalised / type_number / title\u3001\u7a7a\u6b04\u306f ID \u304c\u4e00\u610f\u306b\u306a\u308b\u3082\u306e\uff09\u3001id_pattern\uff08{type}.{number}\u3001{TYPE}-{number-}\uff09\u3001type_from\uff08column / id / title\uff09",
         "\u4f1a\u793e\u72ec\u81ea\u306e\u8a00\u8449\uff08ARD \u753b\u9762\u306e\u95a2\u6570\u691c\u7d22\uff09\u3002tflplanner \u306e\u8f9e\u66f8\u306b\u8db3\u3059\uff1afn\uff08cards::ard_tabulate \u306a\u3069\u3001\u307e\u305f\u306f\u624b\u6cd5\u30ad\u30fc\u30ef\u30fc\u30c9\uff09\u3001lang\uff08en / ja / sas / r\uff09\u3001keyword\u3001rank\uff081 \u672c\u547d\u30fb2 \u95a2\u9023\u30fb3 \u8fd1\u3044\u3082\u306e\uff1d\u6ce8\u8a18\u306b\u7406\u7531\uff09\u3001note_ja\u3001note_en\u3001args\uff08\u305d\u306e\u8a00\u8449\u304c\u610f\u5473\u3059\u308b\u5f15\u6570\u3002\u753b\u9762\u306e\uff3b\u3053\u306e\u8a2d\u5b9a\u3067\u59cb\u3081\u308b\uff3d\u3067\u4f7f\u3046\uff09\u3002\u65e2\u5b9a\u306f\u7a7a",
         "\u4f1a\u793e\u3067\u4f7f\u3046\u53ef\u80fd\u6027\u306e\u3042\u308b\u89e3\u6790\u5bfe\u8c61\u96c6\u56e3\uff08\u96c6\u56e3\u30d5\u30e9\u30b0\u3002\u72ec\u81ea\u306e\u3082\u306e\u3082\uff09\uff1aID\u30fb\u30c7\u30fc\u30bf\u30bb\u30c3\u30c8\u30fb\u6761\u4ef6\u30fb\u30e9\u30d9\u30eb\uff08note\uff09\u3002\u65b0\u3057\u3044\u8a66\u9a13\u306b\u3059\u3079\u3066\u5199\u308a\u3001\u5e33\u7968\u306e\u96c6\u56e3\u3092\u9078\u3076\u3068\uff08TOC\u30fb\u89e3\u6790\u30c7\u30fc\u30bf\u306e\u30b9\u30c6\u30c3\u30d7\uff09\u305d\u306e\u96c6\u56e3\u306e\u89e3\u6790\u30c7\u30fc\u30bf\uff08adsl_<\u96c6\u56e3>\uff09\u304c\u4f5c\u3089\u308c\u308b",
