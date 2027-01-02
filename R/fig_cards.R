@@ -59,20 +59,24 @@
 
 # ---- the report's own items ------------------------------------------------------
 
-# What the cards of a figure are made from: `plot` the template's plot they are
-# laid on, by its name (its first one; NULL: a figure of one plot without a
-# name), `ids` that plot's items' ids, `fns` its functions that one more takes
+# What the cards of a figure are made from: `plots` the names of the template's
+# plots, `plot` the one they are laid on (`part`, else its first one; NULL: a
+# figure of one plot without a name), `layout` the template's arrangement of
+# its plots (its arguments; NULL: none, or one plot only), `ids` that plot's items' ids, `fns` its functions that one more takes
 # the place of, `once` those that are drawn twice or stop the figure when added
 # again; NULL where a card cannot be added: the report's content is its own R,
 # or its template does not give a plot's items (a function that draws it)
-.fig_base <- function(o, study) {
+.fig_base <- function(o, study, part = NULL) {
   if (inherits(o$content, "tfl_r")) return(NULL)
   o$content <- NULL
   # safe: a template that cannot be read is said by the template's own card, above these
   r <- tryCatch(.resolved_last(o, study), error = function(e) NULL)
   if (is.null(r) || inherits(r$content, "tfl_r")) return(NULL)
   named <- Filter(function(it) inherits(it, "tfl_plot"), r$content)
-  items <- if (length(named)) named[[1L]]$items else r$content
+  plots <- vapply(named, function(it) it$fn, "")
+  at <- if (isTRUE(part %in% plots)) match(part, plots) else 1L
+  items <- if (length(named)) named[[at]]$items else r$content
+  layout <- if (length(plots) > 1L) Find(function(it) identical(it$fn, .fig_layout_fn), r$content)$args
   kinds_of <- function(x) vapply(x, function(it) .fig_kind(it$fn %||% ""), "")
   kinds <- kinds_of(items)
   if (!"rtfplot" %in% vapply(r$content, function(it) it$fn %||% "", "") || !any(kinds %in% "plot") ||
@@ -82,8 +86,38 @@
   # (ggplot2's own layers can be laid as often as wanted)
   adds <- kinds %in% "ggsurvfit_layer" |
     kinds %in% "layer" & !vapply(fns, function(f) identical(.schema_entry_of(f)$package, "ggplot2"), NA)
-  list(plot = if (length(named)) named[[1L]]$fn, plots = vapply(named, function(it) it$fn, ""), ids = ids[nzchar(ids)],
+  list(plots = plots, plot = if (length(named)) plots[[at]], layout = layout, ids = ids[nzchar(ids)],
        fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]))
+}
+
+# The card that arranges the plots, and what the page calls the whole figure
+.fig_layout_fn <- "wrap_plots"
+.fig_whole <- ".whole"
+# The report's own arguments of it, and its content with them: of `args` (the
+# card's) only what is another than the template's, one taken away `!unset` (the
+# plots: the template's again, as an arrangement of none stops)
+.fig_layout_at <- function(content) which(vapply(content %||% list(), function(it) identical(it$fn, .fig_layout_fn), NA))[1L]
+.fig_layout_own <- function(content) {
+  k <- .fig_layout_at(content)
+  if (!is.na(k)) content[[k]]$args %||% list()
+}
+.fig_layout_with <- function(content, layout, args) {
+  own <- args[!mapply(.same_value, args, layout[names(args)])]
+  if (!length(unlist(own$plots))) own$plots <- NULL
+  for (a in setdiff(names(layout), c(names(args), "plots"))) own[[a]] <- tflspec::tfl_unset()
+  k <- .fig_layout_at(content)
+  it <- if (length(own)) list(tflspec::tfl_item(.fig_layout_fn, own))
+  if (is.na(k)) return(c(content, it))
+  append(content[-k], it, k - 1L)
+}
+# its card: the template's arguments with the report's over them
+.fig_layout_item <- function(content, layout) {
+  own <- .fig_layout_own(content)
+  args <- layout
+  for (a in names(own)) args[[a]] <- if (!inherits(own[[a]], "tfl_unset")) own[[a]]
+  list(fn = .fig_layout_fn, id = .fig_layout_fn, path = paste0("fig:", .fig_layout_fn), args = args, own_args = own,
+       own_word = "This figure", present = length(own) > 0L,
+       arg_from = lapply(stats::setNames(nm = names(args)), function(a) if (a %in% names(own)) "own" else "template"))
 }
 
 # The report's items on that plot, each with an id, and its content with them
