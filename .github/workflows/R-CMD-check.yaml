@@ -88,13 +88,15 @@ jobs:
           - {os: ubuntu-latest,  r: 'release'}
           - {os: ubuntu-latest,  r: 'oldrel-1'}
           - {os: ubuntu-latest,  r: '4.3'}
-          # (the whole check three times, each with a third of the test files,
-          # by their minutes: with half of them it needed 5 h 33 min of the 6
-          # hours a job may run; the check named "macos-latest (release)" is
+          # (the whole check five times, each with a fifth of the test files,
+          # by their minutes: on 2027-01-01 a third of them needed more than the
+          # 6 hours a job may run; the check named "macos-latest (release)" is
           # the job `macos` below)
-          - {os: macos-latest,   r: 'release', part: '1/3'}
-          - {os: macos-latest,   r: 'release', part: '2/3'}
-          - {os: macos-latest,   r: 'release', part: '3/3'}
+          - {os: macos-latest,   r: 'release', part: '1/5'}
+          - {os: macos-latest,   r: 'release', part: '2/5'}
+          - {os: macos-latest,   r: 'release', part: '3/5'}
+          - {os: macos-latest,   r: 'release', part: '4/5'}
+          - {os: macos-latest,   r: 'release', part: '5/5'}
           - {os: windows-latest, r: 'release'}
 
     env:

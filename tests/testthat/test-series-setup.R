@@ -117,3 +117,12 @@ test_that("a study copied from another keeps that one's setup code", {
   b <- suppressMessages(create_study("ACME-2", series = "acme_v1", planner = a$planner))
   expect_true("own_line <- 2" %in% readLines(sset_company(b)))
 })
+
+test_that("the company's defaults are added to a study with no series set for the session", {
+  local_home()
+  withr::local_options(tflplanner.series = NULL)
+  s <- suppressMessages(create_study("SHIP-2", series = "tflspec_v1"))
+  x <- add_standard_defaults(s$planner, "SHIP-2")
+  expect_type(attr(x, "added"), "character")
+  expect_identical(output_ids(x), output_ids(s$planner))
+})
