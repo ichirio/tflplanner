@@ -141,20 +141,27 @@
   content
 }
 
-# The report after its template changed: what its cards laid on the one before,
-# a plot of a name this one has not or items beside the plots, on this one's
-# plot.  As it was where this template's figure takes no cards
-.fig_refit <- function(o, study) {
+# The report `o` after its template changed: the cards laid on the first plot
+# of the one before (`was`, by name) go to this one's.  What has no place here
+# is taken out: the cards of a plot this template has not, an arrangement of
+# plots it has not.  list(o, gone: their names).  As it was where this
+# template's figure takes no cards
+.fig_refit <- function(o, study, was = NULL) {
   base <- if (length(o$content)) .fig_base(o, study)
-  if (is.null(base)) return(o)
-  plot <- vapply(o$content, inherits, NA, "tfl_plot")
-  away <- vapply(o$content, function(it) !isTRUE(it$fn %in% base$plots), NA) &
-    (plot | !is.null(base$plot) & vapply(o$content, function(it) .fig_kind(it$fn) %in% .fig_kinds, NA))
-  if (!any(away)) return(o)
-  items <- unlist(lapply(o$content[away], function(it) if (inherits(it, "tfl_plot")) it$items else list(it)), recursive = FALSE)
-  content <- o$content[!away]
+  if (is.null(base)) return(list(o = o))
+  to <- vapply(o$content, function(it) {
+    if (inherits(it, "tfl_plot")) {
+      if (it$fn %in% base$plots) "stay" else if (identical(it$fn, was)) "move" else "gone"
+    } else if (identical(it$fn, .fig_layout_fn)) {
+      if (!is.null(base$layout) && all(unlist(it$args$plots) %in% base$plots)) "stay" else "gone"
+    } else if (!is.null(base$plot) && .fig_kind(it$fn) %in% .fig_kinds) "move" else "stay"
+  }, "")
+  if (all(to == "stay")) return(list(o = o))
+  items <- unlist(lapply(o$content[to == "move"], function(it) if (inherits(it, "tfl_plot")) it$items else list(it)), recursive = FALSE)
+  gone <- vapply(o$content[to == "gone"], function(it) it$fn, "")
+  content <- o$content[to == "stay"]
   o$content <- .fig_with(content, base, c(.fig_items(content, base), items))
-  o
+  list(o = o, gone = gone)
 }
 
 # the report's items that are cards of their own, by their place in its
@@ -225,24 +232,54 @@
 # ---- the page ------------------------------------------------------------------------
 
 # The cards and the menu.  `items`: each a list(id, path, fn, args, present);
-# `cid`: a card's input id of its path; `bodies`: their forms
-.fig_cards_ui <- function(items, bodies, cid, base, new = NULL, lang = "en") {
+# `cid`: a card's input id of its path; `bodies`: their forms; `whole`: the one
+# card is the arrangement's
+.fig_cards_ui <- function(items, bodies, cid, base, whole = FALSE, new = NULL, lang = "en") {
   t <- function(x) tr(x, lang)
   cards <- lapply(seq_along(items), function(k) {
     it <- items[[k]]
     builder_card(
-      cid(it$path), it$fn, .verb_meaning(it$fn), from = "own", switchable = FALSE, revert = FALSE,
+      cid(it$path), it$fn, .verb_meaning(it$fn), from = if (whole && !it$present) "template" else "own",
+      switchable = FALSE, revert = whole && it$present,
       body = bodies[[k]], summary = .fig_summary(it, lang), path = it$path, lang = lang,
-      tools = c("up", "down", "r", "remove"),
-      own_label = if (isTRUE(it$present)) "This figure", empty = if (!isTRUE(it$present)) "Not written yet",
+      tools = if (whole) "r" else c("up", "down", "r", "remove"),
+      own_label = if (isTRUE(it$present)) "This figure", empty = if (!whole && !isTRUE(it$present)) "Not written yet",
       new = identical(it$path, new))
   })
   shiny::div(
     class = "rp-builder-cards rp-fig-cards mt-3",
-    shiny::div(class = "rp-card-sep",
-               shiny::tags$span(class = "rp-card-sep-label", t("Cards added")),
-               shiny::tags$span(class = "rp-card-sep-note", t("Laid on the template's figure, in this order."))),
-    cards, .fig_add_menu(base, lang))
+    if (!is.null(base$layout)) .fig_parts_ui(base, whole, lang),
+    if (!whole) shiny::div(
+      class = "rp-card-sep",
+      shiny::tags$span(class = "rp-card-sep-label", t("Cards added")),
+      shiny::tags$span(class = "rp-card-sep-note", t("Laid on the template's figure, in this order."))),
+    cards, if (!whole) .fig_add_menu(base, lang))
+}
+# ... which plot's cards they are: the whole figure, or a plot by its name
+.fig_parts_ui <- function(base, whole, lang = "en") {
+  on <- if (whole) .fig_whole else base$plot
+  shiny::div(
+    class = "rp-fig-parts mb-2", shiny::tags$span(class = "small text-muted", tr("Cards of:", lang)),
+    lapply(c(.fig_whole, base$plots), function(p) shiny::tags$button(
+      type = "button", class = paste("btn btn-sm", if (identical(p, on)) "btn-primary" else "btn-outline-primary"),
+      `aria-pressed` = if (identical(p, on)) "true" else "false", `data-part` = p,
+      onclick = "Shiny.setInputValue('fig_part', this.dataset.part, {priority: 'event'})",
+      if (identical(p, .fig_whole)) tr("Whole figure", lang) else p)))
+}
+# ... a card's mark after an edit, and Revert beside the arrangement's own
+.fig_mark <- function(it, id, lang = "en") {
+  if (identical(it$fn, .fig_layout_fn)) {
+    if (!it$present) return(from_badge("template", lang))
+    return(shiny::tagList(from_badge("own", lang, own = "This figure"), .card_revert(id, lang)))
+  }
+  if (it$present) from_badge("own", lang, own = "This figure") else
+    shiny::tags$span(class = "rp-badge rp-badge-absent", tr("Not written yet", lang))
+}
+# ... and the marks of its fields, by argument
+.fig_field_marks <- function(it, lang = "en") {
+  lapply(stats::setNames(nm = setdiff(.schema_entry_of(it$fn)$visible, "...")), function(a) {
+    if (a %in% names(it$args)) as.character(from_badge(it$arg_from[[a]], lang, own = it$own_word)) else ""
+  })
 }
 # ... a card's line: what it still needs, else its values
 .fig_summary <- function(it, lang = "en") {
@@ -292,5 +329,6 @@
 .rp-fig-menu { min-width: 24em; max-height: 60vh; overflow-y: auto; }
 .rp-fig-menu.rp-finding > li:nth-child(n+3) { display: none; }
 .rp-fig-menu .form-group { margin-bottom: .25rem; }
+.rp-fig-parts { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
 .rp-fig-cards .rp-group-row > .rp-group-cell { flex: 1 1 15em; }
 "

@@ -133,9 +133,10 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
   # (a list whose entries are not each one plain value -- plan_titles(pages
   # = ), a page a list of lines -- cannot be a select of entries: shown as
   # its R, so that nothing of it is lost)
-  if (kind %in% c("list", "pick_many") && is.list(value) && !inherits(value, c("tfl_r", "tfl_unset")) &&
-        !all(vapply(value, function(x) is.atomic(x) && length(x) == 1L, NA))) {
-    value <- tflspec::tfl_r(.arg_to_r(value))
+  # (... and a list of plain values -- a file's [1, 0.2], a whole number and
+  # one that is not -- is its values)
+  if (kind %in% c("list", "pick_many") && is.list(value) && !inherits(value, c("tfl_r", "tfl_unset"))) {
+    value <- if (.is_plain_list(value)) unlist(value) else tflspec::tfl_r(.arg_to_r(value))
   }
   # (a value that is not one plain value in a field of one -- a call,
   # plan_style(border = rtf_border(...)), in its text field -- is shown as

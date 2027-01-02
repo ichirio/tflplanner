@@ -122,7 +122,20 @@
   if (!is.na(ints) && (!length(cols) || ints < min(cols)) && all(grepl("^[0-9]+$", v))) {
     return(as.integer(v))
   }
+  # (... and numbers are numbers, by the same rule: heights [1, 0.2])
+  nums <- match("list<number>", alts)
+  if (!is.na(nums) && (!length(cols) || nums < min(cols)) &&
+        all(grepl("^[-+]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][-+]?[0-9]+)?$", v))) {
+    return(as.numeric(v))
+  }
   v
+}
+
+# a list without names of one plain value each (a file's [1, 0.2], whose
+# numbers are of two kinds): the same as the vector of them
+.is_plain_list <- function(x) {
+  is.list(x) && !is.object(x) && length(x) > 0L && is.null(names(x)) &&
+    all(vapply(x, function(v) is.atomic(v) && !is.object(v) && length(v) == 1L, NA))
 }
 
 # two values the same (a number as a number: 30 and 30L; a check's FALSE
@@ -130,6 +143,8 @@
 .same_value <- function(a, b, logical = FALSE) {
   if (logical) return(isTRUE(as.logical(a)) == isTRUE(as.logical(b)))
   if (is.null(a) || is.null(b)) return(is.null(a) && is.null(b))
+  if (.is_plain_list(a)) a <- unlist(a)
+  if (.is_plain_list(b)) b <- unlist(b)
   if (is.numeric(a) && is.numeric(b)) return(isTRUE(all.equal(as.numeric(a), as.numeric(b))))
   identical(.arg_to_r(a), .arg_to_r(b))
 }
