@@ -106,9 +106,11 @@
   if (!length(unlist(own$plots))) own$plots <- NULL
   for (a in setdiff(names(layout), c(names(args), "plots"))) own[[a]] <- tflspec::tfl_unset()
   k <- .fig_layout_at(content)
-  it <- if (length(own)) list(tflspec::tfl_item(.fig_layout_fn, own))
-  if (is.na(k)) return(c(content, it))
-  append(content[-k], it, k - 1L)
+  it <- if (length(own)) tflspec::tfl_item(.fig_layout_fn, own)
+  if (is.na(k)) return(c(content, if (length(own)) list(it)))
+  # (what the card does not show stays: its `when:` and `id:`)
+  for (a in c("when", "id")) if (length(own)) it[[a]] <- content[[k]][[a]]
+  append(content[-k], if (length(own)) list(it), k - 1L)
 }
 # its card: the template's arguments with the report's over them
 .fig_layout_item <- function(content, layout) {
@@ -141,27 +143,33 @@
   content
 }
 
+# The items of the report's content that its template's figure has no place
+# for, by their place in it: the cards of a plot it has not (one switched off,
+# or another template's), items beside plots with a name, an arrangement it has
+# not or of plots it has not.  No card shows them: the page names them
+.fig_left <- function(content, base) {
+  which(vapply(content %||% list(), function(it) {
+    if (inherits(it, "tfl_plot")) return(!it$fn %in% base$plots)
+    if (identical(it$fn, .fig_layout_fn)) return(is.null(base$layout) || !all(unlist(it$args$plots) %in% base$plots))
+    !is.null(base$plot) && .fig_kind(it$fn) %in% .fig_kinds
+  }, NA))
+}
 # The report `o` after its template changed: the cards laid on the first plot
-# of the one before (`was`, by name) go to this one's.  What has no place here
-# is taken out: the cards of a plot this template has not, an arrangement of
-# plots it has not.  list(o, gone: their names).  As it was where this
-# template's figure takes no cards
+# of the one before (`was`, by name; NULL: it had none) go to this one's.
+# NULL: this template does not say its figure yet (an argument still empty)
 .fig_refit <- function(o, study, was = NULL) {
-  base <- if (length(o$content)) .fig_base(o, study)
-  if (is.null(base)) return(list(o = o))
-  to <- vapply(o$content, function(it) {
-    if (inherits(it, "tfl_plot")) {
-      if (it$fn %in% base$plots) "stay" else if (identical(it$fn, was)) "move" else "gone"
-    } else if (identical(it$fn, .fig_layout_fn)) {
-      if (!is.null(base$layout) && all(unlist(it$args$plots) %in% base$plots)) "stay" else "gone"
-    } else if (!is.null(base$plot) && .fig_kind(it$fn) %in% .fig_kinds) "move" else "stay"
-  }, "")
-  if (all(to == "stay")) return(list(o = o))
-  items <- unlist(lapply(o$content[to == "move"], function(it) if (inherits(it, "tfl_plot")) it$items else list(it)), recursive = FALSE)
-  gone <- vapply(o$content[to == "gone"], function(it) it$fn, "")
-  content <- o$content[to == "stay"]
-  o$content <- .fig_with(content, base, c(.fig_items(content, base), items))
-  list(o = o, gone = gone)
+  base <- .fig_base(o, study)
+  if (is.null(base)) return(NULL)
+  left <- .fig_left(o$content, base)
+  move <- left[vapply(o$content[left], function(it) {
+    if (inherits(it, "tfl_plot")) identical(it$fn, was) else !identical(it$fn, .fig_layout_fn)
+  }, NA)]
+  if (length(move)) {
+    items <- unlist(lapply(o$content[move], function(it) if (inherits(it, "tfl_plot")) it$items else list(it)), recursive = FALSE)
+    content <- o$content[-move]
+    o$content <- .fig_with(content, base, c(.fig_items(content, base), items))
+  }
+  list(o = o, plot = base$plot)
 }
 
 # the report's items that are cards of their own, by their place in its
@@ -233,8 +241,8 @@
 
 # The cards and the menu.  `items`: each a list(id, path, fn, args, present);
 # `cid`: a card's input id of its path; `bodies`: their forms; `whole`: the one
-# card is the arrangement's
-.fig_cards_ui <- function(items, bodies, cid, base, whole = FALSE, new = NULL, lang = "en") {
+# card is the arrangement's; `left`: the report's items with no place in it
+.fig_cards_ui <- function(items, bodies, cid, base, whole = FALSE, new = NULL, lang = "en", left = NULL) {
   t <- function(x) tr(x, lang)
   cards <- lapply(seq_along(items), function(k) {
     it <- items[[k]]
@@ -248,6 +256,12 @@
   })
   shiny::div(
     class = "rp-builder-cards rp-fig-cards mt-3",
+    if (length(left)) shiny::div(
+      class = "alert alert-warning py-2 small", t("The template's figure has no place for these items of the report, and can stop on them:"),
+      shiny::tags$ul(class = "mb-1", lapply(left, function(it) shiny::tags$li(
+        shiny::tags$code(it$fn), " ", if (inherits(it, "tfl_plot")) paste(vapply(it$items, function(x) x$fn, ""), collapse = ", ") else
+          .item_summary(it, lang = lang)))),
+      .btn("fig_left_out", t("Take them out"), class = "btn-sm btn-outline-secondary")),
     if (!is.null(base$layout)) .fig_parts_ui(base, whole, lang),
     if (!whole) shiny::div(
       class = "rp-card-sep",

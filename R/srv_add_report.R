@@ -641,15 +641,11 @@
   tpl_write <- function(id, args, name = NULL, redraw = TRUE, population = NULL, edited = NULL) {
     fit <- .header_args_fitted(rv$p, id, args, name %||% .tpl_of(rv$p, id)$name)
     args <- fit$args
-    fitted <- NULL
     p2 <- guarded({
       full <- .report_is_full(rv$p, id)
       o <- .tpl_output(rv$p, id, args, name = name)
       if (full) o <- tflspec::tfl_report_params(o, rv$p$spec$study, params = "full")
-      if (!is.null(name) && identical(o$kind, "figure")) {
-        fitted <- .fig_refit(o, rv$p$spec$study, .fig_base(rv$p$spec$outputs[[id]], rv$p$spec$study)$plot)
-        o <- fitted$o
-      }
+      if (identical(o$kind, "figure")) o <- fig_refit(id, o, if (!is.null(name)) rv$p$spec$outputs[[id]])
       .write_report_population(rv$p, id, population, output = o)
     })
     if (is.null(p2)) return(invisible(FALSE))
@@ -657,10 +653,6 @@
     now <- .tpl_of(p2, id)
     for (a in union(names(was$args), names(now$args))) {
       if (!identical(was$args[[a]], now$args[[a]])) assign(paste(id, now$name, a), tpl_draws, envir = tpl_wrote)
-    }
-    if (length(fitted$gone)) {
-      notify(sprintf(t("The cards of %s have no place in this template's figure and are taken out."),
-                     paste(fitted$gone, collapse = ", ")), "warning")
     }
     if (length(fit$added)) notify(sprintf(t("The column header has a line for %s now."), paste(fit$added, collapse = ", ")))
     if (length(fit$removed)) {
