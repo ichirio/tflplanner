@@ -170,8 +170,9 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
     .field_frame(fid, arg, kind, def, fc, .field_control(kind, fid, arg, value, def, fc, p), st = st)
   }
   # (a call's form is made from its function's arguments, a study's own
-  # functions too: made each time)
-  if (identical(kind, "call") || length(.type_call_fn(type %||% ""))) return(make())
+  # functions too; a card whose inputs have new ids at each drawing would
+  # never find its own again: made each time)
+  if (!startsWith(fid, "tpl_") || identical(kind, "call") || length(.type_call_fn(type %||% ""))) return(make())
   # (`sources` is read by .field_prep() alone: what it gave is in `p`)
   .html_once(list(fid, arg, kind, def, fc[setdiff(names(fc), "sources")], p, st, .badge_files$tips), make)
 }
