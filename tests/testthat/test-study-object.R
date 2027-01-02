@@ -129,7 +129,7 @@ test_that("an entry nobody touched stays as it is: a population's where map, a c
     }))
     x
   }
-  f <- file.path(testthat::test_path("..", "..", "inst", "sample", "SAMPLE-01", "spec", "data.yml"))
+  f <- system.file("sample", "SAMPLE-01", "spec", "data.yml", package = "tflplanner", mustWork = TRUE)
   txt <- by_hand(readLines(f, encoding = "UTF-8", warn = FALSE))
   expect_true(all(c("      SAFFL: Y", "  # the subject-level data", "    label: Safety Analysis Set   # the SAP") %in% txt))
   s <- so_study(data = txt)
@@ -172,17 +172,33 @@ test_that("the ADaM levels' setting is the study's object: set, emptied, saved, 
 })
 
 test_that("the study's view facts are made from the object, and nobody in R/ assigns them", {
+  assigns <- "(\\$ard\\$(datasets|populations)|\\$ard\\[\\[\"(datasets|populations)\"\\]\\]|\\$study\\[\\[\"(treatment|rounding|adam_levels)[a-z_]*\"\\]\\]|\\$setup) *<-"
   src <- list.files(testthat::test_path("..", "..", "R"), "[.]R$", full.names = TRUE)
-  src <- src[!basename(src) %in% c("study_object.R")]
-  code <- unlist(lapply(src, function(f) {
-    x <- readLines(f, encoding = "UTF-8", warn = FALSE)
-    paste0(basename(f), ":", seq_along(x), ": ", x)
-  }))
-  code <- code[!grepl("^[^:]*:[0-9]+: *#", code)]
-  hit <- grepl("(\\$ard\\$(datasets|populations)|\\$ard\\[\\[\"(datasets|populations)\"\\]\\]|\\$study\\[\\[\"(treatment|rounding|adam_levels)[a-z_]*\"\\]\\]|\\$setup) *<-", code)
-  # (the view made from a state or a spec: read in, not a screen's write)
-  allowed <- "^(home|planner|study_merge|sample)[.]R:"
-  expect_identical(code[hit & !grepl(allowed, code)], character())
+  if (length(src)) {
+    src <- src[!basename(src) %in% c("study_object.R")]
+    code <- unlist(lapply(src, function(f) {
+      x <- readLines(f, encoding = "UTF-8", warn = FALSE)
+      paste0(basename(f), ":", seq_along(x), ": ", x)
+    }))
+    code <- code[!grepl("^[^:]*:[0-9]+: *#", code)]
+    hit <- grepl(assigns, code)
+    # (the view made from a state or a spec: read in, not a screen's write)
+    allowed <- "^(home|planner|study_merge|sample)[.]R:"
+    expect_identical(code[hit & !grepl(allowed, code)], character())
+  } else {
+    # (an installed package has no R/ sources: the same over the namespace's
+    # functions, the allowed files' ones by name)
+    # (covr puts its counters into them)
+    skip_on_covr()
+    ns <- asNamespace("tflplanner")
+    fns <- Filter(function(n) is.function(get(n, ns)), ls(ns, all.names = TRUE))
+    hit <- Filter(function(n) {
+      any(grepl(assigns, deparse(get(n, ns), width.cutoff = 500L)))
+    }, fns)
+    # (the one left: the sample study's files put in their place; named, so
+    # that a search which sees nothing fails)
+    expect_identical(unname(hit), ".sample_place_results")
+  }
 })
 
 test_that("after each kind of study edit the object is the one the files give, on a new study and on the sample", {
@@ -242,7 +258,7 @@ test_that("one title changed is the title's lines of the files that say it, and 
 })
 
 test_that("a new entry of a list goes before the blank lines at the list's end; the old lines stay", {
-  x <- readLines(testthat::test_path("..", "..", "inst", "sample", "SAMPLE-01", "spec", "data.yml"),
+  x <- readLines(system.file("sample", "SAMPLE-01", "spec", "data.yml", package = "tflplanner", mustWork = TRUE),
                  encoding = "UTF-8", warn = FALSE)
   at <- grep("^[a-z_]+:", x)
   i <- which(at == grep("^populations:", x))

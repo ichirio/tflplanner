@@ -34,6 +34,9 @@
 
 # the arguments a card never shows: the data the call is given
 .data_args <- c("x", "plan", ".plan", "data", "ard", "...")
+# (an added layer's or label's `x` is its place or its text, and a layer's
+# `data` its own: fields as any other)
+.data_args_of <- function(defs) if (any(defs$figure %in% c("layer", "labs"))) setdiff(.data_args, c("x", "data")) else .data_args
 
 # the function's own formals (rtfreporter's); NULL when it has none there
 .spec_fn_formals <- function(fn) {
@@ -149,7 +152,9 @@ spec_card_defs <- function(fn) {
     fo <- setdiff(fo, key)
     fo <- append(fo, key, after = match("...", fo))
   }
-  sch$formals <- setdiff(unique(c(fo, names(sch$args))), c("plan", ".plan", "..."))
+  # (a layer's needed aesthetics first: without them nothing is drawn)
+  fo <- unique(c(intersect(as.character(sch$aes_required), names(sch$args)), fo, names(sch$args)))
+  sch$formals <- setdiff(fo, c("plan", ".plan", "..."))
   # (no argument is read only: normalize_ard()'s hierarchy is a field too,
   # marked the ARD's while it says the same, warned when it does not)
   sch$fixed <- character()
@@ -200,7 +205,7 @@ spec_card_defs <- function(fn) {
 # others itself).
 spec_card_fields <- function(fn, item = list(), ard = character(), defs = spec_card_defs(fn),
                              only = NULL) {
-  fo <- setdiff(defs$formals, .data_args)
+  fo <- setdiff(defs$formals, .data_args_of(defs))
   if (!is.null(only)) fo <- fo[fo %in% only]
   fl <- .spec_fn_formals(fn)
   req <- names(fl)[vapply(fl, function(d) is.symbol(d) && !nzchar(as.character(d)), NA)]
@@ -389,7 +394,7 @@ spec_card <- function(id, fn, item = list(), ctx = list(), lang = "en",
 #' @noRd
 spec_card_read <- function(input, id, fn, ctx = list(), defs = spec_card_defs(fn)) {
   # (on the page: one of its main fields -- of all, for a function with none)
-  probe <- if (length(defs$visible)) defs$visible else setdiff(defs$formals, .data_args)
+  probe <- if (length(defs$visible)) defs$visible else setdiff(defs$formals, .data_args_of(defs))
   seen <- vapply(probe, function(k) {
     !is.null(.input_value(input, paste0(id, "__", k))) ||
       isTRUE(.input_value(input, paste0(id, "__", k, "__isr")))

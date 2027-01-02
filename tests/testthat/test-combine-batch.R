@@ -182,6 +182,9 @@ cb_readings <- function(expr) {
 }
 
 test_that("what a SPEC says of its reports is made once for one content: a run finds what was made from the study", {
+  # (covr writes what each process ran into the library: the package counts as
+  # changed then, and what was kept is rightly made again)
+  skip_on_covr()
   local_home()
   s <- cb_run("CB5")
   b <- "20260101_100000_report"
@@ -359,6 +362,9 @@ test_that("the Runs tab's dialog: what is kept is shown with it, no SPEC read an
 })
 
 test_that("the Runs tab's dialog with nothing kept: Combine can't be pressed till the lists are there; one process reads the SPEC", {
+  # (covr writes what each process ran into the library: the package counts as
+  # changed then, and what was kept is rightly made again)
+  skip_on_covr()
   local_home()
   s <- cb_run("CB8")
   shown <- NULL
