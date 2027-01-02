@@ -44,8 +44,8 @@
 
 # What the cards of a figure are made from: `ids` the template's items' ids,
 # `fns` its functions; NULL where a card cannot be added: the report's content is
-# its own R, or its template does not give one plot to lay them on (several put
-# together, or a function that makes the picture itself)
+# its own R, or its template does not give the items of one plot to lay them on
+# (several put together, or a function that draws the plot itself)
 .fig_base <- function(o, study) {
   if (inherits(o$content, "tfl_r")) return(NULL)
   o$content <- NULL
@@ -54,7 +54,7 @@
   if (is.null(r) || inherits(r$content, "tfl_r")) return(NULL)
   fns <- vapply(r$content, function(it) it$fn %||% "", "")
   kinds <- vapply(fns, .fig_kind, "")
-  if (!"rtfplot" %in% fns || any(kinds %in% "compose")) return(NULL)
+  if (!"rtfplot" %in% fns || !any(kinds %in% "plot") || any(kinds %in% "compose")) return(NULL)
   ids <- vapply(r$content, function(it) it$id %||% "", "")
   list(ids = ids[nzchar(ids)], fns = unique(fns[kinds %in% .fig_kinds]))
 }
