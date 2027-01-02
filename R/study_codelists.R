@@ -43,7 +43,9 @@
 #'   comes from: `"series"` (as the series has it), `"changed"` (the
 #'   series', written in the study), `"added"` (the study's own, no list of
 #'   the series) or `"define"` (read only); `used_by`, the reports that name
-#'   the list or take it by their variable's name, and `own_list`, the reports with a list of their own for the
+#'   the list or take it by their variable's name (attribute `unknown` of the
+#'   result: the reports whose program was not made yet, of which only those
+#'   that say so in their definition are counted), and `own_list`, the reports with a list of their own for the
 #'   variable (`" | "` between them; `NA`: none).
 #'   `study_codelist()`: a data frame, a row a value in the list's order:
 #'   `value`, `label`, and `in_series`, whether the series' list has the
@@ -78,6 +80,8 @@ study_codelists <- function(x) {
   # (the reports that take a list by their variable's name, without naming it: SR1546)
   taken <- .study_codelists(x)
   taken <- taken[taken$open %in% TRUE, , drop = FALSE]
+  # (and those whose program looked for it when it was made: a listing's columns)
+  asked <- .scl_asked(x)
   vars <- sp$study$adam_meta$variables
   in_define <- function(k) paste(vars$dataset[k], vars$variable[k], sep = ".")
   bar <- function(v) if (length(v)) paste(unique(v), collapse = " | ") else NA_character_
@@ -92,15 +96,67 @@ study_codelists <- function(x) {
     v <- lapply(unique(c(nm, stats::na.omit(used$variable))), function(k) {
       if (k %in% vars$variable) in_define(vars$variable %in% k) else k
     })
-    row(nm, bar(unlist(v)), length(lists[[i]]), from[i],
-        bar(c(used$output_id, taken$output_id[taken$variable == nm])),
-        bar(own$output_id[own$variable == nm]))
+    has_own <- own$output_id[own$variable == nm]
+    by_name <- if (from[i] != "series") setdiff(names(asked)[vapply(asked, function(a) nm %in% a, NA)], has_own)
+    by <- c(used$output_id, taken$output_id[taken$variable == nm], by_name)
+    row(nm, bar(unlist(v)), length(lists[[i]]), from[i], bar(intersect(c(names(asked), by), by)), bar(has_own))
   })
   rows <- c(rows, lapply(names(define), function(nm) {
     row(nm, bar(in_define(vars$codelist %in% nm)), length(define[[nm]]), "define")
   }))
   none <- row(character(), character(), integer(), character(), character(), character())
-  do.call(rbind, c(list(none), rows))
+  structure(do.call(rbind, c(list(none), rows)),
+            unknown = names(asked)[vapply(asked, function(a) is.null(a) || "*" %in% a, NA)])
+}
+
+# The study's lists each report's program looked for when it was last made, by
+# report in the TOC's order (.program_lists(); NULL: not made yet)
+.scl_asked <- function(p) {
+  ids <- p$outputs$output_id
+  asked <- function() lapply(stats::setNames(nm = ids), function(id) .program_lists(p, id))
+  if (is.null(p$spec$study$dir)) return(lapply(stats::setNames(nm = ids), function(id) NULL))
+  .with_study_context(p$spec$study$dir, asked())
+}
+
+# The variables a define's list can be written for as the study's: those it is
+# of that have no list of the study's own
+.scl_define_vars <- function(p, name) {
+  v <- p$spec$study$adam_meta$variables
+  setdiff(v$variable[v$codelist %in% name], names(.own_codelists(p$spec$study$codelists)))
+}
+
+# The variables the list `name` is of: its name, or those a report gives it
+.scl_vars_of <- function(p, name) {
+  uses <- .scl_uses(p)
+  unique(c(name, stats::na.omit(uses$variable[uses$list == name])))
+}
+
+# The values the study's datasets have of the variables `vars` (a blank is none),
+# sorted; `columns(<dataset>)`: a dataset's columns
+.scl_data_values <- function(p, root, vars, columns) {
+  d <- .study_rows(p, "datasets")
+  v <- lapply(seq_len(nrow(d)), function(i) {
+    at <- intersect(vars, columns(d$dataset[i]))
+    if (!length(at)) return(NULL)
+    x <- read_data_head(.data_file(root, d$path[i]), n = Inf)
+    unlist(lapply(at, function(k) as.character(sort(unique(x[[k]])))))
+  })
+  v <- unique(unlist(v))
+  v[!is.na(v) & nzchar(trimws(v))]
+}
+# More values than these are not a code list's (subjects, free text)
+.scl_most <- 200L
+
+# The list `name` set to the screen's rows: value, label, and `was`, the value a
+# row had: a value written otherwise keeps its colours and shapes
+.scl_set_rows <- function(p, name, x) {
+  rows <- x[c("value", "label")]
+  cl <- p$spec$study$codelists
+  if (name %in% names(cl)) {
+    have <- .study_codelist_shown(cl, name)
+    for (k in intersect(.sheet_optional("codelists"), names(have))) rows[[k]] <- have[[k]][match(x$was, have$value)]
+  }
+  set_study_codelist(p, name, rows)
 }
 
 #' @rdname study_codelists
@@ -312,20 +368,26 @@ reset_study_codelist <- function(x, name) {
 
 # Stops when a report names a value or a list the study would have no more
 .scl_stop_in_use <- function(was, sp, name) {
+  # (nothing taken away: no report is looked at, 0.6 s with 37 of them)
+  codes <- function(study) .scl_codes(study$codelists[[name]])
+  if (!is.null(sp$study$codelists[[name]]) && !length(setdiff(codes(was), codes(sp$study)))) return(invisible())
   bad <- function(study) {
     d <- tflspec::tfl_check_study_refs(study, sp$outputs)
     d[d$list %in% name, c("output_id", "list", "code"), drop = FALSE]
   }
   now <- bad(sp$study)
+  if (!nrow(now)) return(invisible())
   old <- bad(was)
   key <- function(d) paste(d$output_id, d$list, d$code, sep = "\r")
   now <- now[!key(now) %in% key(old), , drop = FALSE]
   if (!nrow(now)) return(invisible())
-  codes <- unique(stats::na.omit(now$code))
-  stop(if (length(codes)) paste0("The value ", paste(codes, collapse = " | "), " of the code list ", name)
-       else paste0("The code list ", name),
-       " is used by ", paste(unique(now$output_id), collapse = ", "),
-       ": take it out of the report's `codelists:` first.", call. = FALSE)
+  codes <- unique(now$code[!is.na(now$code)])
+  stop(structure(class = c("scl_in_use", "error", "condition"), list(
+    message = paste0(if (length(codes)) paste0("The value ", paste(codes, collapse = " | "), " of the code list ", name)
+                     else paste0("The code list ", name),
+                     " is used by ", paste(unique(now$output_id), collapse = ", "),
+                     ": take it out of the report's `codelists:` first."),
+    call = NULL, codes = codes, code = now$code, output_id = now$output_id)))
 }
 
 # The reports that name a list of the study's: `output_id`, `list` and the

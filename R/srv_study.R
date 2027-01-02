@@ -208,12 +208,15 @@
   # (the answers typed in the AI tab's questions and not saved are asked
   # about too: they are in no draft)
   shiny::observe(session$sendCustomMessage("tflplanner-dirty", isTRUE(dirty()) || ai_unsaved() > 0L ||
-                                             length(leaving_loses()) > 0L))
+                                             length(leaving_study()) > 0L))
   # What is typed on the screen, in no part of the study yet, and gone when its
   # form is left: a sentence each (none: nothing).  dirty() is not told of it:
   # only the questions asked before somebody leaves, and the save's notice, are
   leaving_loses <- shiny::reactive(as.character(tryCatch(typed_unfinished(), error = function(e) NULL)))
   session$userData$leaving_loses <- leaving_loses
+  # ... and with the study: the code list rows typed and not taken, which
+  # another report or form leaves as they are
+  leaving_study <- shiny::reactive(c(leaving_loses(), tryCatch(scl_unfinished(), error = function(e) NULL)))
   leaving_words <- function(l = shiny::isolate(leaving_loses()), then = t("If you go on, what you typed there is gone.")) {
     if (length(l)) paste(c(l, then), collapse = if (identical(lang, "ja")) "" else " ")
   }
@@ -225,15 +228,16 @@
   }
   # `go()` once it may go: at once with nothing unfinished, else asked
   leaving <- new.env(parent = emptyenv())
-  leave_ask <- function(go) {
-    if (!length(shiny::isolate(leaving_loses()))) return(go())
+  leave_ask <- function(go, loses = leaving_loses) {
+    l <- shiny::isolate(loses())
+    if (!length(l)) return(go())
     leaving$go <- go
-    leave_modal(.btn("leave_go", t("Open without saving"), class = "btn-outline-danger"))
+    leave_modal(words = leaving_words(l), .btn("leave_go", t("Open without saving"), class = "btn-outline-danger"))
   }
-  leave_modal <- function(..., cancel = shiny::modalButton(t("Cancel"))) {
+  leave_modal <- function(..., cancel = shiny::modalButton(t("Cancel")), words = leaving_words()) {
     shiny::showModal(shiny::modalDialog(
       title = sprintf(t("%s has changes that are not saved"), shiny::isolate(rv$study$meta$study_id)),
-      leaving_words(), footer = shiny::tagList(cancel, ...), easyClose = FALSE))
+      words, footer = shiny::tagList(cancel, ...), easyClose = FALSE))
   }
   shiny::observeEvent(input$leave_go, {
     shiny::removeModal()
@@ -244,9 +248,10 @@
   })
   # (where another study, language or import would take the screen: said, and
   # nothing done)
-  leave_stop <- function() {
-    if (!length(shiny::isolate(leaving_loses()))) return(FALSE)
-    notify(leaving_words(then = t("Finish it or cancel it first.")), "warning")
+  leave_stop <- function(loses = leaving_loses) {
+    l <- shiny::isolate(loses())
+    if (!length(l)) return(FALSE)
+    notify(leaving_words(l, then = t("Finish it or cancel it first.")), "warning")
     TRUE
   }
   # the answers to the AI's questions typed and not saved (0: none, no AI
@@ -1057,8 +1062,8 @@
     n <- sum(s$files$status %in% c("written", "rewritten"))
     re <- sum(s$files$status == "rewritten")
     notify(sprintf(t("Saved (%d files written)"), n))
-    if (length(shiny::isolate(leaving_loses()))) {
-      notify(leaving_words(then = t("It is not in what was saved.")), "warning")
+    if (length(left <- shiny::isolate(leaving_study()))) {
+      notify(leaving_words(left, then = t("It is not in what was saved.")), "warning")
     }
     if (!length(kept_back) && length(old <- renamed_left())) notify(sprintf(
       t("Files of the old ID are still in the folder: %s. Delete them if you do not need them."),
@@ -1790,7 +1795,7 @@
     to_unregister(NULL)
     if (length(id) != 1L || is.na(id) || !nzchar(id)) return()
     if (has_study() && identical(rv$study$meta$study_id, id)) {
-      if (ai_unsaved_stop() || leave_stop()) return()
+      if (ai_unsaved_stop() || leave_stop(leaving_study)) return()
       # (the draft, offered when the study is registered again, holds the
       # last edits too: written now, not at the pause)
       .waiting_take(session)
@@ -1830,7 +1835,7 @@
                class = "btn-outline-secondary"),
           .btn("open_save", t("Save and open"), class = "btn-primary")))))
     }
-    leave_ask(function() open_now(d))
+    leave_ask(function() open_now(d), leaving_study)
   }
   to_open <- shiny::reactiveVal(NULL)
   shiny::observeEvent(input$open_answers_go, {
@@ -1992,7 +1997,7 @@
     if (dirty()) {
       return(notify(t("There are unsaved changes. Save first."), "warning"))
     }
-    if (ai_unsaved_stop() || leave_stop()) return()
+    if (ai_unsaved_stop() || leave_stop(leaving_study)) return()
     # the AI sample: the study made at once from its materials
     # (tfl_ai_study_init) and opened; the AI tab's step 1 filled with them
     if (identical(input$ns_from, "ai_sample")) {
