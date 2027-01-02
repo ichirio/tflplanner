@@ -19,8 +19,7 @@ test_that("the study's setup says the study's page and fields", {
   # study.yml's)
   ss <- function(x) {
     i <- .study_setup_inputs(x)
-    code <- study_setup_code(list(study_id = "X"), date = d, study = i$study, ard = i$ard,
-                             setup = i$setup)
+    code <- study_setup_code(list(study_id = "X"), date = d, study = i$study, ard = i$ard)
     code[seq(grep("^# ==== page:", code), length(code))]
   }
   sp <- ss(p)

@@ -11,7 +11,7 @@
 #' * `no program` -- save the study to write it
 #' * `unsaved` -- the definition changed since the program was written;
 #'   save the study
-#' * `todo` -- the program's data part is still to be written
+#' * `todo` -- the report is not defined yet: a table or a figure with no analyses
 #' * `not run` -- no official run has made the report without error
 #' * `error` -- the latest official run of the report failed, and later than
 #'   its last good run, if any (`log` is that run's log)
@@ -102,8 +102,10 @@ study_status <- function(study) {
     plog <- file.path(root, lay[["logs_preview"]], sub("\\.[Rr]$", ".log", info$program))
     if (pstate == "unwritten") said[k] <- conditionMessage(attr(pstate, "why"))
     status <- if (pstate == "missing") "no program" else if (pstate == "unwritten") "error" else
+      # (one that a run has made, or whose run does not read, says its run's)
+      if (run$state[k] %in% c("not run", "error") &&
+            (pstate == "todo" || pstate == "generated" && .report_undefined(p, id, info$type))) "todo" else
       if (pstate == "generated") "unsaved" else
-      if (pstate == "todo") "todo" else
         switch(run$state[k], `not run` = "not run", error = "error",
                outdated = "outdated", ok = "ok", "not known")
     why <- if (status == "outdated") run$why[k] else ""

@@ -67,7 +67,6 @@ test_that("a study whose workbooks are gone opens as it was last saved", {
   s <- new_study("S1", planner = books_study_planner())
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)\n# 2")
   s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[2], "有害事象")
-  s$planner <- set_study_setup_text(s$planner, "library(cards)")
   # (the label of the report's first variable, AGE)
   labels <- Filter(function(i) identical(i$fn, "plan_labels"), s$planner$spec$outputs$DM$content)[[1L]]$args$variable
   labels$AGE <- "Age"
@@ -150,7 +149,8 @@ test_that("saving writes the programs from the definition, an edited one too", {
   s0 <- save_study(s)
   expect_true(all(s0$files$status == "unchanged"))
   f <- file.path(s$path, "programs", "tfl", "DM.R")
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  # (tables of the definition only: none has analyses yet)
+  expect_equal(study_status(s)$program_state, rep("todo", 5))
 
   # an untouched program follows the definition
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
@@ -211,19 +211,19 @@ test_that("a program's state is read from its file and its record: no program ma
     .code_hash_rec$rec <- NULL
   }
   fresh()
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_equal(study_status(s)$program_state, rep("todo", 5))
   expect_identical(made, character())
   # one report's definition changed: it is the one written; once saved,
   # every state is read from the records again
   s$planner <- set_step_code(s$planner, "DM", "data", "data <- normalize_ard(my_ard)")
   fresh()
-  expect_equal(study_status(s)$program_state, c("generated", rep("current", 4)))
+  expect_equal(study_status(s)$program_state, c("generated", rep("todo", 4)))
   s <- save_study(s)
   expect_equal(s$files$status[basename(s$files$file) == "DM.R"], "written")
   expect_true(all(s$files$status[grepl("programs/tfl/", s$files$file) & basename(s$files$file) != "DM.R"] == "unchanged"))
   fresh()
   made <- character()
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_equal(study_status(s)$program_state, c("current", rep("todo", 4)))
   expect_identical(made, character())
   # a hand edit is still an edit
   writeLines(c(readLines(f), "# mine"), f)
@@ -235,7 +235,7 @@ test_that("a program's state is read from its file and its record: no program ma
   old <- lapply(list.files(dirname(f), "[.]R$", full.names = TRUE), tools::md5sum)
   unlink(defs)
   fresh()
-  expect_equal(study_status(s)$program_state, rep("current", 5))
+  expect_equal(study_status(s)$program_state, c("current", rep("todo", 4)))
   s <- save_study(s)
   expect_true(all(s$files$status[grepl("programs/tfl/", s$files$file)] == "unchanged"))
   expect_true(file.exists(defs))
@@ -247,7 +247,6 @@ test_that("a study runs end to end and reports what it produced", {
   local_home()
   p <- books_study_planner()
   for (id in c("AE", "ORR", "LB", "PK")) p <- remove_output(p, id)
-  p <- set_study_setup_text(p, "library(cards)")
   p <- set_step_code(p, "DM", "data", paste(
     "adsl <- readRDS(\"data/adam/adsl.rds\")",
     "ard <- ard_stack(",
@@ -352,7 +351,6 @@ test_that("unregistering and registering again gives the study back as it was", 
   s <- suppressMessages(new_study("UR-1", title = "Kept"))
   s$planner <- add_output(s$planner, "T-1", type = "table")
   s$planner <- .pgs_set_line(s$planner, "T-1", "titles", "1", center = "My title")
-  s$planner <- set_study_setup_text(s$planner, "library(dplyr)")
   s <- suppressMessages(save_study(s, home = home))
   s$planner <- .set_report_label(s$planner, s$planner$outputs$output_id[1], "second save")
   s <- suppressMessages(save_study(s, home = home))
@@ -374,7 +372,6 @@ test_that("unregistering and registering again gives the study back as it was", 
   expect_identical(.read_draft("UR-1", home)$planner$outputs$description[1],
                    "not saved yet")
   expect_false(dir.exists(file.path(s$path, ".tflplanner")))
-  expect_identical(r$planner$setup, "library(dplyr)")
 })
 
 test_that("a study whose spec/ changed after unregistering comes back from spec/", {

@@ -54,8 +54,8 @@
   open <- identical(.code_context$root, normalizePath(root, "/", mustWork = FALSE))
   in_study <- function(expr) if (open) expr else .with_study_context(root, expr)
   libs <- .libPaths()
-  env <- list(root, .files_stamp(c(.series_files(root), file.path(root, .study_setup_files()))),
-              study$meta, study_setup_text(study$planner), if (open) .code_context$opts, libs, .came_at(libs),
+  env <- list(root, .files_stamp(c(.series_files(root), file.path(root, .study_setup_files()), .data_file(root, .setup_sourced(root)))),
+              study$meta, if (open) .code_context$opts, libs, .came_at(libs),
               .code_hash_rec$builds)
   if (!identical(.ard_made_cache$env, env)) {
     rm(list = ls(.ard_made_cache), envir = .ard_made_cache)
@@ -78,7 +78,7 @@
   st <- study$planner$spec$study
   st[c("toc", "study")] <- list(NULL, st$study[setdiff(names(st$study), c("created", "updated", "tflplanner"))])
   setup <- function(at = NULL, ds = character()) {
-    if (!is.null(at)) return(once(paste("setup at", at), .setup_told(.study_setup_present(at))))
+    if (!is.null(at)) return(once(paste("setup at", at), .setup_told(.study_setup_present(at), root = at)))
     same <- identical(kept$rule$study, st)
     if (!same || !all(ds %in% kept$rule$asked)) {
       told <- in_study(.ard_setup_now(study))
@@ -179,17 +179,21 @@
 }
 .last_parts <- function(p) sub("^.*/([^/]+/[^/]+/[^/]+)$", "\\1", gsub("\\", "/", p, fixed = TRUE))
 
-# The setup files `f` (`lines`: study_setup.R's, in the place of the file's):
-# `md5`, the md5s an ARD records (.study_setup_hash()), and `parts`, their code
-# as R reads it, .setup_parts()
-.setup_told <- function(f, lines = NULL) {
+# The setup files `f` of the study in `root` (`lines`: study_setup.R's, in the
+# place of the file's): `md5`, the md5s an ARD records (.study_setup_hash()),
+# `sourced`, those of the files they source, and `parts`, the code of both as R
+# reads it, .setup_parts()
+.setup_told <- function(f, lines = NULL, root) {
   if (!is.null(lines)) {
     tmp <- tempfile(fileext = ".R")
     on.exit(unlink(tmp), add = TRUE)
     .write_lf(lines, tmp)
     f[["setup"]] <- tmp
   }
-  list(md5 = paste(vapply(f, .setup_md5, ""), collapse = "+"), parts = lapply(unname(f), .setup_parts))
+  own <- .data_file(root, .setup_sourced(root))
+  own <- own[file.exists(own)]
+  list(md5 = paste(vapply(f, .setup_md5, ""), collapse = "+"), sourced = .md5_kept(own),
+       parts = lapply(c(unname(f), own), .setup_parts))
 }
 
 # The study_setup.R the SPEC gives now when its code is another one than that of
@@ -215,7 +219,7 @@
   at <- match("setup", names(f))
   if (is.na(at) || .is_old_setup(f[[at]])) return(NULL)
   si <- .study_setup_inputs(.study_field_tokens_out(study$planner))
-  code <- study_setup_code(study$meta, study = si$study, ard = si$ard, setup = si$setup)
+  code <- study_setup_code(study$meta, study = si$study, ard = si$ard)
   lines <- strsplit(paste(code, collapse = "\n"), "\n", fixed = TRUE)[[1L]]
   if (identical(.code_md5(.setup_ard_lines(lines = lines)), .code_md5(.setup_ard_lines(f[[at]])))) return(NULL)
   state <- .ard_program_state(code, f[[at]])
@@ -225,7 +229,7 @@
 .ard_setup_now <- function(study) {
   f <- .study_setup_present(study$path)
   code <- .setup_new(study, f)
-  if (identical(code, "unknown")) code else .setup_told(f, code)
+  if (identical(code, "unknown")) code else .setup_told(f, code, study$path)
 }
 
 # A setup file's code, an expression each: its `text`, the names in it, the
@@ -302,7 +306,8 @@
 # it: a comment is no change
 .ard_setup_other <- function(id, r, made, root) {
   rec <- .ard_recorded_setup(r)
-  if (!nzchar(rec) || identical(rec, made$setup()$md5)) return(FALSE)
+  if (!nzchar(rec) || identical(rec, made$setup()$md5) &&
+      identical(made$setup(root)$sourced, made$setup()$sourced)) return(FALSE)
   !identical(rec, made$setup(root)$md5) || !identical(made$setup_code(id, root), made$setup_code(id))
 }
 
@@ -320,6 +325,8 @@
   was <- if (work) .work_ard_made(study, id)
   if (!is.null(was) && !is.na(now)) return(!identical(was, .ard_made_print(made, id)))
   if (.ard_setup_other(id, r, made, root)) return(TRUE)
+  # (a working ARD records no file the setup sources: by their time)
+  if (work && .files_changed_since(.setup_sourced(root), root, NA_character_, .mtime(file.path(root, .report_ard_rel(id))))) return(TRUE)
   if (is.na(now)) return(FALSE)
   rel <- file.path(study_layout()[["programs_ard"]], .ard_prog_name(id))
   prog <- file.path(root, rel)

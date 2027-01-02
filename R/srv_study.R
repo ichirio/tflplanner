@@ -129,7 +129,7 @@
     v
   }
   # what the ARD definitions (and their state) are made from
-  p_ard <- p_part(function(p) list(p$ard, p$sheets$codelists, p$setup, p$study))
+  p_ard <- p_part(function(p) list(p$ard, p$sheets$codelists, p$study))
   # Is a step of Make a report on the screen?  (A session without the page's
   # tabs: all of them.)  What only that step shows waits for it
   step_open <- function(step) {

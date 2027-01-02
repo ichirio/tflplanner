@@ -56,14 +56,14 @@
 
 # study.yml's top-level keys the save writes: the study's fields, when it
 # was created and updated and by which tflplanner (.spec_put_study()), and
-# tflspec's own (spec_version, packages, settings, keys, setup, tokens) --
+# tflspec's own (spec_version, packages, settings, keys, tokens) --
 # of the keys
 # study.yml takes (.study_yml_keys()).  Always written from the planner,
 # never kept from the file before: a key the writer leaves out (it is
 # empty) is gone.
 .study_yml_writer_keys <- function() {
   intersect(c(.study_fields(), "created", "updated", "tflplanner", "spec_version",
-              "packages", "settings", "keys", "setup", "tokens"), .study_yml_keys())
+              "packages", "settings", "keys", "tokens"), .study_yml_keys())
 }
 
 # The keys of study.yml's `settings:` the save writes: the study sheets'

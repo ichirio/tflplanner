@@ -20,7 +20,7 @@
 # text differs from the disk's.
 #
 # The rows the screens read (p$sheets, p$outputs, p$ard, p$lf, p$fig_designs,
-# p$study, p$setup) are made from it when asked, R/rows_view.R.
+# p$study) are made from it when asked, R/rows_view.R.
 
 # ------------------------------------------------------------- reading
 

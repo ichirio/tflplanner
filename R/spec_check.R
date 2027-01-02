@@ -81,7 +81,6 @@
 # defaults' (spec/defaults.yml)
 .sheet_file <- function(part, sheet, ard_file = NULL, output_id = NA_character_) {
   sp <- study_layout()[["spec"]]
-  if (identical(part, "outputs") && identical(sheet, "(setup)")) return(.study_file())
   if (identical(part, "ard") && sheet %in% c("datasets", "populations", "study")) {
     return(tflspec::.study_path("data"))
   }
@@ -130,12 +129,6 @@
         if (cc$part == "ard" && ard_file == .ard_json) r else r + 1L, cc$column,
         paste("R cannot read it:", trimws(msg))))
     }
-  }
-  if (!is.na(p$setup %||% NA)) {
-    msg <- .parse_problem(p$setup, "program")
-    if (!is.null(msg)) out <- rbind(out, .problem_rows(
-      .sheet_file("outputs", "(setup)"), .planner_sheet, "(setup)", "data_code",
-      paste("R cannot read it:", trimws(msg))))
   }
   out
 }

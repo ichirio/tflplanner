@@ -17,9 +17,9 @@ test_that("a table program writes out its plan and report (its data not saved) a
   expect_true('generate_rtfreport(doc, file.path("output", paste0(report_id, ".rtf")), overwrite = TRUE)' %in% code)
   expect_true(any(grepl('file.exists("study.yml")', code, fixed = TRUE)))
   expect_false(any(grepl("saveRDS(", code, fixed = TRUE)))
-  # no data code: the company template reads its own ARD file
-  expect_true(any(grepl("report/[A-Za-z0-9_.-]+[.]rds", code)))
-  expect_true(any(grepl("filter(output_id == report_id)", code, fixed = TRUE)))
+  # no data code and no analyses: no program makes its ARD, so it stops and says so
+  expect_true(any(grepl("the data part of PK.R is still to be written", code, fixed = TRUE)))
+  expect_false(any(grepl("programs/ard", code, fixed = TRUE)))
   expect_false(any(grepl("data <- normalize_ard(", code, fixed = TRUE)))
   expect_silent(parse(text = code))
   expect_equal(report_info(p, "PK")$file, "output/PK.rtf")

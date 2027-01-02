@@ -1,10 +1,10 @@
 # The study's own parts as objects (tflplanner#1513, step 4).  A screen of the
 # study's own things -- settings, datasets and their paths, the populations,
-# tokens, the setup code, the treatment, the ADaM levels -- changes the study's
+# tokens, the treatment, the ADaM levels -- changes the study's
 # object (p$spec$study, tflspec's tfl_read_study_spec()); the files' text
 # (study.yml, data.yml, options.yml, defaults.yml) is the lines of what
 # changed, the comments and the keys the writer does not write staying as the
-# file has them; the table view of those facts (p$study, p$setup, p$ard's
+# file has them; the table view of those facts (p$study, p$ard's
 # study sheets) is made again from the object and is read-only.
 
 # The study object's parts that have a file of their own

@@ -39,8 +39,7 @@ for (x in panes) test_that(paste(x$id, "the note comes with the study's settings
     n <- which(nzchar(d$where %||% ""))[1L]
     d$where[n] <- paste0("(", d$where[n], ") & AGE > 1")
     pop <- set_ard_rows(was, "populations", "", d)
-    setup <- set_study_setup_text(was, "x <- 1")
-    for (p in list(pop, .spec_set_rounding(was, "r"), setup)) {
+    for (p in list(pop, .spec_set_rounding(was, "r"))) {
       edit(p)
       expect_true(said())
       # (put back: as it was drawn)
