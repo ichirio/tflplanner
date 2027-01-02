@@ -1259,7 +1259,7 @@
   # (the menu placed by the window: the list scrolls in its card, and would cut it)
   item <- function(what, label) {
     sprintf(paste0('<li><a href="#" class="dropdown-item" onclick="event.preventDefault(); ',
-                   'Shiny.setInputValue(\'status_get\', {id: this.closest(\'[data-id]\').dataset.id, what: \'%s\'}, ',
+                   "Shiny.setInputValue('status_get', {id: this.closest('[data-id]').dataset.id, what: '%s'}, ",
                    '{priority: \'event\'});">%s</a></li>'), what, esc(label))
   }
   get <- sprintf(paste0('<span class="dropdown ms-2 rp-run-get" data-id="%s" onmousedown="event.stopPropagation();">',
