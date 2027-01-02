@@ -10,7 +10,7 @@ test_that("a field is made once; another value, name, file or language makes ano
     real(...)
   })
   f <- function(value = "AGE", help = "which", lang = "en", choices = c("AGE", "SEX"), from = "own", tips = NULL) {
-    as.character(.with_badge_files(tips, arg_field("c1", "var", type = "column", value = value, help = help,
+    as.character(.with_badge_files(tips, arg_field("tpl_c1", "var", type = "column", value = value, help = help,
                                                    choices = choices, from = from, lang = lang)))
   }
   first <- f()
@@ -27,10 +27,14 @@ test_that("a field is made once; another value, name, file or language makes ano
   expect_identical(f("SEX"), kept)
   expect_match(kept, "<option value=\"SEX\" selected>", fixed = TRUE)
   # a card adds its own line to one: the kept one stays as it was
-  x <- arg_field("c1", "var", type = "column", value = "AGE", help = "which", choices = c("AGE", "SEX"))
+  x <- arg_field("tpl_c1", "var", type = "column", value = "AGE", help = "which", choices = c("AGE", "SEX"))
   more <- as.character(htmltools::tagAppendChild(x, shiny::div("a line of the card")))
   expect_match(more, "a line of the card", fixed = TRUE)
   expect_identical(f(), first)
+  # (an id of one drawing only: nothing is kept)
+  k <- length(.html_kept)
+  arg_field("g12_card_x", "var", type = "column", choices = c("AGE", "SEX"))
+  expect_identical(length(.html_kept), k)
 })
 
 test_that("a figure opened: its card goes to the page before the data step's program is run", {
