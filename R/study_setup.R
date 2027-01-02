@@ -203,7 +203,7 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 .setup_part_file <- "setup_code.yml"
 
 # The setup code of the home's standards (`std`; the workbook's sheet
-# setup_code) when somebody has changed it and `series` does not have it: a
+# setup_code, or the row `setup` of its sheet code_templates) when somebody has changed it and `series` does not have it: a
 # new study is made with its series' and does not use it, which is said once
 # (`t`: the app's translator).  character() else
 # The sheet comes into a home with the whole workbook -- one a person exported
@@ -214,12 +214,13 @@ setup_code <- function(study_id = NA, study = NULL, series = NULL) {
 .setup_code_shipped <- "43b0ee0df921e7410cab82cda2800471"
 .home_setup_left <- function(series, std = company_standards(), t = identity) {
   own <- trimws(std$setup_code$code, "right")
-  if (!length(own) || .md5_lines(own) %in% .setup_code_shipped ||
-      identical(own, trimws(setup_code(series = series), "right"))) {
-    return(character())
-  }
-  sprintf(t("The setup code of the company standards (sheet setup_code) is not used: a study starts with its series' own. Put your lines into %s of the series %s."),
-          .setup_part_file, series)
+  tpl <- std$code_templates$code[std$code_templates$name %in% "setup"]
+  left <- c(if (length(own) && !.md5_lines(own) %in% .setup_code_shipped &&
+                !identical(own, trimws(setup_code(series = series), "right"))) "setup_code",
+            if (any(!is.na(tpl) & nzchar(trimws(tpl)))) "code_templates: setup")
+  if (!length(left)) return(character())
+  sprintf(t("The setup code of the company standards (sheet %s) is not used: a study starts with its series' own. Put your lines into %s of the series %s."),
+          paste(left, collapse = ", "), .setup_part_file, series)
 }
 
 # The setup code of a standards workbook, checked: Excel's curly quotes
@@ -625,12 +626,12 @@ company_setup_code <- function(meta, date = Sys.Date(), study = NULL, series = N
 .setup_sourced_cache <- new.env(parent = emptyenv())
 .setup_sourced <- function(root) {
   f <- .study_setup_present(root)
-  f <- unname(f[names(f) != "setup" | vapply(f, .is_old_setup, NA)])
   kept <- .setup_sourced_cache[[root]]
   if (!is.null(kept) && identical(kept$stamp, .files_stamp(c(f, kept$read)))) return(kept$files)
-  s <- .sourced_files(root, f)
+  old <- "setup" %in% names(f) && .is_old_setup(f[["setup"]])
+  s <- .sourced_files(root, unname(f[old | names(f) != "setup"]))
   files <- unique(c(s$files, if (!s$all) .user_files(root)))
-  read <- c(.data_file(root, files), file.path(root, .user_dir()))
+  read <- c(.data_file(root, files), list.dirs(file.path(root, .user_dir())))
   .setup_sourced_cache[[root]] <- list(stamp = .files_stamp(c(f, read)), read = read, files = files)
   files
 }

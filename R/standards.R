@@ -895,7 +895,6 @@ add_standard_defaults <- function(x, study_id) {
   # the company's note on a set is its label in the new study's sheet
   po <- s$populations
   if (is.null(po$label) && !is.null(po$note)) po$label <- po$note
-  su <- s$code_templates$code[match("setup", s$code_templates$name)]
   rounding <- .std_setting("rounding", default = tflspec::.rounding_default(), std = s)
   id <- .std_setting("subject_id", tflspec::.subject_key(), std = s)
   p$spec$meta <- .spec_meta(meta)
@@ -906,7 +905,6 @@ add_standard_defaults <- function(x, study_id) {
     st$study <- c(y, st$study[setdiff(names(st$study), names(meta))])
     for (k in c("file", "program")) st$study <- .list_set_in(st$study, c("settings", k), rp[[k]][1L])
     st <- tflspec::tfl_study_rounding(st, rounding)
-    if (length(su) && !is.na(su)) st$study <- .list_set_in(st$study, "setup", gsub("{STUDY_ID}", study_id, su, fixed = TRUE))
     st$study <- .list_set_in(st$study, c("keys", "id"), id)
     st <- .study_put_sheet(st, "populations", .normalize_ard_sheet(po, "populations"))
     st <- .study_put_sheet(st, "datasets", .normalize_ard_sheet(s$datasets, "datasets"))

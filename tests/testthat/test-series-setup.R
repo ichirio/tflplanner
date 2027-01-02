@@ -25,8 +25,10 @@ sset_msgs <- function(expr) {
   })
   list(value = v, msgs = grep("setup_code", m, value = TRUE))
 }
-sset_home <- function(code) {
+sset_home <- function(code, template = NULL) {
   s <- .builtin_standards()
+  if (!is.null(template)) s$code_templates <- rbind(
+    s$code_templates[s$code_templates$name != "setup", ], data.frame(name = "setup", code = template, note = NA_character_))
   s$setup_code <- data.frame(code = code, note = NA_character_)
   f <- tempfile(fileext = ".xlsx")
   writexl::write_xlsx(s, f)
@@ -86,6 +88,11 @@ test_that("the home's setup code is no second source: a changed one is said once
   expect_length(r$msgs, 1L)
   expect_match(r$msgs, "is not used: .* setup_code.yml of the series acme_v1")
   expect_false(any(grepl("home_line", readLines(sset_company(r$value)))))
+  # ... nor is the code template `setup` of a standards workbook
+  sset_home(.builtin_standards()$setup_code$code, template = "home_line <- 2")
+  r <- sset_msgs(create_study("A-9", series = "acme_v1"))
+  expect_match(r$msgs, "code_templates: setup.* is not used")
+  expect_false(any(grepl("home_line", unlist(lapply(list.files(r$value$path, "[.](R|yml)$", recursive = TRUE, full.names = TRUE), readLines, warn = FALSE)))))
   # not again at a save or an opening
   expect_length(sset_msgs(save_study(open_study(r$value$path)))$msgs, 0L)
   # the workbook tflplanner wrote itself (a TOC's columns remembered), by a

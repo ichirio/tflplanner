@@ -61,6 +61,32 @@ test_that("a file is written as typed, with the line ends it had; one R cannot r
   expect_identical(.program_file_write(s$path, pf_user(s), "")$text, "")
 })
 
+test_that("a study_user.R that is not UTF-8 is never written: nothing is added or deleted", {
+  local_home()
+  s <- pf_study()
+  f <- file.path(s$path, .study_user_path())
+  path <- .program_file_add(s$path, "a.R")
+  writeBin(c(readBin(f, "raw", 1e5), as.raw(c(0x23, 0x83, 0x65, 0x0a))), f)
+  was <- tools::md5sum(f)
+  expect_false(pf_user(s)$edit)
+  expect_identical(pf_why(.program_file_add(s$path, "b.R")), "encoding")
+  expect_identical(pf_why(.program_file_delete(s$path, path)), "encoding")
+  expect_identical(tools::md5sum(f), was)
+  expect_identical(.user_files(s$path), path)
+})
+
+test_that("a file is known however its source() line spells it", {
+  local_home()
+  s <- pf_study()
+  before <- pf_user(s)$text
+  path <- .program_file_add(s$path, "a.R")
+  .program_file_write(s$path, pf_user(s), paste0(before, "if (TRUE) source(\"./programs/user/a.R\")\n"))
+  expect_identical(pf_why(.program_file_delete(s$path, path)), "read")
+  .program_file_write(s$path, pf_user(s), paste0(before, "source(\"./programs/user/a.R\")\n"))
+  .program_file_delete(s$path, path)
+  expect_identical(pf_user(s)$text, before)
+})
+
 test_that("a file added is run by study_user.R, where that runs; deleted, its line goes and a copy stays", {
   local_home()
   s <- pf_study()
@@ -123,6 +149,10 @@ test_that("a changed file that study_user.R sources: run again, for the official
   made <- .ard_made_now(s, id)$setup_code(id)
   .program_file_write(s$path, .program_file_read(s$path, path, "user"), "changed <- 1\n")
   expect_true(same())
+  # gone: another one too
+  file.rename(file.path(s$path, path), file.path(s$path, "kept.R"))
+  expect_true(same())
+  file.rename(file.path(s$path, "kept.R"), file.path(s$path, path))
   now <- .report_run_state(s, ids)
   expect_identical(unique(now$state[was$state == "ok"]), "outdated")
   expect_true(all(grepl("setup", now$why[was$state == "ok"], fixed = TRUE)))
@@ -204,6 +234,12 @@ test_that("the dialog: a changed text is asked for before it is left, and the an
     press("delete_ok", fmt)
     expect_false(file.exists(file.path(root, fmt)))
     expect_identical(shown_file(), user)
+    # a file that does not read: the dialog can be closed all the same
+    writeBin(as.raw(c(0xff, 0xfe, 0x23, 0x00)), file.path(root, user))
+    suppressWarnings(session$setInputs(pf_open = 3))
+    press("close", shown = "", text = "")
+    writeLines("x <- 1", file.path(root, user))
+    session$setInputs(pf_open = 4)
     # a file tflplanner makes: shown, never written
     made <- .study_setup_path()
     press("open", file = made)

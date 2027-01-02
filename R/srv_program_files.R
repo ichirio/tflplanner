@@ -103,6 +103,7 @@
   output$pf_ask <- shiny::renderUI(if (!is.null(pf$ask)) .pf_ask(pf$ask$kind, pf$ask$file, pf$ask$text, t))
   pf_show <- function(path) {
     files <- .program_files(rv$study$path)
+    if (!nrow(files)) return()
     at <- match(path, files$path)
     # (deleted outside since the list was read: the list says so, the study's own code is shown)
     if (is.na(at)) at <- 1L
@@ -137,10 +138,11 @@
       TRUE
     }, error = function(e) {
       why <- if (inherits(e, "program_file_refused")) e$why else ""
-      pf$ask <- if (why == "changed") list(kind = "changed", file = conditionMessage(e)) else list(kind = "note", text = switch(why,
-        parse = if (is.null(e$line)) t("Not saved: the code ends too early. Look for a bracket or a quote that is not closed.") else
-          sprintf(t("Not saved: R cannot read line %d (%s)."), e$line, conditionMessage(e)),
-        read = sprintf(t("Not deleted: the study's code still reads %s. Take that out first."), conditionMessage(e)),
+      pf$ask <- if (why == "changed") list(kind = "changed", file = e$file) else list(kind = "note", text = switch(why,
+        parse = if (is.null(e$line)) sprintf(t("%s is not saved: the code ends too early. Look for a bracket or a quote that is not closed."), e$file) else
+          sprintf(t("%s is not saved: R cannot read line %d (%s)."), e$file, e$line, conditionMessage(e)),
+        encoding = sprintf(t("%s is not changed: its text is not UTF-8. Save it as UTF-8 in the editor it was written with."), e$file),
+        read = sprintf(t("Not deleted: the study's code still reads %s. Take that out first."), e$file),
         .error_text(e, t)))
       FALSE
     })
@@ -194,6 +196,8 @@
   }
   shiny::observeEvent(input$pf_do, {
     x <- input$pf_do
+    # (no file could be shown: the dialog can be closed)
+    if (is.null(pf$file) && identical(x$do, "close")) return(pf_do(x))
     at <- pf_kept()
     # (a press that came after the file, or the study, was another one)
     if (is.null(at) || !has_study() || !identical(x$shown, at$path)) return()
@@ -253,10 +257,10 @@
     .on('keydown.pf', '.pf-name', function(e) { if (e.key === 'Enter') $('[data-pf=add]').trigger('click'); })
     .on('click.pf', '[data-pf]', function() {
       var x = text(), what = this.getAttribute('data-pf');
-      if (!x) return;
+      if (!x && what !== 'close') return;
       if (what === 'revert') { x.value = x.defaultValue; look(); return; }
-      Shiny.setInputValue('pf_do', { do: what, file: this.getAttribute('data-file'), shown: x.getAttribute('data-file'),
-        name: $('.pf-name').val() || '', text: x.value }, { priority: 'event' });
+      Shiny.setInputValue('pf_do', { do: what, file: this.getAttribute('data-file'), shown: x ? x.getAttribute('data-file') : '',
+        name: $('.pf-name').val() || '', text: x ? x.value : '' }, { priority: 'event' });
     });
   Shiny.addCustomMessageHandler('pf-saved', function(saved) { var x = text(); if (x) { x.defaultValue = saved; look(); } });
   if (!window.pfLeave && !/RStudio/i.test(navigator.userAgent)) {

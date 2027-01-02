@@ -40,16 +40,21 @@
        md5 = unname(tools::md5sum(f)), edit = ok && group != "made")
 }
 
+# Why a file was not written or deleted: `why` is "parse" (`line`; NULL: the code
+# ends before it is whole), "changed" (by another program since it was read),
+# "encoding" (its text is not UTF-8) or "read" (the study's code still reads it)
+.program_file_refuse <- function(why, file, msg = why, line = NULL) {
+  stop(structure(class = c("program_file_refused", "error", "condition"),
+                 list(message = msg, call = NULL, why = why, file = file, line = line)))
+}
+
 # A file's text written over the one that was read (`was`, .program_file_read()):
-# the file as read now.  One that R cannot read, and one changed outside since,
-# is not written: a "program_file_refused" condition, its `why` "parse" (with
-# the `line`; NULL: the code ends before it is whole) or "changed"
+# the file as read now, or .program_file_refuse()
 .program_file_write <- function(root, was, text) {
-  refuse <- function(why, msg, line = NULL) stop(structure(
-    class = c("program_file_refused", "error", "condition"), list(message = msg, call = NULL, why = why, line = line)))
   .check_unfinished_save(root)
   f <- file.path(root, was$path)
-  if (!identical(unname(tools::md5sum(f)), was$md5)) refuse("changed", was$path)
+  if (!was$edit) .program_file_refuse("encoding", was$path)
+  if (!identical(unname(tools::md5sum(f)), was$md5)) .program_file_refuse("changed", was$path)
   msg <- .parse_problem(text, "program")
   if (!is.null(msg)) {
     # ("2:6: words", or "words (<text>:2:6)")
@@ -58,10 +63,10 @@
     line <- as.integer(paste(regmatches(msg, regexec(at, msg))[[1L]][-1L], collapse = ""))
     # (code that ends too early: R names a line after the last one, or the string not closed)
     open <- line > lengths(strsplit(text, "\n", fixed = TRUE)) || grepl("INCOMPLETE_STRING", msg, fixed = TRUE)
-    refuse("parse", sub(at, "", msg), if (!open) line)
+    .program_file_refuse("parse", was$path, sub(at, "", msg), if (!open) line)
   }
   if (nzchar(text) && !endsWith(text, "\n")) text <- paste0(text, "\n")
-  .write_bytes(if (was$crlf) gsub("\n", "\r\n", text, fixed = TRUE) else text, f)
+  .write_bytes_staged(if (was$crlf) gsub("\n", "\r\n", text, fixed = TRUE) else text, f)
   .program_file_read(root, was$path, was$group)
 }
 
@@ -92,35 +97,43 @@
   path
 }
 
+# Is each of the files `f` (as a source() names it) the study's file `path`?
+.is_program_file <- function(root, f, path) {
+  key <- function(x) {
+    x <- normalizePath(.data_file(root, x), "/", mustWork = FALSE)
+    if (.Platform$OS.type == "windows") tolower(x) else x
+  }
+  key(f) == key(path)
+}
+
 # The text of study_user.R without the lines that do nothing but source `path`
-.without_source <- function(text, path) {
+.without_source <- function(root, text, path) {
   lines <- strsplit(text, "\n", fixed = TRUE)[[1L]]
   its <- vapply(lines, function(l) {
     if (!grepl("source", l, fixed = TRUE)) return(FALSE)
     # safe: a line that is no whole call is not the file's source() line: it stays
     e <- tryCatch(parse(text = l, keep.source = FALSE), error = function(e) NULL)
-    length(e) == 1L && is.call(e[[1L]]) && identical(e[[1L]][[1L]], quote(source)) &&
-      identical(as.list(match.call(source, e[[1L]]))$file, path)
+    if (length(e) != 1L || !is.call(e[[1L]]) || !identical(e[[1L]][[1L]], quote(source))) return(FALSE)
+    f <- as.list(match.call(source, e[[1L]]))$file
+    is.character(f) && .is_program_file(root, f, path)
   }, NA, USE.NAMES = FALSE)
   paste0(lines[!its], rep("\n", sum(!its)), collapse = "")
 }
 
 # A file of programs/user/ taken away, with its line in study_user.R; a copy
 # of it stays in programs/.edited/.  One the study's code still reads in
-# another way is not: an error says so
+# another way is not (.program_file_refuse())
 .program_file_delete <- function(root, path) {
   f <- file.path(root, path)
   user <- .program_file_read(root, .study_user_path(), "user")
-  text <- .without_source(user$text, path)
-  .back_up_edited(f, root)
+  text <- .without_source(root, user$text, path)
+  others <- .study_setup_present(root)
+  left <- .sourced_files(root, unname(others[names(others) != "user"]), text)$files
+  if (any(.is_program_file(root, left, path))) .program_file_refuse("read", path)
   now <- if (identical(text, user$text)) user else .program_file_write(root, user, text)
-  undo <- function() if (!identical(now$md5, user$md5)) .program_file_write(root, now, user$text)
-  if (path %in% .setup_sourced(root)) {
-    undo()
-    stop(structure(class = c("program_file_refused", "error", "condition"), list(message = path, call = NULL, why = "read")))
-  }
+  .back_up_edited(f, root)
   if (unlink(f) != 0L || file.exists(f)) {
-    undo()
+    if (!identical(now$md5, user$md5)) .program_file_write(root, now, user$text)
     stop(sprintf("Could not delete %s: it is read-only, or open in another program.", path), call. = FALSE)
   }
   invisible(path)

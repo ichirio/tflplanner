@@ -289,6 +289,8 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   full <- .data_file(root, src)
   was <- if (is.null(snap)) rep(NA_character_, length(src)) else snap$md5[match(src, snap$path)]
   now <- .md5_kept(full)
+  # (one the run had and that is gone)
+  if (any(!is.na(was) & !file.exists(full))) return(TRUE)
   known <- !is.na(was) & nzchar(was) & !is.na(now)
   if (any(was[known] != now[known])) return(TRUE)
   ts <- lapply(full[!known], .mtime)
@@ -426,6 +428,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
   att <- .latest_attempt(study, ids, "tfl", idx)
   lost <- .not_known_since(att, idx)
   now <- .report_setup_hash(root)
+  sourced <- .setup_sourced(root)
   # (a figure's own run folder: its ARD's status and its record are read there)
   ard_why <- .fig_ard_why(study, ids, roots = stats::setNames(ok$path, ids))
   # (a definition that does not read, half edited: each reads its own)
@@ -458,7 +461,7 @@ tfl_latest_run <- function(study_dir, report_id, part = c("tfl", "ard")) {
       w <- c(if (.program_changed(prog, root, ok$md5[k], ok$finished[k], ok$path[k],
                                  !is.na(rec) && nzchar(rec))) "program",
              if (.report_setup_changed(rec, root, now) ||
-                   .files_changed_since(.setup_sourced(root), root, ok$path[k], ok$finished[k])) "setup",
+                   .files_changed_since(sourced, root, ok$path[k], ok$finished[k])) "setup",
              if (!is.na(ard_why[[k]]) && nzchar(ard_why[[k]])) ard_why[[k]])
       state[k] <- if (length(w)) "outdated" else if (is.na(ard_why[[k]])) "not known" else "ok"
       why[k] <- paste(w, collapse = " ")

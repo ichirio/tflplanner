@@ -325,6 +325,8 @@
   was <- if (work) .work_ard_made(study, id)
   if (!is.null(was) && !is.na(now)) return(!identical(was, .ard_made_print(made, id)))
   if (.ard_setup_other(id, r, made, root)) return(TRUE)
+  # (a working ARD records no file the setup sources: by their time)
+  if (work && .files_changed_since(.setup_sourced(root), root, NA_character_, .mtime(file.path(root, .report_ard_rel(id))))) return(TRUE)
   if (is.na(now)) return(FALSE)
   rel <- file.path(study_layout()[["programs_ard"]], .ard_prog_name(id))
   prog <- file.path(root, rel)
