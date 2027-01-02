@@ -39,7 +39,8 @@
     fig$held <- now
     # (Undo puts the whole report back: a card it has again is not waiting)
     pend <- shiny::isolate(fig_pend())
-    back <- vapply(pend, function(x) identical(x$rid, id) && x$id %in% .fig_ids(now[[2L]]), NA)
+    ids <- if (length(pend) && !is.null(base)) .fig_ids(.fig_items(now[[2L]], base))
+    back <- vapply(pend, function(x) identical(x$rid, id) && x$id %in% ids, NA)
     if (any(back)) fig_pend(pend[!back])
     # (an argument of the template edited: the cards again only when they
     # are made from it)
@@ -55,7 +56,7 @@
     fig$items <- list()
     if (is.null(id)) return(NULL)
     if (is.null(fig$base)) return(NULL)
-    content <- shiny::isolate(.fig_named(rv$p$spec$outputs[[id]]$content, fig$base))
+    content <- shiny::isolate(.fig_items(rv$p$spec$outputs[[id]]$content, fig$base))
     its <- lapply(content[.fig_added(content, fig$base)], function(it) c(unclass(it), list(present = TRUE)))
     its <- c(its, lapply(Filter(function(it) identical(it$rid, id), shiny::isolate(fig_pend())), c, list(present = FALSE)))
     # (every value is this figure's own: the card's head says it, no field again)
@@ -79,16 +80,16 @@
     .fig_hits_ui(input$fig_add_find, fig$base$once, lang)
   })
 
-  # the report's content written by this screen
-  fig_write <- function(content) {
+  # the report's items written by this screen
+  fig_write <- function(items) {
     if (!isTRUE(tpl_own_write(fig$rid, function(o) {
-      o$content <- content
+      o$content <- .fig_with(o$content, fig$base, items)
       o
     }, redraw = FALSE))) return(FALSE)
     fig$held <- fig_key(fig$rid)
     TRUE
   }
-  fig_now <- function() .fig_named(rv$p$spec$outputs[[fig$rid]]$content, fig$base)
+  fig_now <- function() .fig_items(rv$p$spec$outputs[[fig$rid]]$content, fig$base)
   fig_at <- function(path) which(vapply(fig$items, function(it) identical(it$path, as.character(path)), NA))
   # (a press is for the report whose cards are on the page)
   fig_item <- function(path) {
