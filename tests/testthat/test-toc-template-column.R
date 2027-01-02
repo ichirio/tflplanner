@@ -119,7 +119,7 @@ test_that("taken in again: a report with none gets it, one with a template keeps
   expect_identical(nrow(again$changes$lines), 0L)
   # ... and a template chosen by hand after an import
   h <- .spec_choose_template(y, "T-91", "tflspec_v1/t_disposition")
-  expect_identical(toc_read_for(h, rows[1L], last = last)$changes$reports$status, "same")
+  expect_identical(toc_read_for(h, rows, last = last)$changes$reports$status, c("same", "same"))
 })
 
 test_that("an AI request names the template the study's report has", {
