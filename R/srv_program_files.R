@@ -138,7 +138,8 @@
     }, error = function(e) {
       why <- if (inherits(e, "program_file_refused")) e$why else ""
       pf$ask <- if (why == "changed") list(kind = "changed", file = conditionMessage(e)) else list(kind = "note", text = switch(why,
-        parse = sprintf(t("Not saved: R cannot read line %d (%s)."), e$line, conditionMessage(e)),
+        parse = if (is.null(e$line)) t("Not saved: the code ends too early. Look for a bracket or a quote that is not closed.") else
+          sprintf(t("Not saved: R cannot read line %d (%s)."), e$line, conditionMessage(e)),
         read = sprintf(t("Not deleted: the study's code still reads %s. Take that out first."), conditionMessage(e)),
         .error_text(e, t)))
       FALSE

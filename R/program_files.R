@@ -43,7 +43,7 @@
 # A file's text written over the one that was read (`was`, .program_file_read()):
 # the file as read now.  One that R cannot read, and one changed outside since,
 # is not written: a "program_file_refused" condition, its `why` "parse" (with
-# the `line`) or "changed"
+# the `line`; NULL: the code ends before it is whole) or "changed"
 .program_file_write <- function(root, was, text) {
   refuse <- function(why, msg, line = NULL) stop(structure(
     class = c("program_file_refused", "error", "condition"), list(message = msg, call = NULL, why = why, line = line)))
@@ -56,8 +56,9 @@
     at <- "^([0-9]+):[0-9]+: *| *[(]<[a-z]+>:([0-9]+):[0-9]+[)]"
     msg <- sub("\n.*", "", msg)
     line <- as.integer(paste(regmatches(msg, regexec(at, msg))[[1L]][-1L], collapse = ""))
-    # (code that ends too early: R names a line after the last one)
-    refuse("parse", sub(at, "", msg), min(line, lengths(strsplit(text, "\n", fixed = TRUE))))
+    # (code that ends too early: R names a line after the last one, or the string not closed)
+    open <- line > lengths(strsplit(text, "\n", fixed = TRUE)) || grepl("INCOMPLETE_STRING", msg, fixed = TRUE)
+    refuse("parse", sub(at, "", msg), if (!open) line)
   }
   if (nzchar(text) && !endsWith(text, "\n")) text <- paste0(text, "\n")
   .write_bytes(if (was$crlf) gsub("\n", "\r\n", text, fixed = TRUE) else text, f)

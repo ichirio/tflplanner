@@ -902,7 +902,7 @@ app_ui <- function(lang = "en") {
           shiny::uiOutput("study_detail"),
           shiny::conditionalPanel(
             "output.shows_open == 'yes'",
-            .study_section("keys", with_tip(paste0(t("Keys and setup code"), " (study)"), t("The subject key (id) and the R files of the study's own analysis functions (source). (source is added when a function is made in Own ARD functions.)")),
+            .study_section("keys", with_tip(paste0(t("Keys and program files"), " (study)"), t("The subject key (id) and the R files of the study's own analysis functions (source). (source is added when a function is made in Own ARD functions.) Program files: the study's R code, which every program runs (study_user.R and the files it sources), its ARD functions and the company's code.")),
               rhandsontable::rHandsontableOutput("hot_ard_study"),
               shiny::div(class = "d-flex align-items-center gap-2 mt-2", t("Program files"),
                          shiny::uiOutput("pf_counts", inline = TRUE),
@@ -915,7 +915,7 @@ app_ui <- function(lang = "en") {
         shiny::uiOutput("series_card")),
       bslib::card(
           `data-rp-forms` = "study",
-          bslib::card_header(with_tip(t("Own ARD functions"), t("Your own ARD functions: the company's (every study) and this study's (programs/ard/functions/; it wins over the company's). They are R files: the study's are edited in Program files (Keys and setup code), or outside the app; try one after a change."))),
+          bslib::card_header(with_tip(t("Own ARD functions"), t("Your own ARD functions: the company's (every study) and this study's (programs/ard/functions/; it wins over the company's). They are R files: the study's are edited in Program files (Keys and program files), or outside the app; try one after a change."))),
           shiny::uiOutput("own_counts"),
           shiny::div(class = "mb-2 d-flex gap-2",
                      .btn("own_new", t("New function..."), class = "btn-sm btn-primary"),

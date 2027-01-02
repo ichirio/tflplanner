@@ -44,7 +44,11 @@ test_that("a file is written as typed, with the line ends it had; one R cannot r
   expect_identical(.read_bytes(f), "x <- 3\r\n")
   was <- pf_user(s)
   expect_identical(pf_why(.program_file_write(s$path, was, "x <- (\n")), "parse")
-  for (bad in c("x <- 1\ny <- (\n", "x <- 1\ny <- )\nz <- 2\n", "x <- 1\ny <- '\\q'\nz <- 2\n")) {
+  for (bad in c("x <- 1\ny <- (\n", "x <- 1\ny <- 'a\nz\n", "x <- 1\ny <-")) {
+    e <- expect_error(.program_file_write(s$path, was, bad), class = "program_file_refused")
+    expect_null(e$line)
+  }
+  for (bad in c("x <- 1\ny <- )\nz <- 2\n", "x <- 1\ny <- '\\q'\nz <- 2\n")) {
     e <- expect_error(.program_file_write(s$path, was, bad), class = "program_file_refused")
     expect_identical(e$line, 2L)
     expect_no_match(conditionMessage(e), "[0-9]:[0-9]")

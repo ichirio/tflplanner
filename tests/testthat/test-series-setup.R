@@ -44,6 +44,10 @@ test_that("a new study runs its series' setup code, with its ID in", {
   # another study, of the shipped series: its own
   y <- readLines(sset_company(suppressMessages(create_study("SHIP-1", series = "tflspec_v1"))))
   expect_false(any(grepl("acme", y)))
+  # ... which the study's own file does not say once more
+  for (id in c("ACME-1", "SHIP-1")) {
+    expect_length(parse(file.path(dirname(r$value$path), id, .study_user_path())), 0L)
+  }
   # what the two functions give
   expect_true("acme_label <- \"X\"" %in% setup_code("X", series = "acme_v1"))
   expect_true("acme_label <- \"X\"" %in% setup_code("X", study = r$value$path))
