@@ -355,23 +355,18 @@
     unname(if (part == "ard") .batch_ard_outputs[basename(progs)] else
       .batch_report_ids[progs])
   }
-  all_ids <- unique(stats::na.omit(c(.batch_ard_outputs, .batch_report_ids)))
+  # every program's output id, by its program (the ARD's: a file name, the
+  # reports': a path; a study without either has no names at all)
+  known <- c(.batch_ard_outputs, .batch_report_ids)
+  known <- known[!is.na(known)]
+  key <- basename(as.character(names(known)))
   # a name -> the output ids it stands for: an id, or the file name (with or
   # without .R) of that id's ARD program or report program.  A name that
   # stands for two ids stops the run; one that stands for none runs nothing.
   resolve <- function(tokens) {
     ids <- character()
     for (tk in tokens) {
-      hit <- character()
-      for (part in c("ard", "tfl")) {
-        progs <- if (part == "ard") names(.batch_ard_outputs) else names(.batch_report_ids)
-        # (the ARD outputs are named by file name, the reports by path)
-        key <- basename(progs)
-        of <- unname(if (part == "ard") .batch_ard_outputs else .batch_report_ids)
-        m <- key == tk | sub("[.][Rr]$", "", key) == tk
-        hit <- c(hit, of[m])
-      }
-      hit <- unique(c(hit, all_ids[all_ids == tk]))
+      hit <- unique(unname(known[key == tk | sub("[.][Rr]$", "", key) == tk | known == tk]))
       # a name that stands for nothing (a typing slip) would silently run
       # nothing, or leave nothing out: said
       if (!length(hit)) {
