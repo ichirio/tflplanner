@@ -133,9 +133,10 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
   # (a list whose entries are not each one plain value -- plan_titles(pages
   # = ), a page a list of lines -- cannot be a select of entries: shown as
   # its R, so that nothing of it is lost)
-  if (kind %in% c("list", "pick_many") && is.list(value) && !inherits(value, c("tfl_r", "tfl_unset")) &&
-        !all(vapply(value, function(x) is.atomic(x) && length(x) == 1L, NA))) {
-    value <- tflspec::tfl_r(.arg_to_r(value))
+  # (... and a list of plain values -- a file's [1, 0.2], a whole number and
+  # one that is not -- is its values)
+  if (kind %in% c("list", "pick_many") && is.list(value) && !inherits(value, c("tfl_r", "tfl_unset"))) {
+    value <- if (.is_plain_list(value)) unlist(value) else tflspec::tfl_r(.arg_to_r(value))
   }
   # (a value that is not one plain value in a field of one -- a call,
   # plan_style(border = rtf_border(...)), in its text field -- is shown as
@@ -163,10 +164,35 @@ field_ui <- function(id, arg, def = NULL, value = NULL, fc = field_ctx()) {
   # -- is a value, shown as R source: "AEBODSYS", quotes kept)
   only_r <- .type_only_r(if ("def_type" %in% names(def)) def$def_type else type)
   if (only_r && !is.null(value)) value <- .only_r_value(value, cond = identical(kind, "condition"))
-  control <- .field_control(kind, fid, arg, value, def, fc, p)
-  .field_frame(fid, arg, kind, def, fc, control,
-               st = list(value = value, r_only = r_only, r_ok = r_ok, is_r = is_r, r_text = r_text,
-                         none = none, carry = if (r_ok) .r_carry(kind, type)))
+  st <- list(value = value, r_only = r_only, r_ok = r_ok, is_r = is_r, r_text = r_text, none = none)
+  make <- function() {
+    if (r_ok) st$carry <- .r_carry(kind, type)
+    .field_frame(fid, arg, kind, def, fc, .field_control(kind, fid, arg, value, def, fc, p), st = st)
+  }
+  # (a call's form is made from its function's arguments, a study's own
+  # functions too; a card whose inputs have new ids at each drawing would
+  # never find its own again: made each time)
+  if (!startsWith(fid, "tpl_") || identical(kind, "call") || length(.type_call_fn(type %||% ""))) return(make())
+  # (`sources` is read by .field_prep() alone: what it gave is in `p`)
+  .html_once(list(fid, arg, kind, def, fc[setdiff(names(fc), "sources")], p, st, .badge_files$tips), make)
+}
+
+# A piece of the page (a tag) that `key` says whole, with what is inside it
+# as HTML: made once, then the same text again (a data row's card has some
+# 15 fields, the same ones on every report).  The tag itself stays one: a
+# card adds its own attributes and lines to it.  `key`: all that `make()`
+# reads.  Kept for this R; emptied when it has grown large
+.html_kept <- new.env(parent = emptyenv())
+.html_once <- function(key, make) {
+  k <- rlang::hash(key)
+  if (is.null(.html_kept[[k]])) {
+    tag <- make()
+    r <- htmltools::renderTags(tag$children)
+    tag$children <- list(htmltools::attachDependencies(htmltools::HTML(as.character(r$html)), r$dependencies))
+    if (length(.html_kept) >= 5000L) rm(list = ls(.html_kept), envir = .html_kept)
+    .html_kept[[k]] <- tag
+  }
+  .html_kept[[k]]
 }
 
 # How the page moves a field's value across when its R switch turns

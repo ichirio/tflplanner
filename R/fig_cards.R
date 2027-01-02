@@ -59,31 +59,91 @@
 
 # ---- the report's own items ------------------------------------------------------
 
-# What the cards of a figure are made from: `plot` the template's plot they are
-# laid on, by its name (its first one; NULL: a figure of one plot without a
-# name), `ids` that plot's items' ids, `fns` its functions that one more takes
+# What the cards of a figure are made from: `plots` the names of the template's
+# plots, `plot` the one they are laid on (`part`, else its first one; NULL: a
+# figure of one plot without a name), `layout` the template's arrangement of
+# its plots (its arguments; NULL: none, or one plot only), `ids` that plot's items' ids, `fns` its functions that one more takes
 # the place of, `once` those that are drawn twice or stop the figure when added
-# again; NULL where a card cannot be added: the report's content is its own R,
+# again, `tpl` its items the report's can take the place of (functions, by id),
+# `off` those a field of the template has switched off; NULL where a card cannot be added: the report's content is its own R,
 # or its template does not give a plot's items (a function that draws it)
-.fig_base <- function(o, study) {
+.fig_base <- function(o, study, part = NULL) {
   if (inherits(o$content, "tfl_r")) return(NULL)
   o$content <- NULL
   # safe: a template that cannot be read is said by the template's own card, above these
   r <- tryCatch(.resolved_last(o, study), error = function(e) NULL)
   if (is.null(r) || inherits(r$content, "tfl_r")) return(NULL)
   named <- Filter(function(it) inherits(it, "tfl_plot"), r$content)
-  items <- if (length(named)) named[[1L]]$items else r$content
+  plots <- vapply(named, function(it) it$fn, "")
+  at <- if (isTRUE(part %in% plots)) match(part, plots) else 1L
+  items <- if (length(named)) named[[at]]$items else r$content
+  layout <- if (length(plots) > 1L) Find(function(it) identical(it$fn, .fig_layout_fn), r$content)$args
   kinds_of <- function(x) vapply(x, function(it) .fig_kind(it$fn %||% ""), "")
   kinds <- kinds_of(items)
   if (!"rtfplot" %in% vapply(r$content, function(it) it$fn %||% "", "") || !any(kinds %in% "plot") ||
         (!length(named) && any(kinds %in% "compose"))) return(NULL)
   fns <- vapply(items, function(it) it$fn %||% "", "")
   ids <- .fig_ids(items)
+  # (a card in the place of one that is switched off is still drawn)
+  off <- .fig_tpl_ids(o$template$name, if (length(named)) plots[[at]])
+  off <- off[!names(off) %in% ids]
   # (ggplot2's own layers can be laid as often as wanted)
   adds <- kinds %in% "ggsurvfit_layer" |
     kinds %in% "layer" & !vapply(fns, function(f) identical(.schema_entry_of(f)$package, "ggplot2"), NA)
-  list(plot = if (length(named)) named[[1L]]$fn, plots = vapply(named, function(it) it$fn, ""), ids = ids[nzchar(ids)],
-       fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]))
+  list(plots = plots, plot = if (length(named)) plots[[at]], layout = layout, ids = c(ids[nzchar(ids)], names(off)),
+       fns = unique(fns[kinds %in% .fig_replaces]), once = unique(fns[adds]),
+       tpl = stats::setNames(fns, ids)[nzchar(ids) & kinds %in% .fig_kinds], off = off)
+}
+# The functions, by id, of the items a template has for its figure (`plot`: that
+# plot's), whether its fields have them drawn or not
+.fig_tpl_ids <- function(name, plot = NULL) {
+  # safe: a template that cannot be read is said by the template's own card
+  x <- tryCatch(.tflspec_fn(".tpl_def")(name, .tpl_study_dir())$content, error = function(e) NULL)
+  fn <- function(x) vapply(x, function(it) as.character(setdiff(names(it), c("id", "when")))[1L], "")
+  if (!is.null(plot)) x <- x[[match(plot, fn(x))]][[plot]]
+  ids <- vapply(x, function(it) as.character(it$id %||% "")[1L], "")
+  fns <- sub("^.*::", "", fn(x))
+  stats::setNames(fns, ids)[nzchar(ids) & vapply(fns, .fig_kind, "") %in% .fig_kinds]
+}
+# The template's own item `id`, its arguments filled in for the report `o`: what
+# a card in its place starts with
+.fig_tpl_item <- function(o, study, plot, id) {
+  o$content <- NULL
+  x <- .resolved_last(o, study)$content
+  if (!is.null(plot)) x <- Find(function(it) inherits(it, "tfl_plot") && identical(it$fn, plot), x)$items
+  Find(function(it) identical(it$id, id), x)
+}
+
+# The card that arranges the plots, and what the page calls the whole figure
+.fig_layout_fn <- "wrap_plots"
+.fig_whole <- ".whole"
+# The report's own arguments of it, and its content with them: of `args` (the
+# card's) only what is another than the template's, one taken away `!unset` (the
+# plots: the template's again, as an arrangement of none stops)
+.fig_layout_at <- function(content) which(vapply(content %||% list(), function(it) identical(it$fn, .fig_layout_fn), NA))[1L]
+.fig_layout_own <- function(content) {
+  k <- .fig_layout_at(content)
+  if (!is.na(k)) content[[k]]$args %||% list()
+}
+.fig_layout_with <- function(content, layout, args) {
+  own <- args[!mapply(.same_value, args, layout[names(args)])]
+  if (!length(unlist(own$plots))) own$plots <- NULL
+  for (a in setdiff(names(layout), c(names(args), "plots"))) own[[a]] <- tflspec::tfl_unset()
+  k <- .fig_layout_at(content)
+  it <- if (length(own)) tflspec::tfl_item(.fig_layout_fn, own)
+  if (is.na(k)) return(c(content, if (length(own)) list(it)))
+  # (what the card does not show stays: its `when:` and `id:`)
+  for (a in c("when", "id")) if (length(own)) it[[a]] <- content[[k]][[a]]
+  append(content[-k], if (length(own)) list(it), k - 1L)
+}
+# its card: the template's arguments with the report's over them
+.fig_layout_item <- function(content, layout) {
+  own <- .fig_layout_own(content)
+  args <- layout
+  for (a in names(own)) args[[a]] <- if (!inherits(own[[a]], "tfl_unset")) own[[a]]
+  list(fn = .fig_layout_fn, id = .fig_layout_fn, path = paste0("fig:", .fig_layout_fn), args = args, own_args = own,
+       own_word = "This figure", present = length(own) > 0L,
+       arg_from = lapply(stats::setNames(nm = names(args)), function(a) if (a %in% names(own)) "own" else "template"))
 }
 
 # The report's items on that plot, each with an id, and its content with them
@@ -107,26 +167,45 @@
   content
 }
 
-# The report after its template changed: what its cards laid on the one before,
-# a plot of a name this one has not or items beside the plots, on this one's
-# plot.  As it was where this template's figure takes no cards
-.fig_refit <- function(o, study) {
-  base <- if (length(o$content)) .fig_base(o, study)
-  if (is.null(base)) return(o)
-  plot <- vapply(o$content, inherits, NA, "tfl_plot")
-  away <- vapply(o$content, function(it) !isTRUE(it$fn %in% base$plots), NA) &
-    (plot | !is.null(base$plot) & vapply(o$content, function(it) .fig_kind(it$fn) %in% .fig_kinds, NA))
-  if (!any(away)) return(o)
-  items <- unlist(lapply(o$content[away], function(it) if (inherits(it, "tfl_plot")) it$items else list(it)), recursive = FALSE)
-  content <- o$content[!away]
-  o$content <- .fig_with(content, base, c(.fig_items(content, base), items))
-  o
+# The items of the report's content that its template's figure has no place
+# for, by their place in it: the cards of a plot it has not (one switched off,
+# or another template's), items beside plots with a name, an arrangement it has
+# not or of plots it has not.  No card shows them: the page names them
+.fig_left <- function(content, base) {
+  which(vapply(content %||% list(), function(it) {
+    if (inherits(it, "tfl_plot")) return(!it$fn %in% base$plots)
+    if (identical(it$fn, .fig_layout_fn)) return(is.null(base$layout) || !all(unlist(it$args$plots) %in% base$plots))
+    !is.null(base$plot) && .fig_kind(it$fn) %in% .fig_kinds
+  }, NA))
+}
+# The report `o` after its template changed: the cards laid on the first plot
+# of the one before (`was`, by name; NULL: it had none) go to this one's.
+# NULL: this template does not say its figure yet (an argument still empty)
+.fig_refit <- function(o, study, was = NULL) {
+  base <- .fig_base(o, study)
+  if (is.null(base)) return(NULL)
+  left <- .fig_left(o$content, base)
+  move <- left[vapply(o$content[left], function(it) {
+    if (inherits(it, "tfl_plot")) identical(it$fn, was) else !identical(it$fn, .fig_layout_fn)
+  }, NA)]
+  if (length(move)) {
+    items <- unlist(lapply(o$content[move], function(it) if (inherits(it, "tfl_plot")) it$items else list(it)), recursive = FALSE)
+    content <- o$content[-move]
+    o$content <- .fig_with(content, base, c(.fig_items(content, base), items))
+  }
+  list(o = o, plot = base$plot)
 }
 
 # the report's items that are cards of their own, by their place in its
 # content: those that change no item of the template's
 .fig_added <- function(content, base) {
   which(vapply(content %||% list(), function(it) !isTRUE(it$id %in% base$ids) && .fig_kind(it$fn) %in% .fig_kinds, NA))
+}
+
+# ... those in the place of one of the template's: the same id and function
+.fig_over <- function(content, base) {
+  tpl <- c(base$tpl, base$off)
+  which(vapply(content %||% list(), function(it) isTRUE(it$id %in% names(tpl)) && identical(tpl[[it$id]], it$fn), NA))
 }
 
 # an id no other item has: geom_vline_1, geom_vline_2 ...
@@ -191,24 +270,68 @@
 # ---- the page ------------------------------------------------------------------------
 
 # The cards and the menu.  `items`: each a list(id, path, fn, args, present);
-# `cid`: a card's input id of its path; `bodies`: their forms
-.fig_cards_ui <- function(items, bodies, cid, base, new = NULL, lang = "en") {
+# `cid`: a card's input id of its path; `bodies`: their forms; `whole`: the one
+# card is the arrangement's; `left`: the report's items with no place in it
+.fig_cards_ui <- function(items, bodies, cid, base, whole = FALSE, new = NULL, lang = "en", left = NULL) {
   t <- function(x) tr(x, lang)
   cards <- lapply(seq_along(items), function(k) {
     it <- items[[k]]
     builder_card(
-      cid(it$path), it$fn, .verb_meaning(it$fn), from = "own", switchable = FALSE, revert = FALSE,
+      cid(it$path), it$fn, .verb_meaning(it$fn), from = if (whole && !it$present) "template" else "own",
+      switchable = FALSE, revert = whole && it$present,
       body = bodies[[k]], summary = .fig_summary(it, lang), path = it$path, lang = lang,
-      tools = c("up", "down", "r", "remove"),
-      own_label = if (isTRUE(it$present)) "This figure", empty = if (!isTRUE(it$present)) "Not written yet",
+      tools = if (whole) "r" else c(if (!isTRUE(it$over)) c("up", "down"), "r", "remove"),
+      own_label = if (isTRUE(it$present)) "This figure", empty = if (!whole && !isTRUE(it$present)) "Not written yet",
       new = identical(it$path, new))
   })
+  over <- vapply(items, function(it) isTRUE(it$over), NA)
+  off <- Filter(function(it) it$id %in% names(base$off), items[over])
+  sep <- function(label, note) shiny::div(
+    class = "rp-card-sep", shiny::tags$span(class = "rp-card-sep-label", t(label)),
+    shiny::tags$span(class = "rp-card-sep-note", t(note)))
   shiny::div(
     class = "rp-builder-cards rp-fig-cards mt-3",
-    shiny::div(class = "rp-card-sep",
-               shiny::tags$span(class = "rp-card-sep-label", t("Cards added")),
-               shiny::tags$span(class = "rp-card-sep-note", t("Laid on the template's figure, in this order."))),
-    cards, .fig_add_menu(base, lang))
+    if (length(left)) shiny::div(
+      class = "alert alert-warning py-2 small", t("The template's figure has no place for these items of the report, and can stop on them:"),
+      shiny::tags$ul(class = "mb-1", lapply(left, function(it) shiny::tags$li(
+        shiny::tags$code(it$fn), " ", if (inherits(it, "tfl_plot")) paste(vapply(it$items, function(x) x$fn, ""), collapse = ", ") else
+          .item_summary(it, lang = lang)))),
+      .btn("fig_left_out", t("Take them out"), class = "btn-sm btn-outline-secondary")),
+    if (!is.null(base$layout)) .fig_parts_ui(base, whole, lang),
+    if (any(over)) list(sep("Cards replaced",
+                            "The template's fields do not reach them. Remove: the template's again."),
+                        if (length(off)) shiny::p(class = "small text-warning-emphasis mb-1", sprintf(
+                          t("Switched off in the template's fields, but still drawn from the card here: %s."),
+                          paste(vapply(off, function(it) .label_text(.verb_meaning(it$fn), lang) %||% it$fn, ""), collapse = ", "))),
+                        cards[over]),
+    if (!whole) sep("Cards added", "Laid on the template's figure, in this order."),
+    cards[!over], if (!whole) .fig_add_menu(base, lang, had = vapply(items[over], function(it) it$id, "")))
+}
+# ... which plot's cards they are: the whole figure, or a plot by its name
+.fig_parts_ui <- function(base, whole, lang = "en") {
+  on <- if (whole) .fig_whole else base$plot
+  shiny::div(
+    class = "rp-fig-parts mb-2", shiny::tags$span(class = "small text-muted", tr("Cards of:", lang)),
+    lapply(c(.fig_whole, base$plots), function(p) shiny::tags$button(
+      type = "button", class = paste("btn btn-sm", if (identical(p, on)) "btn-primary" else "btn-outline-primary"),
+      `aria-pressed` = if (identical(p, on)) "true" else "false", `data-part` = p,
+      onclick = "Shiny.setInputValue('fig_part', this.dataset.part, {priority: 'event'})",
+      if (identical(p, .fig_whole)) tr("Whole figure", lang) else p)))
+}
+# ... a card's mark after an edit, and Revert beside the arrangement's own
+.fig_mark <- function(it, id, lang = "en") {
+  if (identical(it$fn, .fig_layout_fn)) {
+    if (!it$present) return(from_badge("template", lang))
+    return(shiny::tagList(from_badge("own", lang, own = "This figure"), .card_revert(id, lang)))
+  }
+  if (it$present) from_badge("own", lang, own = "This figure") else
+    shiny::tags$span(class = "rp-badge rp-badge-absent", tr("Not written yet", lang))
+}
+# ... and the marks of its fields, by argument
+.fig_field_marks <- function(it, lang = "en") {
+  lapply(stats::setNames(nm = setdiff(.schema_entry_of(it$fn)$visible, "...")), function(a) {
+    if (a %in% names(it$args)) as.character(from_badge(it$arg_from[[a]], lang, own = it$own_word)) else ""
+  })
 }
 # ... a card's line: what it still needs, else its values
 .fig_summary <- function(it, lang = "en") {
@@ -222,10 +345,12 @@
     onclick = "event.preventDefault(); Shiny.setInputValue('fig_add_pick', this.dataset.fn, {priority: 'event'})",
     builder_label(.verb_meaning(fn), fn, "fn", lang)))
 }
-.fig_add_menu <- function(base, lang = "en") {
+# `had`: the template's items a card stands in the place of already
+.fig_add_menu <- function(base, lang = "en", had = character()) {
   t <- function(x) tr(x, lang)
   head <- function(x) shiny::tags$li(shiny::tags$h6(class = "dropdown-header", t(x)))
   more <- setdiff(base$fns, .fig_usual)
+  tpl <- base$tpl[setdiff(names(base$tpl), had)]
   shiny::div(
     class = "dropdown rp-add-menu mt-2",
     shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary dropdown-toggle",
@@ -238,7 +363,14 @@
                                                       placeholder = t("Search all by name or meaning"))),
       shiny::tags$li(shiny::uiOutput("fig_add_hits")),
       head("Often used"), lapply(.fig_usual, .fig_add_item, lang = lang),
-      if (length(more)) list(head("Of the template's figure: one more, after it"), lapply(more, .fig_add_item, lang = lang))))
+      if (length(more)) list(head("Of the template's figure: one more, after it"), lapply(more, .fig_add_item, lang = lang)),
+      # (the last choice: one more card keeps the template's)
+      if (length(tpl)) shiny::tags$li(shiny::tags$details(
+        class = "px-3 rp-fig-over", shiny::tags$summary(class = "small text-muted", t("Replace a card of the template")),
+        shiny::tags$ul(class = "list-unstyled mb-0", lapply(names(tpl), function(id) shiny::tags$li(shiny::tags$a(
+          href = "#", class = "dropdown-item", `data-id` = id,
+          onclick = "event.preventDefault(); Shiny.setInputValue('fig_over_pick', this.dataset.id, {priority: 'event'})",
+          builder_label(.verb_meaning(tpl[[id]]), tpl[[id]], "fn", lang), " ", shiny::tags$span(class = "small text-muted", id)))))))))
 }
 # ... what the search found: the first 12, and how many more there are; not
 # what the template's figure has and can have only once (`once`)
@@ -258,5 +390,6 @@
 .rp-fig-menu { min-width: 24em; max-height: 60vh; overflow-y: auto; }
 .rp-fig-menu.rp-finding > li:nth-child(n+3) { display: none; }
 .rp-fig-menu .form-group { margin-bottom: .25rem; }
+.rp-fig-parts { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
 .rp-fig-cards .rp-group-row > .rp-group-cell { flex: 1 1 15em; }
 "

@@ -402,8 +402,15 @@
     session$onFlushed(function() {
       if (session$isClosed()) return()
       session$sendCustomMessage("rp-report-ready", TRUE)
+      card_out(shiny::isolate(current()))
+      # (the next flush at once, not at the next thing that wakes the app)
+      later::later(function() NULL)
     }, once = TRUE)
   }
+  # The report whose card is on its way to the page.  What nobody looks at
+  # yet (the data step's code and its run, the closed analysis step's form)
+  # waits for it: made before, it held the card back 0.6 s
+  card_out <- shiny::reactiveVal(NULL)
   shiny::observeEvent(current(), {
     id <- current()
     # (a report being added: the page waits for it, whatever comes first)
@@ -638,7 +645,7 @@
       full <- .report_is_full(rv$p, id)
       o <- .tpl_output(rv$p, id, args, name = name)
       if (full) o <- tflspec::tfl_report_params(o, rv$p$spec$study, params = "full")
-      if (!is.null(name) && identical(o$kind, "figure")) o <- .fig_refit(o, rv$p$spec$study)
+      if (identical(o$kind, "figure")) o <- fig_refit(id, o, if (!is.null(name)) rv$p$spec$outputs[[id]])
       .write_report_population(rv$p, id, population, output = o)
     })
     if (is.null(p2)) return(invisible(FALSE))
@@ -1830,6 +1837,8 @@
     if (is.null(tabs) || !shiny::isTruthy(id) || !identical(input[[tabs]], "result") || !identical(input$step, "data")) {
       return(NULL)
     }
+    # (the card first)
+    if (!identical(card_out(), id)) return(NULL)
     again <- sum(unlist(lapply(c("", "_lf", "_fig"), function(x) input[[paste0("tpl_data_again", x)]])),
                  rv$press_ver)
     code <- tpl_data_code()
