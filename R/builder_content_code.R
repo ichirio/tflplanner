@@ -245,6 +245,10 @@ $(document).on('click', '.rp-builder-cards .rp-tool-remove', function() {
   var p = $(this).closest('.rp-card').data('path');
   Shiny.setInputValue('b_card_remove', {path: String(p), t: Date.now()}, {priority: 'event'});
 });
+$(document).on('click', '.rp-fig-cards .rp-tool-up, .rp-fig-cards .rp-tool-down', function() {
+  var p = $(this).closest('.rp-card').data('path');
+  Shiny.setInputValue('fig_card_move', {path: String(p), by: $(this).hasClass('rp-tool-up') ? 'up' : 'down'}, {priority: 'event'});
+});
 // plan_levels()' variables: opened and closed (kept as the card is drawn
 // again), their line written again as the values are dragged, and the way
 // back to the ARD's order

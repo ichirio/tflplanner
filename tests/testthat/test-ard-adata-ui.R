@@ -344,6 +344,38 @@ test_that("a data written as R: the code the program has as a start; saved, the 
   })
 })
 
+test_that("the counts of a report's analysis data: one run makes them all, and none when it is opened again", {
+  local_home()
+  p <- adata_planner()
+  p <- set_analysis_data(p, "DM", "adsl_old", from = "ADSL", population_id = "SAF", where = "AGE >= 65")
+  p <- set_analysis_data(p, "DM", "adsl_men", from = "adsl_old", where = "SEX == \"M\"")
+  p <- add_output(p, "D2")
+  s <- new_study("CT", planner = p)
+  saveRDS(cards::ADSL, file.path(s$path, "data", "adam", "adsl.rds"))
+  ids <- c("adsl_old", "adsl_men")
+  all <- .adata_make_all(s$planner, s$path, "DM", ids)
+  expect_identical(all, stats::setNames(lapply(ids, .adata_make, x = s$planner, path = s$path, output_id = "DM"), ids))
+  expect_gt(nrow(all$adsl_men), 0L)
+  # one that cannot be made does not take the others with it
+  bad <- set_analysis_data(s$planner, "DM", "adsl_bad", from = "ADSL", where = "NOVAR == 1")
+  got <- .adata_make_all(bad, s$path, "DM", c(ids, "adsl_bad"))
+  expect_identical(got[ids], all)
+  expect_match(attr(got$adsl_bad, "error"), "NOVAR")
+  runs <- character()
+  real <- .adata_run
+  local_mocked_bindings(.adata_run = function(x, path, output_id, ids) {
+    runs <<- c(runs, output_id)
+    real(x, path, output_id, ids)
+  })
+  shiny::testServer(server_for("CT"), {
+    session$setInputs(nav = "make", step = "ard", target = "DM")
+    expect_match(output$ard_adata$html, "records|subjects")
+    for (id in c("D2", "DM", "D2", "DM")) open_report(session, id)
+    expect_match(output$ard_adata$html, "records|subjects")
+  })
+  expect_lte(sum(runs == "DM"), 1L)
+})
+
 test_that("1-2: an analysis written as code (custom) from what its fields make", {
   local_home()
   p <- adata_planner()

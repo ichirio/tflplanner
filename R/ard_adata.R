@@ -666,19 +666,29 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
 
 # The analysis data `id` as the ARD program makes it (tflspec writes the
 # code), read from the study folder; NULL when it cannot be made
-.adata_make <- function(x, path, output_id, id) {
+.adata_make <- function(x, path, output_id, id) .adata_run(x, path, output_id, id)[[1L]]
+
+# ... several of them, by name: made by one run, and each by its own when one
+# of them cannot be made
+.adata_make_all <- function(x, path, output_id, ids) {
+  got <- .adata_run(x, path, output_id, ids)
+  if (length(ids) < 2L || all(vapply(got, is.data.frame, NA))) return(got)
+  stats::setNames(lapply(ids, .adata_make, x = x, path = path, output_id = output_id), ids)
+}
+.adata_run <- function(x, path, output_id, ids) {
+  none <- function(v) stats::setNames(rep(list(v), length(ids)), ids)
   a <- x$ard
   a$analysis_data <- .adata_rows(x, output_id)
   a$analysis_data$output_id <- rep(".try", nrow(a$analysis_data))
   a$analyses <- .normalize_ard_sheet(data.frame(
-    output_id = ".try", analysis_id = "TRY", method = "cards::ard_summary",
-    data = id, variables = .adata_subject_key(x), stringsAsFactors = FALSE), "analyses")
+    output_id = ".try", analysis_id = paste0("TRY", seq_along(ids)), method = "cards::ard_summary",
+    data = ids, variables = .adata_subject_key(x), stringsAsFactors = FALSE), "analyses")
   code <- tryCatch(tflspec::tfl_ard_code(structure(a, class = "tfl_ard_spec"),
                                          part = "body"),
                    error = function(e) NULL)
-  if (is.null(code)) return(NULL)
+  if (is.null(code)) return(none(NULL))
   stop_at <- match("# ---- analyses ----", code)
-  if (is.na(stop_at)) return(NULL)
+  if (is.na(stop_at)) return(none(NULL))
   env <- new.env(parent = .ard_program_env())
   old <- setwd(path)
   on.exit(setwd(old), add = TRUE)
@@ -686,8 +696,8 @@ name_analysis_data <- function(x, output_id, dataset, population_id,
     # its warnings (a file not there yet ...) are not the app's: the
     # error, if any, is said with the preview
     suppressWarnings(eval(parse(text = code[seq_len(stop_at - 1L)]), envir = env))
-    as.data.frame(env[[id]])
-  }, error = function(e) structure(list(), error = conditionMessage(e)))
+    stats::setNames(lapply(ids, function(id) as.data.frame(env[[id]])), ids)
+  }, error = function(e) none(structure(list(), error = conditionMessage(e))))
 }
 
 # Where an ARD program's lines run in the app: as under its setup, with

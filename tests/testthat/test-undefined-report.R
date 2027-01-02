@@ -25,6 +25,13 @@ test_that("a table with no analyses is not defined yet, also with the program of
   s <- save_study(s)
   expect_identical(study_status(s)$status, c("todo", "todo"))
   expect_true(any(grepl("is still to be written", readLines(f), fixed = TRUE)))
+  # a run that failed on it changes nothing; one that made it says its own state
+  t0 <- Sys.time() + 600
+  fake_run(s$path, "20260101_100000_all", "tfl", c("T1", "F1"), status = "ERROR", finished = t0 - 300)
+  expect_identical(study_status(s)$status, c("todo", "todo"))
+  fake_run(s$path, "20260102_100000_all", "tfl", "F1", finished = t0 - 200)
+  st <- study_status(s)
+  expect_identical(st$status[match(c("T1", "F1"), st$output_id)], c("todo", "ok"))
 })
 
 test_that("the Run tab's list says that a report is not defined yet, in both languages", {

@@ -1,0 +1,220 @@
+# The cards a report adds to its figure (spec 3-11-6): items of its own
+# `content:`, laid after the template's and before the figure is drawn.  The
+# report's items by id; what a new one starts with and still needs; the menu
+# that adds one.  The server's part is R/srv_fig_cards.R.
+# Checked for size and speed: 2027-01-02
+
+# the functions that can be added, by the schema's `figure:`
+.fig_kinds <- c("layer", "ggsurvfit_layer", "scale", "coord", "facet", "labs", "theme")
+# ... of these, those a second one of takes the place of the first
+.fig_replaces <- c("scale", "coord", "facet", "labs", "theme")
+# ... those of the menu before anything is searched for
+.fig_usual <- c("geom_vline", "geom_hline", "annotate", "geom_point", "scale_y_continuous", "theme")
+# ... and what a new card starts with
+.fig_starter <- list(geom_vline = list(linetype = "dashed"), geom_hline = list(linetype = "dashed"),
+                     annotate = list(geom = "text"))
+
+.fig_kind <- function(fn) as.character(.schema_entry_of(fn)$figure %||% "")[1L]
+
+# The functions that can be added: fn, its name in both languages, and the
+# texts a search looks in, each text a line of its own: the function's name,
+# its main arguments and its other ones, by name and label
+.fig_fns_cache <- new.env(parent = emptyenv())
+.fig_fns <- function() {
+  if (is.null(.fig_fns_cache$d)) {
+    sch <- Filter(function(x) isTRUE(x$figure %in% .fig_kinds), tflspec::tfl_schema())
+    one <- function(x, l) as.character(x$label[[l]] %||% "")[1L]
+    sch <- sch[order(vapply(sch, function(x) as.numeric(x$rank %||% Inf)[1L], 0))]
+    d <- data.frame(fn = names(sch), en = vapply(sch, one, "", "en"), ja = vapply(sch, one, "", "ja"),
+                    row.names = NULL, stringsAsFactors = FALSE)
+    lines <- function(...) tolower(paste0("\n", paste(c(...), collapse = "\n")))
+    args <- function(x, main) {
+      a <- x$args[names(x$args) %in% x$visible == main]
+      lines(names(a), if (main) names(x$aes), unlist(lapply(a, function(d) d$label), use.names = FALSE))
+    }
+    d$name <- mapply(lines, d$fn, sub("^(geom|scale|add|facet|coord)_", "", d$fn), d$en, d$ja, USE.NAMES = FALSE)
+    d$main <- vapply(sch, args, "", main = TRUE, USE.NAMES = FALSE)
+    d$other <- vapply(sch, args, "", main = FALSE, USE.NAMES = FALSE)
+    .fig_fns_cache$d <- d
+  }
+  .fig_fns_cache$d
+}
+
+# The functions that have every word of `text`, the nearest first: a name that
+# starts with it, a main argument that does, a name with it inside, another
+# argument; of the same nearness, in the schema's order
+.fig_find <- function(text, fns = .fig_fns()) {
+  w <- strsplit(tolower(trimws(text %||% "")), "[[:space:]\u3000]+")[[1L]]
+  w <- w[nzchar(w)]
+  if (!length(w)) return(character())
+  far <- function(x) {
+    has <- function(col, x) grepl(x, fns[[col]], fixed = TRUE)
+    starts <- paste0("\n", x)
+    ifelse(has("name", starts), 1, ifelse(has("main", starts), 2, ifelse(has("name", x), 3,
+      ifelse(has("main", x), 4, ifelse(has("other", x), 5, Inf)))))
+  }
+  at <- Reduce(pmax, lapply(w, far))
+  fns$fn[order(at)][seq_len(sum(is.finite(at)))]
+}
+
+# ---- the report's own items ------------------------------------------------------
+
+# What the cards of a figure are made from: `ids` the template's items' ids,
+# `fns` its functions that one more takes the place of, `once` those that are
+# drawn twice or stop the figure when added again; NULL where a card cannot be added: the report's content is
+# its own R, or its template does not give the items of one plot to lay them on
+# (several put together, or a function that draws the plot itself)
+.fig_base <- function(o, study) {
+  if (inherits(o$content, "tfl_r")) return(NULL)
+  o$content <- NULL
+  # safe: a template that cannot be read is said by the template's own card, above these
+  r <- tryCatch(.resolved_last(o, study), error = function(e) NULL)
+  if (is.null(r) || inherits(r$content, "tfl_r")) return(NULL)
+  fns <- vapply(r$content, function(it) it$fn %||% "", "")
+  kinds <- vapply(fns, .fig_kind, "")
+  if (!"rtfplot" %in% fns || !any(kinds %in% "plot") || any(kinds %in% "compose")) return(NULL)
+  ids <- vapply(r$content, function(it) it$id %||% "", "")
+  # (ggplot2's own layers can be laid as often as wanted)
+  adds <- kinds %in% "ggsurvfit_layer" |
+    kinds %in% "layer" & !vapply(fns, function(f) identical(.schema_entry_of(f)$package, "ggplot2"), NA)
+  list(ids = ids[nzchar(ids)], fns = unique(fns[kinds %in% .fig_replaces]),
+       once = unique(fns[adds]))
+}
+
+# the report's items that are cards of their own, by their place in its
+# content: those that change no item of the template's
+.fig_added <- function(content, base) {
+  which(vapply(content %||% list(), function(it) !isTRUE(it$id %in% base$ids) && .fig_kind(it$fn) %in% .fig_kinds, NA))
+}
+
+# an id no other item has: geom_vline_1, geom_vline_2 ...
+.fig_new_id <- function(fn, taken) {
+  k <- 1L
+  while (paste0(fn, "_", k) %in% taken) k <- k + 1L
+  paste0(fn, "_", k)
+}
+
+# The content with the item `id` written (`args`): in its place, a new one at
+# `at` (its place among the items when it was there before; the end)
+.fig_put <- function(content, id, fn, args, at = Inf, when = NULL) {
+  it <- tflspec::tfl_item(fn, args)
+  it$id <- id
+  k <- match(id, .fig_ids(content))
+  if (!is.na(k)) {
+    # (what the card does not show stays: its `when:`)
+    it$when <- content[[k]]$when
+    content[[k]] <- it
+    return(content)
+  }
+  it$when <- when
+  append(content %||% list(), list(it), after = min(at - 1, length(content)))
+}
+.fig_ids <- function(content) vapply(content %||% list(), function(it) it$id %||% "", "")
+
+# The items without an id get one: a card is found by it
+.fig_named <- function(content, base) {
+  taken <- c(base$ids, .fig_ids(content))
+  for (k in which(!nzchar(.fig_ids(content)))) {
+    content[[k]]$id <- .fig_new_id(content[[k]]$fn, taken)
+    taken <- c(taken, content[[k]]$id)
+  }
+  content
+}
+
+# the item `id` one place up or down among the cards (`by` -1, 1)
+.fig_move <- function(content, id, by, base) {
+  at <- .fig_added(content, base)
+  k <- match(id, .fig_ids(content)[at])
+  if (is.na(k) || !(k + by) %in% seq_along(at)) return(content)
+  content[at[c(k, k + by)]] <- content[at[c(k + by, k)]]
+  content
+}
+
+# What a card still needs before it can be written, as the card says it; NULL
+# when it can.  A line without its place stops the figure; a scale with no
+# value set takes the template's away and gives nothing for it.
+.fig_missing <- function(fn, args) {
+  has <- names(Filter(function(v) !is.null(v) && !inherits(v, "tfl_unset"), args %||% list()))
+  any_of <- function(x) any(x %in% has)
+  switch(fn,
+    geom_vline = if (!any_of(c("xintercept", "mapping"))) "Not written yet: give the line's place on the x axis (xintercept).",
+    geom_hline = if (!any_of(c("yintercept", "mapping"))) "Not written yet: give the line's place on the y axis (yintercept).",
+    annotate = if (!any_of(c("x", "xmin", "xmax")) || !any_of(c("y", "ymin", "ymax")) ||
+                     (any(args$geom %in% c("text", "label")) && !any_of("label")))
+      "Not written yet: give the place (x, y) and the text (label).",
+    if (.fig_kind(fn) %in% c("scale", "coord", "labs", "theme") && !length(has) &&
+          !grepl("^theme_", fn)) "Not written yet: give at least one value.")
+}
+
+# ---- the page ------------------------------------------------------------------------
+
+# The cards and the menu.  `items`: each a list(id, path, fn, args, present);
+# `cid`: a card's input id of its path; `bodies`: their forms
+.fig_cards_ui <- function(items, bodies, cid, base, new = NULL, lang = "en") {
+  t <- function(x) tr(x, lang)
+  cards <- lapply(seq_along(items), function(k) {
+    it <- items[[k]]
+    builder_card(
+      cid(it$path), it$fn, .verb_meaning(it$fn), from = "own", switchable = FALSE, revert = FALSE,
+      body = bodies[[k]], summary = .fig_summary(it, lang), path = it$path, lang = lang,
+      tools = c("up", "down", "r", "remove"),
+      own_label = if (isTRUE(it$present)) "This figure", empty = if (!isTRUE(it$present)) "Not written yet",
+      new = identical(it$path, new))
+  })
+  shiny::div(
+    class = "rp-builder-cards rp-fig-cards mt-3",
+    shiny::div(class = "rp-card-sep",
+               shiny::tags$span(class = "rp-card-sep-label", t("Cards added")),
+               shiny::tags$span(class = "rp-card-sep-note", t("Laid on the template's figure, in this order."))),
+    cards, .fig_add_menu(base, lang))
+}
+# ... a card's line: what it still needs, else its values
+.fig_summary <- function(it, lang = "en") {
+  miss <- .fig_missing(it$fn, it$args)
+  if (is.null(miss)) .item_summary(it, lang = lang) else tr(miss, lang)
+}
+
+.fig_add_item <- function(fn, lang = "en") {
+  shiny::tags$li(shiny::tags$a(
+    href = "#", class = "dropdown-item", `data-fn` = fn,
+    onclick = "event.preventDefault(); Shiny.setInputValue('fig_add_pick', this.dataset.fn, {priority: 'event'})",
+    builder_label(.verb_meaning(fn), fn, "fn", lang)))
+}
+.fig_add_menu <- function(base, lang = "en") {
+  t <- function(x) tr(x, lang)
+  head <- function(x) shiny::tags$li(shiny::tags$h6(class = "dropdown-header", t(x)))
+  more <- setdiff(base$fns, .fig_usual)
+  shiny::div(
+    class = "dropdown rp-add-menu mt-2",
+    shiny::tags$button(type = "button", class = "btn btn-sm btn-outline-primary dropdown-toggle",
+                       `data-bs-toggle` = "dropdown", `data-bs-auto-close` = "outside", `aria-expanded` = "false",
+                       paste0("+ ", t("Add a card"))),
+    shiny::tags$ul(
+      class = "dropdown-menu rp-fig-menu",
+      # (while something is typed, only what it finds)
+      shiny::tags$li(class = "px-3", oninput = "this.parentNode.classList.toggle('rp-finding', !!event.target.value.trim())", shiny::textInput("fig_add_find", NULL, width = "100%",
+                                                      placeholder = t("Search all by name or meaning"))),
+      shiny::tags$li(shiny::uiOutput("fig_add_hits")),
+      head("Often used"), lapply(.fig_usual, .fig_add_item, lang = lang),
+      if (length(more)) list(head("Of the template's figure: one more, after it"), lapply(more, .fig_add_item, lang = lang))))
+}
+# ... what the search found: the first 12, and how many more there are; not
+# what the template's figure has and can have only once (`once`)
+.fig_hits_ui <- function(text, once = NULL, lang = "en") {
+  fn <- .fig_find(text)
+  if (!nzchar(trimws(text %||% ""))) return(NULL)
+  had <- intersect(fn, once)
+  fn <- setdiff(fn, once)
+  note <- if (!length(fn) && length(had)) sprintf(tr("The template's figure has it already: %s.", lang), paste0(had, "()", collapse = ", ")) else
+    if (!length(fn)) tr("None found.", lang) else
+    if (length(fn) > 12L) sprintf(tr("%d more: type more of the name.", lang), length(fn) - 12L)
+  shiny::tags$ul(class = "list-unstyled mb-0", lapply(utils::head(fn, 12L), .fig_add_item, lang = lang),
+                 if (!is.null(note)) shiny::tags$li(class = "px-3 small text-muted", note))
+}
+
+.fig_cards_css <- "
+.rp-fig-menu { min-width: 24em; max-height: 60vh; overflow-y: auto; }
+.rp-fig-menu.rp-finding > li:nth-child(n+3) { display: none; }
+.rp-fig-menu .form-group { margin-bottom: .25rem; }
+.rp-fig-cards .rp-group-row > .rp-group-cell { flex: 1 1 15em; }
+"

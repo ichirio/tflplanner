@@ -369,7 +369,8 @@
   adata_count_words <- list(records = t("%d records, %d subjects"),
                             one_row = t("%d subjects, one row a subject"))
   # the records and subjects of each analysis data, made as the ARD
-  # programs make them: again only when the sheets or a data file change
+  # programs make them: kept by report, again only when the sheets or a data
+  # file change
   adata_counts <- shiny::reactive({
     shiny::req(has_study())
     ad <- .adata_rows(rv$p, ard_target())
@@ -378,13 +379,12 @@
     f <- .data_file(rv$study$path, ds$path[!is.na(ds$path)])
     key <- paste(c(rv$study$path, unlist(ad), unlist(ds), unlist(.study_rows(rv$p, "populations")),
                    format(as.numeric(file.mtime(f)), digits = 17)), collapse = "|")
-    if (!identical(ard_cols[["adata_key"]], key)) {
-      w <- adata_count_words
-      ard_cols[["adata_counts"]] <- vapply(ad$data_id, function(id)
-        .adata_count_words(.adata_make(rv$p, rv$study$path, ard_target(), id), w), "")
-      ard_cols[["adata_key"]] <- key
+    at <- paste0("adata_counts ", ard_target())
+    if (!identical(ard_cols[[at]]$key, key)) {
+      made <- .adata_make_all(rv$p, rv$study$path, ard_target(), ad$data_id)
+      ard_cols[[at]] <- list(key = key, n = vapply(made, .adata_count_words, "", words = adata_count_words))
     }
-    ard_cols[["adata_counts"]]
+    ard_cols[[at]]$n
   })
   # the subjects each data choice reads (all the rows of every dataset):
   # counted by the first form that lists them, and again only when the data

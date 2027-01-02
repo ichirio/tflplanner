@@ -7,13 +7,22 @@
 # The series folder tflspec is told (.series_dir_option(): the screens,
 # the copy and the programs set it for the home, by design) put back when
 # the calling test ends, so no later test reads a removed home -- as
-# test-series-screen.R does for its file
+# test-series-screen.R does for its file.  One left by an earlier test of the
+# worker (a folder in the session's temporary folder) is dropped first: tflspec
+# would go on reading it, not this test's home.  Put back last in, first out.
 local_series_opt <- function(env = parent.frame()) {
   was <- list(dir = getOption("tflspec.series_dir"), set = .series_opt[["tflspec.series_dir"]])
+  if (!is.null(was$dir) && startsWith(.real_path(was$dir), .real_path(tempdir()))) {
+    options(tflspec.series_dir = NULL)
+    # (assign(): `<-` would make a .series_opt of this function's own, and
+    # substitute() below would put its value in place of the name)
+    assign("tflspec.series_dir", NULL, envir = .series_opt)
+    was <- list(dir = NULL, set = NULL)
+  }
   do.call(on.exit, list(substitute({
     options(tflspec.series_dir = was$dir)
     .series_opt[["tflspec.series_dir"]] <- was$set
-  }), add = TRUE), envir = env)
+  }), add = TRUE, after = FALSE), envir = env)
   invisible(was)
 }
 
@@ -22,7 +31,7 @@ local_home <- function(env = parent.frame()) {
   local_code_context(env)
   local_series_opt(env)
   old <- options(tflplanner.home = home)
-  do.call(on.exit, list(substitute(options(old)), add = TRUE), envir = env)
+  do.call(on.exit, list(substitute(options(old)), add = TRUE, after = FALSE), envir = env)
   # (new reports minimal: the tests look at what a dialog gives the report; the
   # full form, the app's default, has its own in test-report-params.R)
   suppressMessages(setup_tflplanner(studies_root = file.path(home, "ws"),
